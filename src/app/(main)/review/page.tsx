@@ -8,7 +8,7 @@ import Quiz, { type QuizFormat, type QuizItem } from "@/components/Quiz";
 import { REVIEW_SIZE, buildTodayReview } from "@/lib/review";
 import { clearSession, loadSession, type Saved } from "@/lib/session-store";
 import { getSettings, useSettings } from "@/lib/settings";
-import { BOOK_WORDS, isBookId, type BookId } from "@/lib/words";
+import { BOOK_WORDS, isBookId, quizzable, type BookId } from "@/lib/words";
 import type { ProgressMap } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 
@@ -16,7 +16,7 @@ import { BOOKS } from "@/lib/books";
 const saveKeyOf = (b: BookId) => (b === "kobun400" ? "review" : `review-${b}`);
 /** 復習に出す語。おまけ（慣用句など）は、一度でも学習したものだけ */
 const poolOf = (b: BookId, rel: boolean, progress: ProgressMap) =>
-  BOOK_WORDS[b].filter((w) => (rel || !w.rel) && (!w.extra || progress.has(w.n)));
+  BOOK_WORDS[b].filter((w) => quizzable(w) && (rel || !w.rel) && (!w.extra || progress.has(w.n)));
 
 export default function ReviewPage() {
   const { progress, loading } = useProgress();

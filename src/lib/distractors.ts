@@ -1,4 +1,4 @@
-import { ALL_WORDS, BOOK_WORDS, catOf, shuffle, type Word } from "./words";
+import { BOOK_WORDS, BYNUM, catOf, shuffle, type Word } from "./words";
 
 /* 意味の重なり判定（重なる語は選択肢にしない＝正解が2つにならない） */
 const plainMean = (m: string) => m.replace(/^\[[^\]]+\]/, "").replace(/《[^》]+》/g, "");
@@ -19,9 +19,10 @@ function meanTokens(w: Word): Set<string> {
  * 意味をまとめて扱う。きこゆ（聞こえる）の問題に きこえさす（申し上げる）が
  * 誤答として出ると、どちらも正しく見えてしまうため。
  */
-export const OWN = new Map(ALL_WORDS.map((w) => [w.n, meanTokens(w)]));
+const EVERY = [...BYNUM.values()];
+export const OWN = new Map(EVERY.map((w) => [w.n, meanTokens(w)]));
 const TOK = new Map(
-  ALL_WORDS.map((w) => {
+  EVERY.map((w) => {
     const set = new Set<string>();
     for (const o of BOOK_WORDS[w.book])
       if (o.word.split("・").some((k) => w.word.split("・").includes(k))) OWN.get(o.n)!.forEach((t) => set.add(t));
@@ -87,8 +88,47 @@ function sameFamily(a: Word, b: Word): boolean {
 
 export type QuizDir = "w2m" | "m2w";
 
+/** 漢文の答え（読みの問題は読み、それ以外は意味） */
+const kbAnswer = (w: Word) => (w.ask === "yomi" ? w.yomi ?? "" : w.means.join(";"));
+const kana = (s: string) => s.replace(/[（(].*?[）)]/g, "");
+
+/**
+ * 漢文ヤマのヤマ：同じカテゴリ（読み／意味／句法）の中から選ぶ。
+ * 句法は同じ分類（否定形・疑問形など）を優先、読みは書き出しや長さが近い読みを優先する。
+ */
+function kanbunDistractors(t: Word): Word[] {
+  const tc = catOf(t.n);
+  const ta = kbAnswer(t);
+  const scored: [number, Word][] = [];
+  for (const c of BOOK_WORDS.kanbun) {
+    if (c.n === t.n || catOf(c.n) !== tc || c.ask !== t.ask || !c.means.length) continue;
+    const ca = kbAnswer(c);
+    if (!ca || ca === ta) continue;
+    if (t.ask === "yomi") {
+      // 同じ読みの別の字（已・既 など）は正解が2つになるので出さない
+      if (kana(t.yomi!).split("・").some((y) => kana(c.yomi!).split("・").includes(y))) continue;
+    } else if (conflicts(t, c)) continue;
+    let s = Math.random() * 3;
+    if (c.pos === t.pos && tc.id === 9) s += 3;
+    const a = t.ask === "yomi" ? t.yomi! : t.means[0];
+    const b = t.ask === "yomi" ? c.yomi! : c.means[0];
+    if (a[0] === b[0]) s += 1.5;
+    s -= Math.min(3, Math.abs(a.length - b.length) / 3);
+    scored.push([s, c]);
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  const out: Word[] = [];
+  for (const [, c] of scored) {
+    if (out.length === 3) break;
+    if (out.some((o) => kbAnswer(o) === kbAnswer(c) || o.word === c.word)) continue;
+    out.push(c);
+  }
+  return out;
+}
+
 /** 正解 t に対する紛らわしい誤答を3つ選ぶ */
 export function distractors(t: Word, dir: QuizDir): Word[] {
+  if (t.book === "kanbun") return kanbunDistractors(t);
   const tg = groupsOf(t);
   const tk = keysOf(t)[0];
   const scored: [number, Word][] = [];

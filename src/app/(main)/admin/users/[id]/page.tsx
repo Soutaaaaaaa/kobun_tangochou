@@ -6,7 +6,7 @@ import AppBar, { Page } from "@/components/AppBar";
 import { InlineMeans } from "@/components/Mean";
 import { createClient } from "@/lib/supabase/client";
 import { ago, fmtDateTime, isKnown, type WordProgress } from "@/lib/progress";
-import { ALL_WORDS, BYNUM, CATS, catWords } from "@/lib/words";
+import { ALL_WORDS, BYNUM, CATS, KANBUN, catWords } from "@/lib/words";
 
 type Log = { id: number; word_no: number; correct: boolean; mode: string; created_at: string };
 type Profile = { username: string; is_admin: boolean; created_at: string };
@@ -44,7 +44,7 @@ export default function AdminUserPage() {
     () => (rows ?? []).filter((r) => r.wrong_count > 0).sort((a, b) => b.wrong_count - a.wrong_count).slice(0, 10),
     [rows],
   );
-  const known = ALL_WORDS.filter((w) => !w.rel && !w.extra && isKnown(map.get(w.n))).length;
+  const known = [...ALL_WORDS, ...KANBUN].filter((w) => !w.rel && !w.extra && isKnown(map.get(w.n))).length;
   const studied = (rows ?? []).filter((r) => r.last_studied_at).length;
   const lastStudied = (rows ?? []).reduce<string | null>((a, r) => (r.last_studied_at && (!a || r.last_studied_at > a) ? r.last_studied_at : a), null);
 
@@ -110,7 +110,7 @@ export default function AdminUserPage() {
                   return (
                     <div key={r.word_no} className="border-t border-line px-3.5 py-2.5 first:border-t-0">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-xs tabular-nums text-muted">{w.extra ? `315-${w.word}` : w.book === "kobun315" ? `315-${w.no}` : w.no}</span>
+                        <span className="text-xs tabular-nums text-muted">{w.extra ? `315-${w.word}` : w.book === "kobun315" ? `315-${w.no}` : w.book === "kanbun" ? `漢-${w.no}` : w.no}</span>
                         <b className="font-word text-[17px] font-black">{w.word}</b>
                       </div>
                       <div className="text-[13px] text-muted">

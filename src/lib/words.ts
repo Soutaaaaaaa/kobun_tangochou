@@ -1,8 +1,9 @@
 import { WORDS_RAW } from "./words-raw";
 import { WORDS315_RAW } from "./words315-raw";
 import { EXTRA315_RAW } from "./extra315-raw";
+import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw";
 
-export type BookId = "kobun400" | "kobun315";
+export type BookId = "kobun400" | "kobun315" | "kanbun";
 /** 関連語の種類（索引のマーク）：関＝関連語・同＝同義語・反＝反対語・類＝類義語 */
 export type RelKind = "関" | "同" | "反" | "類";
 
@@ -24,13 +25,23 @@ export type Word = {
   kanji: string;
   pos: string;
   means: string[];
+  /** 漢文：読み（現代仮名遣い）と、送り仮名つきの歴史的仮名遣い */
+  yomi?: string;
+  kana?: string;
+  /** 漢文：補足（同じ読みの字・反対語など） */
+  note?: string;
+  /** 漢文の句法：例文 */
+  ex?: { text: string; src: string; kudashi: string; yaku: string };
+  /** 漢文：クイズで問うもの（読み／意味） */
+  ask?: "yomi" | "imi";
 };
 
 /** おまけの種類：慣＝慣用句、言＝言い換え、代＝代名詞・指示語、語＝その他の語 */
 export type ExtraKind = "慣" | "言" | "代" | "語";
 export const EXTRA_LABEL: Record<ExtraKind, string> = { 慣: "慣用句", 言: "言い換え", 代: "代名詞", 語: "関連する語" };
 
-export type Category = { id: number; name: string; from: number; to: number; color: string; book: BookId; extra?: boolean };
+/** base：画面の番号は head - base（漢文ヤマのヤマはカテゴリごとに 1 から数える） */
+export type Category = { id: number; name: string; from: number; to: number; color: string; book: BookId; extra?: boolean; base?: number };
 export type Section = { id: string; num: number; book: BookId; cat: Category; from: number; to: number; extra?: boolean };
 
 /* ---------- 古文単語400 ---------- */
@@ -106,13 +117,55 @@ export const EXTRA315: Word[] = [];
 }
 export const groupById = (id: number | undefined) => GROUPS315.find((g) => g.id === id);
 
+/* ---------- 漢文ヤマのヤマ ---------- */
+/** n は 30000 + head。head は 読み 1–50、意味 51–100、句法 101– の通し番号 */
+export const KANBUN_BASE = 30000;
+const semi = (s: string) => (s ? s.split(";") : []);
+const KB_YOMI: Word[] = KANBUN_YOMI_RAW.trim()
+  .split("\n")
+  .map((line) => {
+    const [no, word, kana, yomi, m, note] = line.split("|");
+    const head = Number(no);
+    return { n: KANBUN_BASE + head, no, book: "kanbun", head, word, kanji: "", pos: "読み", means: semi(m), yomi, kana, note: note || undefined, ask: "yomi" };
+  });
+const KB_IMI: Word[] = KANBUN_IMI_RAW.trim()
+  .split("\n")
+  .map((line) => {
+    const [no, word, yomi, m, note] = line.split("|");
+    const head = 50 + Number(no);
+    return { n: KANBUN_BASE + head, no, book: "kanbun", head, word, kanji: "", pos: "意味", means: semi(m), yomi, note: note || undefined, ask: "imi" };
+  });
+const KB_KUHOU: Word[] = KANBUN_KUHOU_RAW.trim()
+  .split("\n")
+  .map((line) => {
+    const [no, pos, word, y, m, text, src, kudashi, yaku] = line.split("|");
+    const head = 100 + Number(no);
+    return {
+      n: KANBUN_BASE + head,
+      no,
+      book: "kanbun",
+      head,
+      word,
+      kanji: "",
+      pos,
+      means: semi(m),
+      yomi: semi(y).join("／") || undefined,
+      ex: { text, src, kudashi, yaku },
+      ask: "imi",
+    };
+  });
+export const KANBUN: Word[] = [...KB_YOMI, ...KB_IMI, ...KB_KUHOU];
+/** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
+export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
+
 /** 互換用：古文単語400 の単語 */
 export const WORDS = WORDS400;
+/** 古文の単語（似た意味・誤答の候補に使う。漢文は含めない） */
 export const ALL_WORDS: Word[] = [...WORDS400, ...WORDS315, ...EXTRA315];
-export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315] };
-export const BYNUM = new Map(ALL_WORDS.map((w) => [w.n, w]));
-export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315";
-export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315 };
+export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN };
+export const BYNUM = new Map([...ALL_WORDS, ...KANBUN].map((w) => [w.n, w]));
+export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun";
+export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length };
 /** URL の範囲で使える最大の head（古文単語315 はおまけのグループ番号まで） */
 export const rangeMax = (b: BookId) => (b === "kobun315" ? GROUP_BASE + GROUPS315.length : BOOK_SIZE[b]);
 
@@ -123,13 +176,16 @@ export const CATS: Category[] = [
   { id: 4, name: "重要語", from: 276, to: 400, color: "var(--c4)", book: "kobun400" },
   { id: 5, name: "古文単語315", from: 1, to: 315, color: "var(--c5)", book: "kobun315" },
   { id: 6, name: "315 おまけ", from: GROUP_BASE + 1, to: GROUP_BASE + GROUPS315.length, color: "var(--c5)", book: "kobun315", extra: true },
+  { id: 7, name: "読みのヤマ漢", from: 1, to: KB_YOMI.length, color: "var(--c1)", book: "kanbun" },
+  { id: 8, name: "意味のヤマ漢", from: 51, to: 50 + KB_IMI.length, color: "var(--c2)", book: "kanbun", base: 50 },
+  { id: 9, name: "句法", from: 101, to: 100 + KB_KUHOU.length, color: "var(--c4)", book: "kanbun", base: 100 },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
 /** 約20語ずつ（関連語は数えない）。端数はカテゴリ最後のセクションに含め、カテゴリをまたがない。 */
 export const SECTIONS: Section[] = (() => {
   const out: Section[] = [];
-  for (const b of ["kobun400", "kobun315"] as BookId[]) {
+  for (const b of ["kobun400", "kobun315", "kanbun"] as BookId[]) {
     let num = 0;
     for (const c of bookCats(b)) {
       if (c.extra) {
@@ -151,7 +207,8 @@ export const SECTIONS: Section[] = (() => {
       for (const sz of sizes) {
         num++;
         // 古文単語400 は従来どおり "1"〜"20"、古文単語315 は "315-1"〜
-        out.push({ id: b === "kobun400" ? String(num) : `315-${num}`, num, book: b, cat: c, from: start, to: start + sz - 1 });
+        const id = b === "kobun400" ? String(num) : b === "kanbun" ? `kb-${num}` : `315-${num}`;
+        out.push({ id, num, book: b, cat: c, from: start, to: start + sz - 1 });
         start += sz;
       }
     }
@@ -164,6 +221,7 @@ export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);
 export const catOf = (n: number): Category => {
   const w = BYNUM.get(n);
   if (w?.extra) return CATS[5];
+  if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
   if (w?.book === "kobun315") return CATS[4];
   return CATS.find((c) => c.book === "kobun400" && n >= c.from && n <= c.to) ?? CATS[0];
 };
@@ -229,6 +287,8 @@ const keyList = (w: Word) => w.word.split("・");
 const posHead = (p: string) => p.replace(/^敬/, "").replace(/[・／].*$/, "");
 const isKeigo = (x: Word) => catOf(x.n).id === 3 || x.pos.startsWith("敬");
 export function homographHint(w: Word): string | null {
+  // 漢文は品詞の代わりに分類（読み・意味・否定形など）を出すので、それで見分けられる
+  if (w.book === "kanbun") return null;
   const twins = BOOK_WORDS[w.book].filter((o) => o.n !== w.n && keyList(o).some((k) => keyList(w).includes(k)));
   if (!twins.length || twins.every((o) => posHead(o.pos) !== posHead(w.pos))) return null;
   if (twins.some((o) => isKeigo(o) !== isKeigo(w))) return isKeigo(w) ? "敬語" : "敬語以外";

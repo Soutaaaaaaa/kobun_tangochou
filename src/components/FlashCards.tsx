@@ -31,6 +31,30 @@ type Props = {
   resume?: CardSave;
 };
 
+/** 句法の例文：白文・書き下し・訳 */
+export function KanbunExample({ ex }: { ex: NonNullable<Word["ex"]> }) {
+  return (
+    <div className="grid gap-1 rounded-lg border border-line px-3 py-2 text-left text-[13px] leading-relaxed">
+      <p className="font-word text-[17px] font-bold tracking-wider text-ink">
+        {ex.text}
+        {ex.src && <span className="ml-1.5 font-body text-[11px] font-normal tracking-normal text-muted">〔{ex.src}〕</span>}
+      </p>
+      {ex.kudashi && (
+        <p className="text-ink">
+          <b className="mr-1 text-muted">読</b>
+          {ex.kudashi}
+        </p>
+      )}
+      {ex.yaku && (
+        <p className="text-ink">
+          <b className="mr-1 text-muted">訳</b>
+          {ex.yaku}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const toWords = (ns: number[]) => ns.map((n) => BYNUM.get(n)).filter((w): w is Word => !!w);
 
 /**
@@ -415,6 +439,13 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                   {w.kanji && `${w.kanji}　`}
                   {w.pos}
                 </small>
+                {w.yomi && (
+                  <span className="w-full text-[15px] font-bold text-ink">
+                    <span className="mr-1.5 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted">読み</span>
+                    {w.yomi}
+                    {w.kana && w.kana !== w.yomi && <span className="ml-1.5 text-[13px] font-normal text-muted">（{w.kana}）</span>}
+                  </span>
+                )}
                 {w.rel && w.parent && (
                   <small className="w-full text-xs text-muted">
                     {REL_LABEL[w.rel]}：<b className="font-word text-ink">{BYNUM.get(w.parent)?.word}</b>（No.{BYNUM.get(w.parent)?.no}）
@@ -434,6 +465,13 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                   </li>
                 ))}
               </ol>
+              {w.note && (
+                <p className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] leading-relaxed text-ink">
+                  <b className="mr-1 text-muted">補足</b>
+                  {w.note}
+                </p>
+              )}
+              {w.ex && <KanbunExample ex={w.ex} />}
               </div>
             </div>
           </div>
@@ -442,7 +480,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
 
 
       {/* めくったらすぐ、カードのすぐ下に覚え方のコツ */}
-      {showTips && flipped && <TipBox key={w.n} w={w} className="-mt-1" />}
+      {showTips && flipped && w.book !== "kanbun" && <TipBox key={w.n} w={w} className="-mt-1" />}
 
       <p className="whitespace-pre-line text-center text-xs text-muted">
         {flipped

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import type { BookId } from "./words";
+import { isBookId, type BookId } from "./words";
 
 /**
  * 端末ごとの表示設定（このブラウザの localStorage に保存）。
@@ -31,7 +31,7 @@ function read(): Settings {
     // 以前の「確認する オン／オフ」の設定を引き継ぐ
     if (raw.resumeMode === undefined && raw.askResume === false) raw.resumeMode = "resume";
     delete raw.askResume;
-    if (raw.currentBook !== "kobun400" && raw.currentBook !== "kobun315") delete raw.currentBook;
+    if (!isBookId(raw.currentBook)) delete raw.currentBook;
     cache = { ...DEFAULTS, ...raw };
   } catch {
     cache = DEFAULTS;

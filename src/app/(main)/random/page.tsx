@@ -9,7 +9,7 @@ import { studyHref } from "@/lib/study-url";
 import RelatedToggle from "@/components/RelatedToggle";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
-import { BOOK_SIZE, bookCats, bookSections, isBookId, sectionById, sectionWords, wordsInRanges, type Range } from "@/lib/words";
+import { BOOK_SIZE, bookCats, bookSections, isBookId, quizzable, sectionById, sectionWords, wordsInRanges, type Range } from "@/lib/words";
 
 type Tab = "pick" | "number";
 
@@ -57,7 +57,10 @@ function RandomForm() {
   const MAX = BOOK_SIZE[book];
   const rel = book === "kobun315" && includeRelated;
 
-  const [tab, setTab] = useState<Tab>("pick");
+  const [tab0, setTab] = useState<Tab>("pick");
+  // 漢文はカテゴリごとに番号が 1 から始まるので、番号指定は使わない
+  const isKanbun = book === "kanbun";
+  const tab: Tab = isKanbun ? "pick" : tab0;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState("100");
@@ -107,8 +110,8 @@ function RandomForm() {
   }, [tab, picked, nFrom, nTo, numberError, book]);
 
   const pool = useMemo(
-    () => wordsInRanges(ranges, book, rel).filter((w) => !weakOnly || progress.get(w.n)?.is_weak),
-    [ranges, weakOnly, progress, book, rel],
+    () => wordsInRanges(ranges, book, rel).filter((w) => (!weakOnly || progress.get(w.n)?.is_weak) && (mode !== "quiz" || quizzable(w))),
+    [ranges, weakOnly, progress, book, rel, mode],
   );
   const actual = count === 0 ? pool.length : Math.min(count, pool.length);
 
@@ -121,7 +124,7 @@ function RandomForm() {
         order: "random",
         weakOnly,
         format,
-        title: `ランダム：${book === "kobun400" ? "" : "315 "}${label}${weakOnly ? "（苦手）" : ""}`,
+        title: `ランダム：${book === "kobun315" ? "315 " : book === "kanbun" ? "漢文 " : ""}${label}${weakOnly ? "（苦手）" : ""}`,
         book,
         includeRelated: rel,
       }),
@@ -132,7 +135,7 @@ function RandomForm() {
     <Page>
       <p className="-mb-1 px-0.5 text-[13px] font-bold text-muted">{BOOKS.find((b) => b.id === book)?.name}</p>
       <section className="panel grid gap-4 p-4">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+        <div className={`grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ${isKanbun ? "hidden" : ""}`}>
           {(
             [
               ["pick", "範囲から選ぶ"],
@@ -160,7 +163,7 @@ function RandomForm() {
                     {c.name}
                     {!c.extra && (
                       <small className="ml-1 tabular-nums text-muted">
-                        {c.from}–{c.to}
+                        {c.from - (c.base ?? 0)}–{c.to - (c.base ?? 0)}
                       </small>
                     )}
                   </button>
@@ -185,7 +188,7 @@ function RandomForm() {
                       >
                         <span className="block">{s.extra ? `おまけ${s.num}` : `S${s.num}`}</span>
                         <small className="tabular-nums text-muted">
-                          {s.extra ? `${sectionWords(s).length}語` : `${s.from}–${s.to}`}
+                          {s.extra ? `${sectionWords(s).length}語` : `${s.from - (c.base ?? 0)}–${s.to - (c.base ?? 0)}`}
                         </small>
                       </button>
                     );
@@ -239,7 +242,7 @@ function RandomForm() {
             ]}
           />
         </div>
-        {mode === "quiz" && (
+        {mode === "quiz" && !isKanbun && (
           <div>
             <h3 className="mb-1.5 text-[13px] text-muted">クイズの形式</h3>
             <Seg

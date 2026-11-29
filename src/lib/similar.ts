@@ -80,6 +80,8 @@ const CACHE = new Map<number, Similar[]>();
 
 export function similarWords(w: Word, max = 6): Similar[] {
   if (CACHE.has(w.n)) return CACHE.get(w.n)!;
+  // 漢文は対象外（似た意味の古文単語を出しても紛らわしいだけ）
+  if (w.book === "kanbun") return [];
   // おまけは同じグループの言葉を出す
   if (w.extra) {
     const out = BOOK_WORDS[w.book].filter((o) => o.group === w.group && o.n !== w.n).slice(0, 8).map((o) => ({ word: o, shared: [], near: [] }));

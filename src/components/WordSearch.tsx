@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { BOOKS } from "@/lib/books";
-import { ALL_WORDS, CIRC, REL_LABEL, noLabel, type BookId, type Word } from "@/lib/words";
+import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, noLabel, type BookId, type Word } from "@/lib/words";
 import { MeanText, ShortMean } from "./Mean";
 import TipBox from "./TipBox";
+import { KanbunExample } from "./FlashCards";
 
 const MAX = 30;
 /** カタカナ→ひらがな、空白を除く */
@@ -16,8 +17,9 @@ function search(q: string, book: BookId): Word[] {
   const s = norm(q);
   if (!s) return [];
   const scored: [number, Word][] = [];
-  for (const w of ALL_WORDS) {
-    const keys = w.word.split("・").map((k) => k.replace(/〜/g, ""));
+  for (const w of [...ALL_WORDS, ...KANBUN]) {
+    // 漢文は漢字と読みの両方で探せるようにする
+    const keys = [...w.word.split("・"), ...(w.yomi ? w.yomi.split(/[・／;]/) : [])].map((k) => norm(k.replace(/〜|…|（[^）]*）/g, "")));
     let sc = -1;
     if (keys.some((k) => k === s)) sc = 0;
     else if (keys.some((k) => k.startsWith(s))) sc = 1;
@@ -73,7 +75,8 @@ export default function WordSearch({ book }: { book: BookId }) {
                     <b className="font-word text-[17px] font-black">{w.word}</b>
                     <small className="text-xs text-muted">
                       {w.kanji && `［${w.kanji}］`}
-                      {noLabel(w)}
+                      {w.book === "kanbun" && w.yomi && `［${w.yomi}］`}
+                      {w.book === "kanbun" ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
                       {w.rel && `（${REL_LABEL[w.rel]}）`}
                     </small>
                     <span className="ml-auto rounded bg-surface-2 px-1.5 text-[11px] text-muted">{BOOKS.find((b) => b.id === w.book)?.name}</span>
@@ -94,6 +97,7 @@ export default function WordSearch({ book }: { book: BookId }) {
                         </li>
                       ))}
                     </ol>
+                    {w.ex && <KanbunExample ex={w.ex} />}
                     <TipBox w={w} />
                   </div>
                 )}

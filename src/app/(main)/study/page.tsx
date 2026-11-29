@@ -11,7 +11,7 @@ import { clearSession, loadSession, type Saved } from "@/lib/session-store";
 import { getSettings } from "@/lib/settings";
 import { studyHref } from "@/lib/study-url";
 import { weightedByProgress } from "@/lib/weight";
-import { BYNUM, rangeMax, isBookId, parseRanges, shuffle, wordsInRanges, type Word } from "@/lib/words";
+import { BYNUM, rangeMax, isBookId, parseRanges, quizzable, shuffle, wordsInRanges, type BookId, type Word } from "@/lib/words";
 
 function Study() {
   const params = useSearchParams();
@@ -30,7 +30,8 @@ function Study() {
   useEffect(() => {
     if (loading) return;
     const p = new URLSearchParams(key);
-    const bk = isBookId(p.get("b")) ? (p.get("b") as "kobun315") : "kobun400";
+    const b0 = p.get("b");
+    const bk: BookId = isBookId(b0) ? b0 : "kobun400";
     const ranges = parseRanges(p.get("r"), rangeMax(bk));
     let list: Word[] = p.get("ids")
       ? p
@@ -61,7 +62,8 @@ function Study() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, loading]);
 
-  const book = isBookId(params.get("b")) ? (params.get("b") as "kobun315") : "kobun400";
+  const b1 = params.get("b");
+  const book: BookId = isBookId(b1) ? b1 : "kobun400";
   const ranges = parseRanges(params.get("r"), rangeMax(book));
   const rel = params.get("rel") === "1";
   return (
@@ -105,7 +107,7 @@ function Study() {
         ) : (
           <Quiz
             key={`${key}-${resume ? "r" : "n"}`}
-            items={words.map((word) => ({ word }))}
+            items={words.filter(quizzable).map((word) => ({ word }))}
             format={format}
             title={title}
             recordMode="quiz"

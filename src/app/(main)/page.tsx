@@ -125,7 +125,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 単語帳（古文単語315・体系漢文は工事中） */}
+        {/* 単語帳（ready: false のものは工事中） */}
         <section className="grid gap-1.5">
           <h2 className="px-0.5 text-[13px] font-bold text-muted">単語帳</h2>
           <div className="grid grid-cols-3 gap-2">
@@ -187,7 +187,7 @@ export default function Home() {
                   {c.extra ? "おまけ（慣用句・言い換え）" : book === "kobun315" ? "セクション" : c.name}
                 </h2>
                 <span className="text-[13px] tabular-nums text-muted">
-                  {!c.extra && `No.${c.from}–${c.to}　`}
+                  {!c.extra && `No.${c.from - (c.base ?? 0)}–${c.to - (c.base ?? 0)}　`}
                   {cw.filter((w) => isKnown(progress.get(w.n))).length}/{cw.length}
                 </span>
               </div>
@@ -208,7 +208,7 @@ export default function Home() {
                         <span className="text-sm font-bold">
                           {s.extra ? "おまけ" : "セクション"} {s.num}
                           <small className="ml-1.5 font-normal tabular-nums text-muted">
-                            {!s.extra && `No.${s.from}–${s.to}・`}
+                            {!s.extra && `No.${s.from - (c.base ?? 0)}–${s.to - (c.base ?? 0)}・`}
                             {ws.length}語
                           </small>
                         </span>

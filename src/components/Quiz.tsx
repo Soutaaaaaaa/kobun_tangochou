@@ -9,7 +9,7 @@ import { useSettings } from "@/lib/settings";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, REL_LABEL, catOf, homographHint, noLabel, shuffle, type Word } from "@/lib/words";
+import { BYNUM, REL_LABEL, catOf, homographHint, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
 import { InlineMeans, QuizMean, ShortMean } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -34,7 +34,9 @@ type Question = { item: QuizItem; dir: QuizDir; choices: Word[] };
 
 const makeQuestions = (items: QuizItem[], format: QuizFormat, dirs?: QuizDir[]): Question[] =>
   items.map((item, k) => {
-    const dir: QuizDir = dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
+    // 漢文は白文（漢字）から読み・意味を答える形だけ
+    const dir: QuizDir =
+      item.word.book === "kanbun" ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
     return { item, dir, choices: shuffle([item.word, ...distractors(item.word, dir)]) };
   });
 
@@ -44,10 +46,23 @@ const fromSave = (r: QuizSave): QuizItem[] =>
     return word ? [{ word, reason: x.reason, kind: x.k }] : [];
   });
 
+/** 問題文（漢文は読み・意味・句法で変える） */
+function promptOf(t: Word) {
+  if (t.book !== "kanbun") return "この古語の意味は？";
+  if (t.ask === "yomi") return "この語の読みは？";
+  return catOf(t.n).id === 9 ? "この句法の意味は？" : "この語の意味は？";
+}
+
+/** 選択肢に出す答え（漢文の読みの問題は読み、それ以外は意味） */
+function Answer({ w }: { w: Word }) {
+  if (w.book === "kanbun" && w.ask === "yomi") return <span className="font-word text-lg font-bold">{w.yomi}</span>;
+  return <QuizMean w={w} />;
+}
+
 export default function Quiz({ items, format, title, recordMode, footer, saveKey, saveHref, resume }: Props) {
   const { record } = useProgress();
   const [{ showTips, resumeMode }] = useSettings();
-  const [source, setSource] = useState(() => (resume ? fromSave(resume) : items));
+  const [source, setSource] = useState(() => (resume ? fromSave(resume) : items).filter((x) => quizzable(x.word)));
   const [dirs, setDirs] = useState<QuizDir[] | undefined>(resume?.dirs);
   const questions = useMemo(() => makeQuestions(source, format, dirs), [source, format, dirs]);
   const [i, setI] = useState(resume?.i ?? 0);
@@ -64,7 +79,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
   }, [picked]);
 
   const restart = (list: QuizItem[]) => {
-    setSource(shuffle(list));
+    setSource(shuffle(list.filter((x) => quizzable(x.word))));
     setDirs(undefined);
     setPaused(false);
     if (saveKey) clearSession(saveKey);
@@ -156,6 +171,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
                 <div key={w.n} className="border-t border-line px-3.5 py-2.5 first:border-t-0">
                   <span className="mr-2 text-xs tabular-nums text-muted">{w.no}</span>
                   <b className="font-word text-[17px] font-black">{w.word}</b>
+                  {w.yomi && <span className="ml-1.5 text-[13px] text-ink">{w.yomi}</span>}
                   <div className="mt-0.5 text-[13px] text-muted">
                     <InlineMeans w={w} />
                   </div>
@@ -241,10 +257,16 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
         )}
         {q.dir === "w2m" ? (
           <>
-            <span className="text-xs text-muted">この古語の意味は？</span>
+            <span className="text-xs text-muted">{promptOf(t)}</span>
             <div className="font-word text-[clamp(30px,9vw,42px)] font-black leading-tight">{t.word}</div>
             {/* 漢字表記はヒントになるので解答後にだけ出す */}
             {answered && t.kanji && <div className="text-[15px] text-muted">{t.kanji}</div>}
+            {/* 漢文：答えた後に、問われなかった方（読み／意味）も出す */}
+            {answered && t.book === "kanbun" && (
+              <div className="text-[14px] text-muted">
+                {t.ask === "yomi" ? <ShortMean w={t} /> : t.yomi && `読み：${t.yomi}`}
+              </div>
+            )}
             <span className="flex flex-wrap justify-center gap-1.5">
               <span className="rounded border border-line px-1.5 text-xs text-muted">{t.pos}</span>
               {t.rel && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{REL_LABEL[t.rel]}</span>}
@@ -274,13 +296,14 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
             >
               <span className="font-bold tabular-nums text-muted">{"ABCD"[k]}</span>
               <span className={q.dir === "m2w" ? "font-word text-xl font-black" : "text-[15px] leading-normal"}>
-                {q.dir === "w2m" ? <QuizMean w={o} /> : o.word}
+                {q.dir === "w2m" ? <Answer w={o} /> : o.word}
                 {answered && (
                   <span className="mt-1 block font-body text-xs font-normal text-muted">
                     {q.dir === "w2m" ? (
                       <>
                         <b className="font-word text-sm text-ink">{o.word}</b>
-                        {o.kanji && `［${o.kanji}］`}（{noLabel(o)}）
+                        {o.kanji && `［${o.kanji}］`}
+                        {o.book === "kanbun" && o.ask === "imi" && o.yomi && `［${o.yomi}］`}（{o.book === "kanbun" ? `${o.pos} ${noLabel(o)}` : noLabel(o)}）
                       </>
                     ) : (
                       <>
@@ -297,7 +320,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       </div>
 
       <p className={`min-h-[1.6em] text-center font-bold ${right ? "text-take" : "text-shu"}`}>
-        {answered && (right ? "正解！" : `不正解　正解は「${t.word}」`)}
+        {answered && (right ? "正解！" : `不正解　正解は「${t.book === "kanbun" && t.ask === "yomi" ? t.yomi : t.word}」`)}
       </p>
       {answered && !right && showTips && <TipBox w={t} className="-mt-2" />}
       {answered && (

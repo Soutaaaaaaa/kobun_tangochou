@@ -44,7 +44,14 @@ export default function SectionPage() {
   const relCount = listed.length - ws.length;
   const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
   const notKnown = ws.length - k;
-  const title = s.extra ? `315 おまけ ${s.num}` : is315 ? `315 セクション ${s.num}` : `セクション ${s.num}`;
+  const title = s.extra
+    ? `315 おまけ ${s.num}`
+    : is315
+      ? `315 セクション ${s.num}`
+      : s.book === "kanbun"
+        ? `漢文 セクション ${s.num}`
+        : `セクション ${s.num}`;
+  const base = s.cat.base ?? 0;
   const ranges: [number, number][] = [[s.from, s.to]];
 
   return (
@@ -57,7 +64,7 @@ export default function SectionPage() {
               <>おまけ（慣用句・言い換え）　{sectionGroups(s).length}グループ</>
             ) : (
               <>
-                {s.cat.name}　No.{s.from}–{s.to}
+                {s.cat.name}　No.{s.from - base}–{s.to - base}
               </>
             )}
             {is315 && relCount > 0 && <span className="ml-1 font-normal text-muted">（関連語 {relCount}語）</span>}
@@ -115,7 +122,7 @@ export default function SectionPage() {
             </label>
           </div>
           {is315 && !s.extra && <RelatedToggle />}
-          <Link href={`/random?sec=${s.id}${is315 ? "&b=kobun315" : ""}`} className="text-center text-[13px] font-bold text-ai">
+          <Link href={`/random?sec=${s.id}${s.book !== "kobun400" ? `&b=${s.book}` : ""}`} className="text-center text-[13px] font-bold text-ai">
             このセクションを含めて範囲を選び、ランダム出題する →
           </Link>
         </section>
