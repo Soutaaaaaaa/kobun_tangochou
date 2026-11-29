@@ -446,6 +446,12 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                     {w.kana && w.kana !== w.yomi && <span className="ml-1.5 text-[13px] font-normal text-muted">（{w.kana}）</span>}
                   </span>
                 )}
+                {w.alt && (
+                  <span className="w-full text-[13px] text-muted">
+                    <span className="mr-1.5 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold">補</span>
+                    ほかの読み：{w.alt.join("／")}
+                  </span>
+                )}
                 {w.rel && w.parent && (
                   <small className="w-full text-xs text-muted">
                     {REL_LABEL[w.rel]}：<b className="font-word text-ink">{BYNUM.get(w.parent)?.word}</b>（No.{BYNUM.get(w.parent)?.no}）

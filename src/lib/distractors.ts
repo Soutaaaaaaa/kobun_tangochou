@@ -91,6 +91,8 @@ export type QuizDir = "w2m" | "m2w";
 /** 漢文の答え（読みの問題は読み、それ以外は意味） */
 const kbAnswer = (w: Word) => (w.ask === "yomi" ? w.yomi ?? "" : w.means.join(";"));
 const kana = (s: string) => s.replace(/[（(].*?[）)]/g, "");
+/** カタカナの送り仮名をひらがなにして比べる（すでニ → すでに） */
+const hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 /**
  * 漢文ヤマのヤマ：同じカテゴリ（読み／意味／句法）の中から選ぶ。
@@ -106,7 +108,9 @@ function kanbunDistractors(t: Word): Word[] {
     if (!ca || ca === ta) continue;
     if (t.ask === "yomi") {
       // 同じ読みの別の字（已・既 など）は正解が2つになるので出さない
-      if (kana(t.yomi!).split("・").some((y) => kana(c.yomi!).split("・").includes(y))) continue;
+      // ほかの読み（已＝のみ と 耳＝のみ など）も含めて、読みが重なる字は出さない
+      const ys = (w: Word) => [...kana(w.yomi!).split("・"), ...(w.alt ?? []), ...(w.kana ? [w.kana] : [])].map(hira);
+      if (ys(t).some((y) => ys(c).includes(y))) continue;
     } else if (conflicts(t, c)) continue;
     let s = Math.random() * 3;
     if (c.pos === t.pos && tc.id === 9) s += 3;

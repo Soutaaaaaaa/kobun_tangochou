@@ -1,6 +1,7 @@
 import { WORDS_RAW } from "./words-raw";
 import { WORDS315_RAW } from "./words315-raw";
 import { EXTRA315_RAW } from "./extra315-raw";
+import { KANBUN_ADD_RAW } from "./kanbun-add-raw";
 import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw";
 
 export type BookId = "kobun400" | "kobun315" | "kanbun";
@@ -32,6 +33,8 @@ export type Word = {
   note?: string;
   /** 漢文の句法：例文 */
   ex?: { text: string; src: string; kudashi: string; yaku: string };
+  /** 漢文：本に載っていない、ほかの読み（送り仮名つき） */
+  alt?: string[];
   /** 漢文：クイズで問うもの（読み／意味） */
   ask?: "yomi" | "imi";
 };
@@ -154,6 +157,14 @@ const KB_KUHOU: Word[] = KANBUN_KUHOU_RAW.trim()
       ask: "imi",
     };
   });
+/* 本に載っていない例文・意味・読みを補う（意味は [補] を付けて本の意味の後ろに並べる） */
+for (const line of KANBUN_ADD_RAW.trim().split("\n")) {
+  const [kind, no, text, src, kudashi, yaku, m, alt] = line.split("|");
+  const w = (kind === "Y" ? KB_YOMI : KB_IMI)[Number(no) - 1];
+  w.ex = { text, src, kudashi, yaku };
+  w.means = [...w.means, ...semi(m).map((x) => `[補]${x}`)];
+  if (alt) w.alt = semi(alt);
+}
 export const KANBUN: Word[] = [...KB_YOMI, ...KB_IMI, ...KB_KUHOU];
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
@@ -176,8 +187,8 @@ export const CATS: Category[] = [
   { id: 4, name: "重要語", from: 276, to: 400, color: "var(--c4)", book: "kobun400" },
   { id: 5, name: "古文単語315", from: 1, to: 315, color: "var(--c5)", book: "kobun315" },
   { id: 6, name: "315 おまけ", from: GROUP_BASE + 1, to: GROUP_BASE + GROUPS315.length, color: "var(--c5)", book: "kobun315", extra: true },
-  { id: 7, name: "読みのヤマ漢", from: 1, to: KB_YOMI.length, color: "var(--c1)", book: "kanbun" },
-  { id: 8, name: "意味のヤマ漢", from: 51, to: 50 + KB_IMI.length, color: "var(--c2)", book: "kanbun", base: 50 },
+  { id: 7, name: "読みのヤマ", from: 1, to: KB_YOMI.length, color: "var(--c1)", book: "kanbun" },
+  { id: 8, name: "意味のヤマ", from: 51, to: 50 + KB_IMI.length, color: "var(--c2)", book: "kanbun", base: 50 },
   { id: 9, name: "句法", from: 101, to: 100 + KB_KUHOU.length, color: "var(--c4)", book: "kanbun", base: 100 },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
