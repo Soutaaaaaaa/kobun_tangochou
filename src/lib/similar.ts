@@ -7,7 +7,7 @@ import { NEAR_RAW } from "./near-raw";
  * 訳語（「・」や「、」で区切った語句）が一致するものを優先し、
  * 書き出し3文字が同じ訳語（かわいい／かわいらしい など）も少し加点する。
  * 同じ読みの別の語（きこゆ No.14 と No.260 など）は意味が違うので除く。
- * もう一つの単語帳の語も候補にする（同じ語そのものは除く）。同点なら今の単語帳の語を先に出す。
+ * もう一つの単語帳の語も候補にする。両方の単語帳にある語はどちらも並べて出す。同点なら今の単語帳の語を先に出す。
  */
 const keys = (w: Word) => w.word.split("・");
 const plain = (t: string) => t.replace(/\*$/, "");
@@ -89,14 +89,21 @@ export function similarWords(w: Word, max = 6): Similar[] {
     return out;
   }
   const dist = (o: Word) => (o.book === w.book ? Math.abs(o.n - w.n) : 1e6);
-  const out = ALL_WORDS.filter((o) => !o.extra && o.n !== w.n && !keys(o).some((k) => keys(w).includes(k)))
+  const ranked = ALL_WORDS.filter((o) => !o.extra && o.n !== w.n && !keys(o).some((k) => keys(w).includes(k)))
     .map((o) => ({ word: o, ...score(w, o) }))
     .filter((x) => x.s >= 1)
-    .sort((a, b) => b.s - a.s || dist(a.word) - dist(b.word))
-    // 両方の単語帳にある語（いたし など）は一つだけ出す
-    .filter((x, i, a) => a.findIndex((y) => keys(y.word).some((k) => keys(x.word).includes(k))) === i)
-    .slice(0, max)
-    .map(({ word, shared, near }) => ({ word, shared, near }));
+    .sort((a, b) => b.s - a.s || dist(a.word) - dist(b.word));
+  // 両方の単語帳にある語（いたし など）はどちらも出し、並べて置く。数は語の種類で max まで
+  const same = (a: Word, b: Word) => keys(a).some((k) => keys(b).includes(k));
+  const picked: typeof ranked = [];
+  let kinds = 0;
+  for (const x of ranked) {
+    if (picked.includes(x)) continue;
+    if (kinds >= max) break;
+    kinds++;
+    picked.push(x, ...ranked.filter((y) => y !== x && y.word.book !== x.word.book && same(y.word, x.word) && !picked.includes(y)));
+  }
+  const out = picked.map(({ word, shared, near }) => ({ word, shared, near }));
   CACHE.set(w.n, out);
   return out;
 }
