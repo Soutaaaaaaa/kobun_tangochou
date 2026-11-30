@@ -32,11 +32,31 @@ type Props = {
 };
 
 /** 句法の例文：白文・書き下し・訳 */
+/** 例文の〈 〉で囲んだ語を目立たせる */
+function Marked({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/〈(.*?)〉/).map((t, i) =>
+        i % 2 ? (
+          <b key={i} className="rounded-sm bg-ai-soft px-0.5 font-bold text-ai">
+            {t}
+          </b>
+        ) : (
+          t
+        ),
+      )}
+    </>
+  );
+}
+
+/** 例文（漢文は白文・書き下し・訳、古文は本文・訳） */
 export function KanbunExample({ ex }: { ex: NonNullable<Word["ex"]> }) {
+  const kobun = !ex.kudashi;
   return (
     <div className="grid gap-1 rounded-lg border border-line px-3 py-2 text-left text-[13px] leading-relaxed">
-      <p className="font-word text-[17px] font-bold tracking-wider text-ink">
-        {ex.text}
+      {kobun && <p className="text-[11px] font-bold text-muted">例文</p>}
+      <p className={kobun ? "font-word text-[15px] leading-relaxed text-ink" : "font-word text-[17px] font-bold tracking-wider text-ink"}>
+        <Marked text={ex.text} />
         {ex.src && <span className="ml-1.5 font-body text-[11px] font-normal tracking-normal text-muted">〔{ex.src}〕</span>}
       </p>
       {ex.kudashi && (

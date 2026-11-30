@@ -2,6 +2,7 @@ import { WORDS_RAW } from "./words-raw";
 import { WORDS315_RAW } from "./words315-raw";
 import { EXTRA315_RAW } from "./extra315-raw";
 import { KANBUN_ADD_RAW } from "./kanbun-add-raw";
+import { EXAMPLES_RAW } from "./examples-raw";
 import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw";
 
 export type BookId = "kobun400" | "kobun315" | "kanbun";
@@ -31,7 +32,7 @@ export type Word = {
   kana?: string;
   /** 漢文：補足（同じ読みの字・反対語など） */
   note?: string;
-  /** 漢文の句法：例文 */
+  /** 例文（古文は覚える語を〈 〉で囲む。kudashi は漢文の書き下し） */
   ex?: { text: string; src: string; kudashi: string; yaku: string };
   /** 漢文：本に載っていない、ほかの読み（送り仮名つき） */
   alt?: string[];
@@ -168,6 +169,20 @@ for (const line of KANBUN_ADD_RAW.trim().split("\n")) {
 export const KANBUN: Word[] = [...KB_YOMI, ...KB_IMI, ...KB_KUHOU];
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
+
+/* ---------- 古文の例文（2冊・おまけ共通。「見出し@漢字」は同じ見出しで意味が違う語） ---------- */
+{
+  const EX = new Map<string, NonNullable<Word["ex"]>>();
+  for (const line of EXAMPLES_RAW.trim().split("\n")) {
+    if (line.startsWith("//")) continue;
+    const [key, text, src, yaku] = line.split("|");
+    EX.set(key, { text, src: src === "作例" ? "" : src, kudashi: "", yaku });
+  }
+  for (const w of [...WORDS400, ...WORDS315, ...EXTRA315]) {
+    const ex = (w.kanji && EX.get(`${w.word}@${w.kanji}`)) || EX.get(w.word);
+    if (ex) w.ex = ex;
+  }
+}
 
 /** 互換用：古文単語400 の単語 */
 export const WORDS = WORDS400;
