@@ -73,7 +73,7 @@
   background-image: url(/sky/near.svg); background-size: 800px 800px;
   animation: sky-drift-near 220s linear infinite;
 }
-/* またたく星：明るい芯と淡い光のにじみ。明るさがふわっと変わる */
+/* またたく星：アステロイド形の柔らかい光芒と淡いにじみ。明るさがふわっと変わる */
 .sky-twinkle {
   background-image: url(/sky/twinkle.svg); background-size: 700px 900px;
   animation: sky-twinkle 4.5s ease-in-out infinite alternate;
