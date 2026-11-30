@@ -13,8 +13,12 @@
   --heat-1: #fde3c8; --heat-2: #fbb877; --heat-3: #f2852e; --heat-4: #d9561a;
   color-scheme: light;
 }
+/*
+ * 見た目（設定で選ぶ。html の data-theme）
+ *   なし＝端末に合わせる、light＝ライト、dark＝ダーク、space＝宇宙
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #11141b; --surface: #1a1f29; --surface-2: #151a22; --ink: #e5e8ef; --muted: #98a1b4; --line: #2b3240;
     --ai: #86a5dc; --ai-soft: #222c3e; --shu: #ec7a65; --shu-soft: #3a2320; --take: #79bf8f; --take-soft: #1d3326;
     --c1: #86a5dc; --c2: #b398d6; --c3: #d6aa5c; --c4: #6cc0b8; --c5: #e08aa0;
@@ -23,6 +27,44 @@
     --heat-1: #4a2a17; --heat-2: #7a3d17; --heat-3: #b85a1c; --heat-4: #f07a2a;
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #11141b; --surface: #1a1f29; --surface-2: #151a22; --ink: #e5e8ef; --muted: #98a1b4; --line: #2b3240;
+    --ai: #86a5dc; --ai-soft: #222c3e; --shu: #ec7a65; --shu-soft: #3a2320; --take: #79bf8f; --take-soft: #1d3326;
+    --c1: #86a5dc; --c2: #b398d6; --c3: #d6aa5c; --c4: #6cc0b8; --c5: #e08aa0;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    --flame-off-1: #3a4252; --flame-off-2: #4a5365; --flame-off-3: #5a6478;
+    --heat-1: #4a2a17; --heat-2: #7a3d17; --heat-3: #b85a1c; --heat-4: #f07a2a;
+    color-scheme: dark;
+}
+
+/* 宇宙：夜空の紺に星明かりの青。星は背景にうっすら散らすだけ（カードの上には出さない） */
+:root[data-theme="space"] {
+  --bg: #0a0e1c; --surface: #131a2e; --surface-2: #0f1528; --ink: #e4e8f6; --muted: #959fbe; --line: #253050;
+  --ai: #9fb6ff; --ai-soft: #1c2546; --shu: #ff8c7c; --shu-soft: #3a2131; --take: #7fd3ab; --take-soft: #15312b;
+  --c1: #9fb6ff; --c2: #c4a8ff; --c3: #efc677; --c4: #7fd6cf; --c5: #f39cb6;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(2,6,24,.5);
+  --flame-off-1: #34405e; --flame-off-2: #44517a; --flame-off-3: #55638e;
+  --heat-1: #2c2a52; --heat-2: #4b3f86; --heat-3: #7b63c8; --heat-4: #b49bff;
+  color-scheme: dark;
+}
+:root[data-theme="space"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 23px 41px, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1px 1px at 137px 112px, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 81px 173px, rgba(200,215,255,.5), transparent 60%),
+    radial-gradient(1px 1px at 189px 19px, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1px 1px at 61px 97px, rgba(255,240,220,.3), transparent 60%);
+  background-size: 211px 197px;
+  opacity: .7;
+}
+:root[data-theme="space"] body::after {
+  /* 画面の上のほうに、ごく淡い星雲のにじみ */
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 40% at 85% -5%, rgba(130,110,255,.13), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 0% 105%, rgba(80,160,255,.08), transparent 70%);
 }
 
 html, body {

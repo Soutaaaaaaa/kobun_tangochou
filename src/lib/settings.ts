@@ -16,10 +16,15 @@ export type Settings = {
   currentBook: BookId;
   /** 古文単語315：関連語（関・同・反・類）もカードやクイズに出す */
   includeRelated: boolean;
+  /** 見た目：system＝端末に合わせる、light、dark、space＝宇宙 */
+  theme: Theme;
 };
+export type Theme = "system" | "light" | "dark" | "space";
+export const THEMES: Theme[] = ["system", "light", "dark", "space"];
 export type ResumeMode = "ask" | "resume" | "fresh";
-const DEFAULTS: Settings = { showTips: true, resumeMode: "ask", currentBook: "kobun400", includeRelated: false };
-const KEY = "kobun-settings";
+const DEFAULTS: Settings = { showTips: true, resumeMode: "ask", currentBook: "kobun400", includeRelated: false, theme: "system" };
+export const SETTINGS_KEY = "kobun-settings";
+const KEY = SETTINGS_KEY;
 
 let cache: Settings | null = null;
 const listeners = new Set<() => void>();
@@ -32,6 +37,7 @@ function read(): Settings {
     if (raw.resumeMode === undefined && raw.askResume === false) raw.resumeMode = "resume";
     delete raw.askResume;
     if (!isBookId(raw.currentBook)) delete raw.currentBook;
+    if (!THEMES.includes(raw.theme)) delete raw.theme;
     cache = { ...DEFAULTS, ...raw };
   } catch {
     cache = DEFAULTS;

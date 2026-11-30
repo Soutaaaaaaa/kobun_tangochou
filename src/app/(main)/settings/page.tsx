@@ -1,7 +1,15 @@
 "use client";
 
 import AppBar, { Page } from "@/components/AppBar";
-import { useSettings, type ResumeMode } from "@/lib/settings";
+import { useSettings, type ResumeMode, type Theme } from "@/lib/settings";
+
+/** 見た目の選択肢（小さな見本の色つき） */
+const THEME_OPTS: [Theme, string, string, string][] = [
+  ["system", "端末に合わせる", "linear-gradient(135deg,#eef1f6 50%,#11141b 50%)", "#264579"],
+  ["light", "ライト", "#eef1f6", "#264579"],
+  ["dark", "ダーク", "#11141b", "#86a5dc"],
+  ["space", "宇宙", "radial-gradient(1px 1px at 6px 7px,#fff,transparent),radial-gradient(1px 1px at 19px 15px,#cdd8ff,transparent),radial-gradient(1px 1px at 12px 22px,#fff,transparent),#0a0e1c", "#9fb6ff"],
+];
 
 function Toggle({
   id,
@@ -41,6 +49,32 @@ export default function SettingsPage() {
           <span className="rounded bg-shu-soft px-1.5 py-0.5 text-[11px] font-bold text-shu">WIP</span>
           設定画面は作成中です。項目はこれから増えます。
         </p>
+
+        <section className="panel grid gap-3 p-4">
+          <h2 className="font-bold">見た目</h2>
+          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2">
+            {THEME_OPTS.map(([v, l, bg, dot]) => (
+              <button
+                key={v}
+                aria-pressed={settings.theme === v}
+                onClick={() => setSettings({ theme: v })}
+                className="seg-btn flex min-h-[48px] items-center gap-2.5 rounded-xl px-3 text-left"
+              >
+                <span aria-hidden className="relative h-7 w-7 shrink-0 rounded-full border border-line" style={{ background: bg }}>
+                  <span className="absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full" style={{ background: dot }} />
+                </span>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs leading-relaxed text-muted">
+            {settings.theme === "space"
+              ? "夜空の紺色に、背景にうっすら星を散らした見た目です。"
+              : settings.theme === "system"
+                ? "端末のライト／ダークの設定に合わせて切り替わります。"
+                : "端末の設定にかかわらず、いつもこの見た目で表示します。"}
+          </p>
+        </section>
 
         <section className="panel grid gap-3 p-4">
           <h2 className="font-bold">学習</h2>

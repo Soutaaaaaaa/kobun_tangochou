@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import ThemeSync from "@/components/ThemeSync";
+
+/** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
+const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("kobun-settings")||"{}").theme;if(t==="light"||t==="dark"||t==="space")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "古典学習帳",
@@ -18,8 +22,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja">
+    <html lang="ja" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
@@ -28,7 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@600;900&display=swap"
         />
       </head>
-      <body className="font-body text-[15px] leading-relaxed">{children}</body>
+      <body className="font-body text-[15px] leading-relaxed">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }
