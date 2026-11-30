@@ -69,7 +69,7 @@ export default function SettingsPage() {
           </div>
           <p className="text-xs leading-relaxed text-muted">
             {settings.theme === "space"
-              ? "夜空の紺色に、背景にうっすら星を散らした見た目です。"
+              ? "夜空の紺色に、星雲と星がゆっくり動く見た目です（端末で「視差効果を減らす」をオンにすると止まります）。"
               : settings.theme === "system"
                 ? "端末のライト／ダークの設定に合わせて切り替わります。"
                 : "端末の設定にかかわらず、いつもこの見た目で表示します。"}

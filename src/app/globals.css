@@ -48,23 +48,112 @@
   --heat-1: #2c2a52; --heat-2: #4b3f86; --heat-3: #7b63c8; --heat-4: #b49bff;
   color-scheme: dark;
 }
-:root[data-theme="space"] body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+:root[data-theme="space"] .space-sky { display: block; }
+.space-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.space-sky > i { position: absolute; inset: 0; display: block; }
+/* 星雲：紫・青・桃のにじみ。ゆっくり明るさと位置が揺らぐ */
+.sky-nebula {
+  inset: -10% !important;
   background:
-    radial-gradient(1px 1px at 23px 41px, rgba(255,255,255,.55), transparent 60%),
-    radial-gradient(1px 1px at 137px 112px, rgba(255,255,255,.4), transparent 60%),
-    radial-gradient(1.5px 1.5px at 81px 173px, rgba(200,215,255,.5), transparent 60%),
-    radial-gradient(1px 1px at 189px 19px, rgba(255,255,255,.35), transparent 60%),
-    radial-gradient(1px 1px at 61px 97px, rgba(255,240,220,.3), transparent 60%);
-  background-size: 211px 197px;
-  opacity: .7;
+    radial-gradient(ellipse 60% 38% at 85% 8%, rgba(140,110,255,.42), transparent 70%),
+    radial-gradient(ellipse 35% 22% at 68% 20%, rgba(210,120,235,.24), transparent 70%),
+    radial-gradient(ellipse 60% 36% at 8% 92%, rgba(70,150,255,.34), transparent 70%),
+    radial-gradient(ellipse 30% 20% at 28% 80%, rgba(110,220,230,.14), transparent 70%),
+    radial-gradient(ellipse 40% 24% at 25% 50%, rgba(230,120,170,.12), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 50%, rgba(120,130,255,.06), transparent 70%);
+  animation: sky-breathe 26s ease-in-out infinite alternate;
 }
-:root[data-theme="space"] body::after {
-  /* 画面の上のほうに、ごく淡い星雲のにじみ */
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+/* 遠くの星：小さく数が多い。ゆっくり横に流れる */
+.sky-far {
   background:
-    radial-gradient(ellipse 70% 40% at 85% -5%, rgba(130,110,255,.13), transparent 70%),
-    radial-gradient(ellipse 60% 35% at 0% 105%, rgba(80,160,255,.08), transparent 70%);
+    radial-gradient(1.1px 1.1px at 236px 199px, rgba(200,215,255,0.64), transparent 60%),
+    radial-gradient(1.2px 1.0px at 205px 131px, rgba(200,215,255,0.69), transparent 60%),
+    radial-gradient(1.2px 0.9px at 77px 36px, rgba(255,255,255,0.66), transparent 60%),
+    radial-gradient(1.3px 1.2px at 152px 101px, rgba(200,215,255,0.7), transparent 60%),
+    radial-gradient(1.1px 1.0px at 3px 212px, rgba(255,255,255,0.52), transparent 60%),
+    radial-gradient(1.0px 1.0px at 7px 199px, rgba(200,215,255,0.6), transparent 60%),
+    radial-gradient(1.1px 1.0px at 59px 163px, rgba(255,244,225,0.65), transparent 60%),
+    radial-gradient(1.2px 1.1px at 71px 104px, rgba(255,255,255,0.71), transparent 60%),
+    radial-gradient(1.0px 1.0px at 73px 7px, rgba(255,255,255,0.67), transparent 60%),
+    radial-gradient(0.9px 0.9px at 74px 98px, rgba(255,255,255,0.79), transparent 60%),
+    radial-gradient(1.2px 0.9px at 53px 13px, rgba(200,215,255,0.61), transparent 60%),
+    radial-gradient(1.2px 1.1px at 144px 161px, rgba(210,222,255,0.73), transparent 60%),
+    radial-gradient(1.0px 0.9px at 85px 3px, rgba(200,215,255,0.73), transparent 60%),
+    radial-gradient(0.9px 1.0px at 25px 2px, rgba(255,255,255,0.64), transparent 60%),
+    radial-gradient(1.1px 1.2px at 48px 114px, rgba(210,222,255,0.8), transparent 60%),
+    radial-gradient(1.2px 1.1px at 98px 29px, rgba(200,215,255,0.63), transparent 60%),
+    radial-gradient(1.0px 1.0px at 205px 151px, rgba(255,244,225,0.8), transparent 60%),
+    radial-gradient(0.9px 1.0px at 218px 154px, rgba(255,255,255,0.51), transparent 60%),
+    radial-gradient(1.0px 1.1px at 2px 197px, rgba(255,244,225,0.75), transparent 60%),
+    radial-gradient(1.1px 0.9px at 53px 149px, rgba(210,222,255,0.5), transparent 60%),
+    radial-gradient(1.0px 1.1px at 32px 150px, rgba(200,215,255,0.75), transparent 60%),
+    radial-gradient(1.0px 1.1px at 160px 39px, rgba(255,244,225,0.77), transparent 60%),
+    radial-gradient(1.2px 1.0px at 48px 40px, rgba(210,222,255,0.71), transparent 60%),
+    radial-gradient(1.1px 1.1px at 20px 107px, rgba(255,255,255,0.53), transparent 60%),
+    radial-gradient(0.9px 1.3px at 61px 189px, rgba(200,215,255,0.58), transparent 60%),
+    radial-gradient(1.2px 1.1px at 75px 133px, rgba(210,222,255,0.78), transparent 60%);
+  background-size: 241px 227px;
+  animation: sky-drift 240s linear infinite;
+}
+/* 近くの星：明るく大きめ */
+.sky-near {
+  background:
+    radial-gradient(2.6px 1.9px at 245px 286px, rgba(255,255,255,0.89), transparent 70%),
+    radial-gradient(2.5px 2.0px at 8px 35px, rgba(255,244,225,0.91), transparent 70%),
+    radial-gradient(2.0px 1.8px at 144px 188px, rgba(210,222,255,0.86), transparent 70%),
+    radial-gradient(1.9px 2.2px at 169px 336px, rgba(210,222,255,0.94), transparent 70%),
+    radial-gradient(2.5px 2.2px at 183px 159px, rgba(255,255,255,0.85), transparent 70%),
+    radial-gradient(2.3px 2.2px at 374px 159px, rgba(255,244,225,0.87), transparent 70%),
+    radial-gradient(1.9px 2.2px at 188px 22px, rgba(210,222,255,0.97), transparent 70%),
+    radial-gradient(2.5px 2.1px at 350px 242px, rgba(255,255,255,0.98), transparent 70%),
+    radial-gradient(2.1px 2.4px at 255px 293px, rgba(255,255,255,0.94), transparent 70%),
+    radial-gradient(2.1px 2.3px at 311px 36px, rgba(255,255,255,0.86), transparent 70%),
+    radial-gradient(1.9px 2.0px at 213px 169px, rgba(200,215,255,0.99), transparent 70%),
+    radial-gradient(2.4px 2.2px at 236px 277px, rgba(255,255,255,0.93), transparent 70%);
+  background-size: 389px 353px;
+  animation: sky-drift-near 180s linear infinite;
+}
+/* またたく星：明るさがふわっと変わる */
+.sky-twinkle {
+  background:
+    radial-gradient(2.5px 2.3px at 44px 246px, rgba(255,255,255,0.96), transparent 70%),
+    radial-gradient(2.7px 2.5px at 314px 337px, rgba(200,215,255,0.96), transparent 70%),
+    radial-gradient(2.0px 2.3px at 313px 103px, rgba(210,222,255,0.99), transparent 70%),
+    radial-gradient(2.3px 2.9px at 255px 123px, rgba(255,244,225,0.97), transparent 70%),
+    radial-gradient(2.3px 2.6px at 102px 109px, rgba(200,215,255,0.96), transparent 70%),
+    radial-gradient(2.9px 2.2px at 68px 254px, rgba(255,244,225,0.99), transparent 70%),
+    radial-gradient(2.8px 2.7px at 141px 86px, rgba(255,255,255,0.97), transparent 70%),
+    radial-gradient(2.3px 2.2px at 211px 195px, rgba(200,215,255,0.98), transparent 70%),
+    radial-gradient(2.7px 2.8px at 319px 231px, rgba(255,244,225,0.95), transparent 70%),
+    radial-gradient(6px 6px at 163px 211px, rgba(190,205,255,.28), transparent 70%);
+  background-size: 331px 419px;
+  animation: sky-twinkle 4.5s ease-in-out infinite alternate;
+}
+/* 流れ星：ときどき右上から左下へ */
+.sky-shoot {
+  inset: auto !important; top: 12%; right: -10%; width: 140px; height: 1.5px;
+  background: linear-gradient(90deg, rgba(235,240,255,.95), rgba(255,255,255,0));
+  border-radius: 2px; opacity: 0;
+  transform: rotate(-28deg);
+  animation: sky-shoot 13s ease-in 3s infinite;
+}
+@keyframes sky-breathe {
+  from { opacity: .75; transform: translate3d(0,0,0) scale(1); }
+  to   { opacity: 1;   transform: translate3d(-2%,1.5%,0) scale(1.05); }
+}
+@keyframes sky-drift { from { background-position: 0 0; } to { background-position: -241px 227px; } }
+@keyframes sky-drift-near { from { background-position: 0 0; } to { background-position: -389px 353px; } }
+@keyframes sky-twinkle { 0% { opacity: .25; } 60% { opacity: .9; } 100% { opacity: 1; } }
+@keyframes sky-shoot {
+  0%, 88%  { opacity: 0; transform: translate3d(0,0,0) rotate(-28deg); }
+  90%      { opacity: 1; }
+  97%      { opacity: 0; transform: translate3d(-70vw,38vw,0) rotate(-28deg); }
+  100%     { opacity: 0; transform: translate3d(-70vw,38vw,0) rotate(-28deg); }
+}
+/* 動きを減らす設定の端末では止める */
+@media (prefers-reduced-motion: reduce) {
+  .space-sky > i { animation: none !important; }
+  .sky-shoot { display: none !important; }
 }
 
 html, body {

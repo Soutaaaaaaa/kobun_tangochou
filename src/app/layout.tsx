@@ -35,6 +35,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-body text-[15px] leading-relaxed">
         <ThemeSync />
+        {/* 宇宙の見た目のときだけ表示される夜空（それ以外は CSS で非表示） */}
+        <div className="space-sky" aria-hidden="true">
+          <i className="sky-nebula" />
+          <i className="sky-far" />
+          <i className="sky-near" />
+          <i className="sky-twinkle" />
+          <i className="sky-shoot" />
+        </div>
         {children}
       </body>
     </html>
