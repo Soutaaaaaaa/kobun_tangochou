@@ -5,6 +5,8 @@ import { BOOKS } from "@/lib/books";
 import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, noLabel, type BookId, type Word } from "@/lib/words";
 import { MeanText, ShortMean } from "./Mean";
 import TipBox from "./TipBox";
+import { useProgress } from "./ProgressProvider";
+import { isKnown } from "@/lib/progress";
 import { KanbunExample } from "./FlashCards";
 
 const MAX = 30;
@@ -36,6 +38,7 @@ export default function WordSearch({ book }: { book: BookId }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const hits = useMemo(() => search(q, book), [q, book]);
+  const { progress, setKnown, setWeak } = useProgress();
 
   return (
     <section className="grid gap-1.5">
@@ -63,6 +66,9 @@ export default function WordSearch({ book }: { book: BookId }) {
           {hits.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">見つかりませんでした</p>}
           {hits.slice(0, MAX).map((w) => {
             const isOpen = open === w.n;
+            const p = progress.get(w.n);
+            const known = isKnown(p);
+            const weak = !!p?.is_weak;
             return (
               <div key={w.n} className="border-t border-line first:border-t-0">
                 <button
@@ -79,7 +85,14 @@ export default function WordSearch({ book }: { book: BookId }) {
                       {w.book === "kanbun" ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
                       {w.rel && `（${REL_LABEL[w.rel]}）`}
                     </small>
-                    <span className="ml-auto rounded bg-surface-2 px-1.5 text-[11px] text-muted">{BOOKS.find((b) => b.id === w.book)?.name}</span>
+                    <span className="ml-auto flex items-center gap-1.5">
+                      {(known || weak) && (
+                        <span className={`rounded px-1.5 text-[11px] font-bold ${weak ? "bg-shu-soft text-shu" : "bg-take-soft text-take"}`}>
+                          {weak ? "苦手" : "覚えた"}
+                        </span>
+                      )}
+                      <span className="rounded bg-surface-2 px-1.5 text-[11px] text-muted">{BOOKS.find((b) => b.id === w.book)?.name}</span>
+                    </span>
                   </span>
                   {!isOpen && (
                     <span className="truncate text-[13px] text-ink">
@@ -99,6 +112,25 @@ export default function WordSearch({ book }: { book: BookId }) {
                     </ol>
                     {w.ex && <KanbunExample ex={w.ex} />}
                     <TipBox w={w} />
+                    {/* 学習記録をその場で変える */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setKnown(w.n, !known)}
+                        aria-pressed={known}
+                        className={`btn min-h-[44px] text-sm ${known ? "border-take bg-take-soft text-take" : ""}`}
+                      >
+                        {known ? "✓ 覚えた（外す）" : "覚えたにする"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWeak(w.n, !weak)}
+                        aria-pressed={weak}
+                        className={`btn min-h-[44px] text-sm ${weak ? "border-shu bg-shu-soft text-shu" : ""}`}
+                      >
+                        {weak ? "✓ 苦手（外す）" : "苦手リストに追加"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

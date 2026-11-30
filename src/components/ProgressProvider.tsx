@@ -16,6 +16,8 @@ type Ctx = {
   error: string | null;
   record: (wordNo: number, correct: boolean, mode: StudyMode) => void;
   setWeak: (wordNo: number, weak: boolean) => void;
+  /** 「覚えた」にする／外す（解答数・カレンダーには数えない） */
+  setKnown: (wordNo: number, known: boolean) => void;
 };
 
 const ProgressContext = createContext<Ctx | null>(null);
@@ -133,9 +135,27 @@ export default function ProgressProvider({
     [supabase, put],
   );
 
+  const setKnown = useCallback(
+    (wordNo: number, known: boolean) => {
+      setProgress((prev) => {
+        const p = prev.get(wordNo) ?? empty(wordNo);
+        const now = new Date().toISOString();
+        const next: WordProgress = known
+          ? { ...p, is_weak: false, last_result: true, first_studied_at: p.first_studied_at ?? now, last_studied_at: now }
+          : { ...p, last_result: null };
+        return new Map(prev).set(wordNo, next);
+      });
+      supabase.rpc("set_known", { p_word_no: wordNo, p_known: known }).then(({ data, error }) => {
+        if (error) setError(`学習記録を保存できませんでした。通信状況を確認してください。（詳細: ${error.code ?? ""} ${error.message}）`);
+        else if (data) put(data as WordProgress);
+      });
+    },
+    [supabase, put],
+  );
+
   const value = useMemo(
-    () => ({ userId, username, isAdmin, progress, days, loading, error, record, setWeak }),
-    [userId, username, isAdmin, progress, days, loading, error, record, setWeak],
+    () => ({ userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown }),
+    [userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown],
   );
 
   return (
