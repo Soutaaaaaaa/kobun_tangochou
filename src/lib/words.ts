@@ -179,7 +179,12 @@ export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.len
     EX.set(key, { text, src: src === "作例" ? "" : src, kudashi: "", yaku });
   }
   for (const w of [...WORDS400, ...WORDS315, ...EXTRA315]) {
-    const ex = (w.kanji && EX.get(`${w.word}@${w.kanji}`)) || EX.get(w.word);
+    // 単語帳ごとの意味に合わせた例文（#400・#315、敬語は #敬）があればそれを先に使う
+    const b = w.book === "kobun400" ? "400" : "315";
+    const kg = w.pos.startsWith("敬") || w.means.some((m) => /^\[(尊|謙|丁)/.test(m)) ? ["#敬"] : [];
+    const tags = [...kg.map((t) => `#${b}${t.slice(1)}`), ...kg, `#${b}`, ""];
+    const bases = w.kanji ? [`${w.word}@${w.kanji}`, w.word] : [w.word];
+    const ex = bases.flatMap((k) => tags.map((t) => EX.get(k + t))).find(Boolean);
     if (ex) w.ex = ex;
   }
 }

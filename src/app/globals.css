@@ -109,7 +109,11 @@ html, body {
   min-height: 100%;
   /* 横スワイプ・トラックパッドの横スクロールで「前のページに戻る」が起きないようにする（Chrome / Edge / Firefox / Android） */
   overscroll-behavior-x: none;
+  /* カードを横にはらったときなど、画面の外にはみ出したものでページの幅が広がらないようにする（縮小・横ずれ防止） */
+  overflow-x: clip;
 }
+/* clip が使えない古い端末向け（html だけなら縦のスクロールはそのまま） */
+@supports not (overflow-x: clip) { html { overflow-x: hidden; } }
 body {
   background: var(--bg);
   color: var(--ink);
