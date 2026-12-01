@@ -6,9 +6,11 @@
  * - （時間が）経つ のようなかっこ書きは、あってもなくてもよい
  * - カタカナはひらがなに直し、記号・空白・「〜」は無視
  * - 活用の違い（おっしゃる／おっしゃった、かわいい／かわいく）は語尾を落として比べる
+ * - ひらがなで答えてもよい（意味の漢字の読みは mean-yomi-raw.ts）
  * - 類義語辞書（synonyms-raw.ts）の語は言い換えてもよい（すごい＝すばらしい、悲しい＝つらい…）
  * - 最後は文字の並びの近さ（最長共通部分列の割合）で判定する
  */
+import { MEAN_YOMI_RAW } from "./mean-yomi-raw";
 import { SYNONYMS_RAW } from "./synonyms-raw";
 
 /** 正解とみなす近さ */
@@ -29,12 +31,30 @@ export function stem(s: string): string {
   return t.length >= 2 ? t : s;
 }
 
+/* ---------- 読み（ひらがなで答えても正解にする） ---------- */
+const YOMI = new Map<string, string[]>();
+for (const line of MEAN_YOMI_RAW.trim().split("\n")) {
+  const [k, ...rs] = line.split("|");
+  YOMI.set(k, rs.map(normalize));
+}
+/** 漢字を含む語・意味の、ひらがなの読み（なければ空） */
+const readingsOf = (s: string) => YOMI.get(s) ?? [];
+
 /* ---------- 類義語 ---------- */
 type Syn = { stem: string; group: number };
 const GROUPS: string[][] = [];
 const SYNS: Syn[] = [];
 for (const line of SYNONYMS_RAW.trim().split("\n")) {
-  const members = [...new Set(line.split(/\s+/).map((m) => stem(normalize(m))).filter(Boolean))];
+  const members = [
+    ...new Set(
+      line
+        .split(/\s+/)
+        .map(normalize)
+        .flatMap((m) => [m, ...readingsOf(m)])
+        .map(stem)
+        .filter(Boolean),
+    ),
+  ];
   if (members.length < 2) continue;
   const g = GROUPS.push(members) - 1;
   for (const m of members) SYNS.push({ stem: m, group: g });
@@ -58,7 +78,7 @@ const CACHE = new Map<string, string[]>();
 export function alternatives(mean: string): string[] {
   const hit = CACHE.get(mean);
   if (hit) return hit;
-  const res = [...new Set(literalAlternatives(mean).flatMap(withSynonyms))];
+  const res = [...new Set(literalAlternatives(mean).flatMap((a) => [a, ...readingsOf(a)]).flatMap(withSynonyms))];
   CACHE.set(mean, res);
   return res;
 }
