@@ -163,6 +163,20 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
   const stats = useRef({ cleared: 0, means: 0, misses: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // 答えたあと・次の単語に進んだあとも、カーソルを答える欄に置いたままにする
+  useEffect(() => {
+    if (!exploded) inputRef.current?.focus({ preventScroll: true });
+  }, [idx, found, shake, exploded]);
+
+  // まちがえたときは入力欄を揺らす（作り直さずにアニメーションだけやり直す）
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!shake || !el) return;
+    el.classList.remove("ta-wrong");
+    void el.offsetWidth;
+    el.classList.add("ta-wrong");
+  }, [shake]);
+
   const remain = Math.max(0, (deadline - now) / 1000);
 
   // 時計
@@ -284,9 +298,8 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
           }}
         >
           <input
-            key={shake}
             ref={inputRef}
-            className={`input ${shake ? "ta-wrong" : ""}`}
+            className="input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="意味をタイプ"
@@ -296,7 +309,8 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
             enterKeyHint="send"
             disabled={exploded}
           />
-          <button className="btn btn-primary px-4" disabled={exploded}>
+          {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
+          <button className="btn btn-primary px-4" disabled={exploded} onPointerDown={(e) => e.preventDefault()}>
             答える
           </button>
           {toast && (
