@@ -180,10 +180,24 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     const el = inputRef.current;
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
   };
+  // 日本語入力の変換中（下線つきの未確定の文字がある）かどうか
+  const composing = useRef(false);
+  // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
+  const justSent = useRef<{ text: string; until: number } | null>(null);
   /** 答える（同じ操作の中で入力欄にフォーカスを戻すので、スマホでもキーボードが閉じない） */
   const answer = () => {
+    const el = inputRef.current;
+    const text = el?.value ?? input;
+    // iPhone では未確定の文字が残ったまま欄を空にすると、文字が戻ってきたり二重になったりする。
+    // いったんフォーカスを外して確定させ、同じ操作の中ですぐ戻す（キーボードは閉じない）
+    if (el && composing.current) {
+      el.blur();
+      composing.current = false;
+    }
+    if (el) el.value = "";
     keepFocus();
-    submit();
+    submit(text);
+    justSent.current = { text, until: Date.now() + 400 };
     keepFocus();
   };
 
@@ -249,7 +263,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     setDeadline(Date.now() + t * 1000);
   };
 
-  const submit = () => {
+  const submit = (input: string) => {
     if (exploded || !input.trim()) return;
     const hits = matchMeans(input, w.means);
     const fresh = hits.filter((i) => !found.has(i));
@@ -330,7 +344,20 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
             ref={inputRef}
             className="input"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              const js = justSent.current;
+              // 答えた直後に、確定された同じ文字が遅れて入ってきたら消す
+              if (js && Date.now() < js.until && v && js.text.startsWith(v)) {
+                e.target.value = "";
+                setInput("");
+                return;
+              }
+              justSent.current = null;
+              setInput(v);
+            }}
+            onCompositionStart={() => (composing.current = true)}
+            onCompositionEnd={() => (composing.current = false)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
               e.preventDefault();
