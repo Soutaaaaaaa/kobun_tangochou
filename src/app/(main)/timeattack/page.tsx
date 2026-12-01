@@ -166,9 +166,25 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
   const wrongs = useRef(new Map<number, Wrong>());
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const keepFocus = () => {
+    const el = inputRef.current;
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  };
+  /** 答える（同じ操作の中で入力欄にフォーカスを戻すので、スマホでもキーボードが閉じない） */
+  const answer = () => {
+    keepFocus();
+    submit();
+    keepFocus();
+  };
+
   // 答えたあと・次の単語に進んだあとも、カーソルを答える欄に置いたままにする
   useEffect(() => {
-    if (!exploded) inputRef.current?.focus({ preventScroll: true });
+    if (exploded) return;
+    keepFocus();
+    // 画面の書き換えが終わったあとにもう一度（次の単語に切り替わったとき）
+    const t = setTimeout(keepFocus, 50);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, found, shake, exploded]);
 
   // まちがえたときは入力欄を揺らす（作り直さずにアニメーションだけやり直す）
@@ -295,28 +311,48 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
           {showKanji && <span className="text-sm text-muted">{w.kanji}</span>}
           {w.book === "kanbun" && L.showKanji && w.yomi && <span className="text-sm text-muted">{w.yomi}</span>}
         </div>
-        <form
-          className="relative grid grid-cols-[1fr_auto] gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-            inputRef.current?.focus();
-          }}
-        >
+        <div className="relative grid grid-cols-[1fr_auto] gap-2">
+          {/*
+            form の送信は使わない（iPhone では送信のたびにキーボードが閉じることがある）。
+            Enter とボタンで直接答え、入力欄からフォーカスを外さない
+          */}
           <input
             ref={inputRef}
             className="input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              answer();
+            }}
+            onBlur={() => {
+              // 答えている途中（爆発前）はフォーカスを入力欄に戻す
+              if (!exploded) requestAnimationFrame(() => document.activeElement === document.body && keepFocus());
+            }}
             placeholder="意味をタイプ"
             aria-label="意味"
             autoFocus
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
             enterKeyHint="send"
-            disabled={exploded}
+            readOnly={exploded}
           />
           {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
-          <button className="btn btn-primary px-4" disabled={exploded} onPointerDown={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            className="btn btn-primary px-4"
+            disabled={exploded}
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
+            onTouchEnd={(e) => {
+              // タップではクリックを起こさずにここで答える（フォーカスが移らない）
+              e.preventDefault();
+              answer();
+            }}
+            onClick={answer}
+          >
             答える
           </button>
           {toast && (
@@ -329,7 +365,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
               {toast.text}
             </span>
           )}
-        </form>
+        </div>
         <p className="text-center text-[13px] text-muted">
           意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！
         </p>
