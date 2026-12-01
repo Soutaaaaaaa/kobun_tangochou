@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeSync from "@/components/ThemeSync";
+import ViewportFix from "@/components/ViewportFix";
 
 /** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
 const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("kobun-settings")||"{}").theme;if(t==="light"||t==="dark"||t==="space")document.documentElement.dataset.theme=t}catch(e){}`;
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-body text-[15px] leading-relaxed">
         <ThemeSync />
+        <ViewportFix />
         {/* 宇宙の見た目のときだけ表示される夜空（それ以外は CSS で非表示） */}
         <div className="space-sky" aria-hidden="true">
           <i className="sky-nebula" />

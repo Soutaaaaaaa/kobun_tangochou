@@ -105,6 +105,11 @@
   .sky-shoot { display: none !important; }
 }
 
+html {
+  /* 横画面で文字が勝手に大きくなり、縦に戻したときにレイアウトが崩れるのを防ぐ（iPhone） */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 html, body {
   min-height: 100%;
   /* 横スワイプ・トラックパッドの横スクロールで「前のページに戻る」が起きないようにする（Chrome / Edge / Firefox / Android） */
