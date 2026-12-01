@@ -143,7 +143,9 @@ function Explosion() {
 
 /* ---------- ゲーム ---------- */
 type Phase = "setup" | "play" | "over";
-type Result = { cleared: number; means: number; misses: number; lastWord?: Word; missed: string[]; allClear: boolean };
+/** まちがえた単語と、そのときにタイプした答え */
+type Wrong = { word: Word; inputs: string[] };
+type Result = { cleared: number; means: number; misses: number; lastWord?: Word; missed: string[]; allClear: boolean; wrongs: Wrong[] };
 
 function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r: Result) => void }) {
   const L = LEVELS[level];
@@ -161,6 +163,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
   const [shake, setShake] = useState(0);
   const [exploded, setExploded] = useState(false);
   const stats = useRef({ cleared: 0, means: 0, misses: 0 });
+  const wrongs = useRef(new Map<number, Wrong>());
   const inputRef = useRef<HTMLInputElement>(null);
 
   // 答えたあと・次の単語に進んだあとも、カーソルを答える欄に置いたままにする
@@ -196,7 +199,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     setExploded(true);
     if (typeof navigator !== "undefined") navigator.vibrate?.([80, 40, 200]);
     const missed = w.means.filter((_, i) => !found.has(i));
-    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false }), 1400);
+    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()] }), 1400);
   }, [exploded, w, found, onEnd]);
 
   useEffect(() => {
@@ -209,7 +212,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     stats.current.cleared++;
     if (idx + 1 >= queue.length) {
       setExploded(true);
-      onEnd({ ...stats.current, missed: [], allClear: true });
+      onEnd({ ...stats.current, missed: [], allClear: true, wrongs: [...wrongs.current.values()] });
       return;
     }
     const nw = queue[idx + 1];
@@ -231,6 +234,9 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
         return;
       }
       stats.current.misses++;
+      const rec = wrongs.current.get(w.n) ?? { word: w, inputs: [] };
+      rec.inputs.push(input.trim());
+      wrongs.current.set(w.n, rec);
       setDeadline((d) => d - L.penalty * 1000);
       setShake((s) => s + 1);
       flash(`ちがう！ −${L.penalty}秒`, false);
@@ -450,6 +456,14 @@ export default function TimeAttackPage() {
                     </li>
                   ))}
                 </ol>
+                {(() => {
+                  const ins = result.wrongs.find((x) => x.word.n === result.lastWord?.n)?.inputs;
+                  return ins?.length ? (
+                    <p className="text-xs text-muted">
+                      あなたの答え：<span className="text-shu line-through decoration-1">{ins.join("、")}</span>
+                    </p>
+                  ) : null;
+                })()}
                 {!progress.get(result.lastWord.n)?.is_weak ? (
                   <button className="btn mt-1 min-h-[40px] text-sm" onClick={() => setWeak(result.lastWord!.n, true)}>
                     苦手リストに入れる
@@ -459,6 +473,57 @@ export default function TimeAttackPage() {
                 )}
               </div>
             )}
+            {(() => {
+              const list = result.wrongs.filter((x) => x.word.n !== result.lastWord?.n);
+              if (!list.length) return null;
+              const notWeak = list.filter((x) => !progress.get(x.word.n)?.is_weak);
+              return (
+                <div className="grid gap-2 text-left">
+                  <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
+                    <h3 className="text-sm font-bold">
+                      まちがえた単語<small className="ml-1 font-normal tabular-nums text-muted">{list.length}語</small>
+                    </h3>
+                    {notWeak.length > 0 && (
+                      <button className="text-[13px] font-bold text-ai" onClick={() => notWeak.forEach((x) => setWeak(x.word.n, true))}>
+                        まとめて苦手リストへ
+                      </button>
+                    )}
+                  </div>
+                  <ul className="grid gap-1.5">
+                    {list.map(({ word: x, inputs }) => {
+                      const weak = !!progress.get(x.n)?.is_weak;
+                      return (
+                        <li key={x.n} className="grid gap-1 rounded-xl bg-surface-2 p-3">
+                          <div className="flex items-baseline gap-2">
+                            <b className="font-word text-lg font-black">{x.word}</b>
+                            {x.kanji && x.book !== "kanbun" && <small className="text-sm text-muted">{x.kanji}</small>}
+                            <button
+                              className={`ml-auto shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                                weak ? "border-shu bg-shu-soft text-shu" : "border-line text-muted"
+                              }`}
+                              aria-pressed={weak}
+                              onClick={() => setWeak(x.n, !weak)}
+                            >
+                              {weak ? "苦手リスト済" : "＋苦手"}
+                            </button>
+                          </div>
+                          <ol className="grid gap-0.5 text-sm">
+                            {x.means.map((m, i) => (
+                              <li key={i}>
+                                {CIRC[i] ?? i + 1} {m}
+                              </li>
+                            ))}
+                          </ol>
+                          <p className="text-xs text-muted">
+                            あなたの答え：<span className="text-shu line-through decoration-1">{inputs.join("、")}</span>
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })()}
             <div className="grid grid-cols-2 gap-2">
               <button className="btn" onClick={() => setPhase("setup")}>
                 設定を変える
