@@ -128,7 +128,7 @@ export default function Home() {
         {/* 単語帳（ready: false のものは工事中） */}
         <section className="grid gap-1.5">
           <h2 className="px-0.5 text-[13px] font-bold text-muted">単語帳</h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {BOOKS.map((b) =>
               b.ready ? (
                 <button
