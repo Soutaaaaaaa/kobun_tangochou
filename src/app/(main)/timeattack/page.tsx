@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { matchMeans } from "@/lib/answer-match";
+import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
 import { CIRC, bookCats, catWords, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
@@ -45,6 +46,17 @@ const writeBest = (b: BookId, l: Level, v: number) => {
     /* 保存できなくても遊べる */
   }
 };
+
+/** 出題する単語の絞り込み */
+type Filter = "all" | "studied" | "known" | "weak";
+const FILTERS: [Filter, string][] = [
+  ["all", "すべて"],
+  ["studied", "学習した単語"],
+  ["known", "覚えた単語"],
+  ["weak", "苦手な単語"],
+];
+const studied = (p?: WordProgress) => !!p && (!!p.last_studied_at || p.correct_count + p.wrong_count > 0 || p.is_weak);
+const FILTER_FN: Record<Filter, (p?: WordProgress) => boolean> = { all: () => true, studied, known: isKnown, weak: isWeak };
 
 /** タイムアタックに出せる語（意味があるもの。漢文の「読み」を問う語は除く） */
 const playable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
@@ -345,6 +357,7 @@ export default function TimeAttackPage() {
   const [book, setBook] = useState<BookId>("kobun400");
   const [level, setLevel] = useState<Level>("normal");
   const [cats, setCats] = useState<Set<number>>(new Set());
+  const [filter, setFilter] = useState<Filter>("all");
   const [phase, setPhase] = useState<Phase>("setup");
   const [result, setResult] = useState<Result | null>(null);
   const [best, setBest] = useState(0);
@@ -360,9 +373,9 @@ export default function TimeAttackPage() {
   const pool = useMemo(() => {
     const picked = CATS.filter((c) => cats.has(c.id));
     const ws = picked.length ? picked.flatMap((c) => catWords(c)) : headwords(book);
-    return ws.filter(playable);
+    return ws.filter((w) => playable(w) && FILTER_FN[filter](progress.get(w.n)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book, cats]);
+  }, [book, cats, filter, progress]);
 
   const start = () => {
     setResult(null);
@@ -496,6 +509,17 @@ export default function TimeAttackPage() {
                 </div>
               </div>
               <div>
+                <h3 className="mb-1.5 text-[13px] text-muted">出題する単語</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {FILTERS.map(([k, l]) => (
+                    <button key={k} className="seg-btn" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                {filter === "studied" && <p className="mt-1.5 text-xs text-muted">単語カード・クイズ・復習で一度でも出てきた単語</p>}
+              </div>
+              <div>
                 <h3 className="mb-1.5 text-[13px] text-muted">難易度</h3>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {LEVEL_KEYS.map((k) => {
@@ -519,7 +543,7 @@ export default function TimeAttackPage() {
                 </div>
               </div>
               <p className="text-[13px] text-muted">
-                対象 {pool.length} 語・自己ベスト <b className="text-ink tabular-nums">{best}</b> 語
+                {pool.length ? `対象 ${pool.length} 語` : filter === "all" ? "対象の単語がありません" : "条件に合う単語がまだありません"}・自己ベスト <b className="text-ink tabular-nums">{best}</b> 語
               </p>
               <button className="btn btn-primary min-h-[52px] text-[15px]" disabled={!pool.length} onClick={start}>
                 スタート
