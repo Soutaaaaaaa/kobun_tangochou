@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { matchMeans } from "@/lib/answer-match";
@@ -184,15 +185,24 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
   const composing = useRef(false);
   // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
   const justSent = useRef<{ text: string; until: number } | null>(null);
+  // 変換中に答えたときは入力欄を作り直す（古い欄ごと未確定の文字を捨てる）
+  const [inputKey, setInputKey] = useState(0);
   /** 答える（同じ操作の中で入力欄にフォーカスを戻すので、スマホでもキーボードが閉じない） */
   const answer = () => {
     const el = inputRef.current;
     const text = el?.value ?? input;
-    // iPhone では未確定の文字が残ったまま欄を空にすると、文字が戻ってきたり二重になったりする。
-    // いったんフォーカスを外して確定させ、同じ操作の中ですぐ戻す（キーボードは閉じない）
     if (el && composing.current) {
-      el.blur();
+      // iPhone では未確定（下線つき）の文字が残ったまま欄を空にすると、
+      // あとから確定された文字が戻ってきたり二重になったりする。
+      // そこで、判定と同時に入力欄を新しいものに差し替え、同じタップの中でそこにフォーカスする
       composing.current = false;
+      flushSync(() => {
+        submit(text);
+        setInputKey((k) => k + 1);
+      });
+      inputRef.current?.focus({ preventScroll: true });
+      justSent.current = { text, until: Date.now() + 400 };
+      return;
     }
     if (el) el.value = "";
     keepFocus();
@@ -341,6 +351,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
             Enter とボタンで直接答え、入力欄からフォーカスを外さない
           */}
           <input
+            key={inputKey}
             ref={inputRef}
             className="input"
             value={input}
