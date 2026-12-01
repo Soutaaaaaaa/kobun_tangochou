@@ -1,0 +1,535 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AppBar, { Page } from "@/components/AppBar";
+import { useProgress } from "@/components/ProgressProvider";
+import { matchMeans } from "@/lib/answer-match";
+import { BOOKS } from "@/lib/books";
+import { useSettings } from "@/lib/settings";
+import { CIRC, bookCats, catWords, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
+
+/* ---------- 難易度 ---------- */
+type Level = "easy" | "normal" | "hard" | "insane";
+type LevelSpec = {
+  label: string;
+  /** 1 語の持ち時間（秒）＝ base + 意味の数が 1 つ増えるごとに perMean */
+  base: number;
+  perMean: number;
+  /** 意味を 1 つ言えるたびに延びる秒数 */
+  bonus: number;
+  /** まちがえたときに減る秒数 */
+  penalty: number;
+  /** 判定のゆるさ（0〜1。小さいほどゆるい） */
+  threshold: number;
+  /** 漢字（ヒント）を見せるか */
+  showKanji: boolean;
+};
+const LEVELS: Record<Level, LevelSpec> = {
+  easy: { label: "簡単", base: 30, perMean: 12, bonus: 6, penalty: 2, threshold: 0.55, showKanji: true },
+  normal: { label: "普通", base: 20, perMean: 8, bonus: 4, penalty: 3, threshold: 0.62, showKanji: true },
+  hard: { label: "むずい", base: 12, perMean: 5, bonus: 2, penalty: 5, threshold: 0.7, showKanji: false },
+  insane: { label: "無理ゲー", base: 7, perMean: 3, bonus: 1, penalty: 7, threshold: 0.8, showKanji: false },
+};
+const LEVEL_KEYS = Object.keys(LEVELS) as Level[];
+
+const bestKey = (b: BookId, l: Level) => `kobun-ta-best:${b}:${l}`;
+const readBest = (b: BookId, l: Level) => {
+  try {
+    return Number(localStorage.getItem(bestKey(b, l)) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+};
+const writeBest = (b: BookId, l: Level, v: number) => {
+  try {
+    localStorage.setItem(bestKey(b, l), String(v));
+  } catch {
+    /* 保存できなくても遊べる */
+  }
+};
+
+/** タイムアタックに出せる語（意味があるもの。漢文の「読み」を問う語は除く） */
+const playable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
+
+/* ---------- 爆弾 ---------- */
+function Bomb({ frac, danger, exploded }: { frac: number; danger: boolean; exploded: boolean }) {
+  // 導火線の長さ（残り時間の割合）。火花は導火線の先端に付く
+  const L = 100;
+  const f = Math.max(0, Math.min(1, frac));
+  // 導火線：本体の口 (60,34) から右上へ曲がる
+  const path = "M60 34 C 66 18, 80 12, 92 16 S 112 26, 116 10";
+  return (
+    <div className={`relative h-[104px] w-[118px] shrink-0 ${danger && !exploded ? "ta-shake" : ""}`} aria-hidden>
+      <svg viewBox="0 0 130 140" className="h-full w-full overflow-visible">
+        {!exploded && (
+          <>
+            <path d={path} fill="none" stroke="var(--line)" strokeWidth="4" strokeLinecap="round" />
+            <path
+              id="ta-fuse"
+              d={path}
+              pathLength={L}
+              fill="none"
+              stroke="var(--c3)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={`${f * L} ${L}`}
+            />
+          </>
+        )}
+        {/* 本体 */}
+        <g className={exploded ? "ta-burst-hide" : ""}>
+          <rect x="50" y="30" width="20" height="12" rx="3" fill="var(--ink)" />
+          <circle cx="60" cy="86" r="46" fill="var(--ink)" />
+          <circle cx="44" cy="70" r="11" fill="var(--surface)" opacity=".18" />
+          <circle cx="60" cy="86" r="46" fill="var(--shu)" opacity={danger ? 0.35 : 0} className={danger ? "ta-pulse" : ""} />
+        </g>
+        {!exploded && f > 0 && <Spark path={path} frac={f} />}
+      </svg>
+    </div>
+  );
+}
+
+/** 導火線の先端の火花（SVG の getPointAtLength で位置を求める） */
+function Spark({ path, frac }: { path: string; frac: number }) {
+  const ref = useRef<SVGPathElement>(null);
+  const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const p = ref.current;
+    if (!p) return;
+    const q = p.getPointAtLength(p.getTotalLength() * frac);
+    setPt({ x: q.x, y: q.y });
+  }, [frac]);
+  return (
+    <>
+      <path ref={ref} d={path} fill="none" stroke="none" />
+      {pt && (
+        <g transform={`translate(${pt.x} ${pt.y})`} className="ta-spark">
+          <circle r="7" fill="var(--flame-2)" opacity=".55" />
+          <circle r="4" fill="var(--flame-4)" />
+          <path d="M0 -11 L1.5 -3 M8 -7 L2.5 -1.5 M-8 -6 L-2.5 -1.5 M10 2 L3 0.5 M-9 3 L-3 0.5" stroke="var(--flame-1)" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      )}
+    </>
+  );
+}
+
+function Explosion() {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center" aria-hidden>
+      <div className="ta-flash absolute inset-0" />
+      <svg viewBox="-100 -100 200 200" className="ta-boom h-[min(90vw,420px)] w-[min(90vw,420px)]">
+        <polygon
+          points="0,-95 18,-40 70,-70 40,-18 95,-10 42,12 78,62 20,38 8,92 -12,40 -60,78 -38,18 -92,14 -42,-12 -80,-58 -20,-38"
+          fill="var(--flame-2)"
+        />
+        <polygon points="0,-60 12,-26 46,-44 26,-10 60,0 26,12 46,44 10,26 0,60 -12,26 -40,46 -24,10 -58,4 -26,-10 -48,-40 -12,-26" fill="var(--flame-4)" />
+        <text y="10" textAnchor="middle" fontSize="30" fontWeight="900" fill="var(--flame-1)" className="font-word">
+          ドカーン
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+/* ---------- ゲーム ---------- */
+type Phase = "setup" | "play" | "over";
+type Result = { cleared: number; means: number; misses: number; lastWord?: Word; missed: string[]; allClear: boolean };
+
+function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r: Result) => void }) {
+  const L = LEVELS[level];
+  const [queue] = useState(() => shuffle(words));
+  const [idx, setIdx] = useState(0);
+  const w = queue[idx];
+  const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
+
+  const [found, setFound] = useState<Set<number>>(new Set());
+  const [input, setInput] = useState("");
+  const [deadline, setDeadline] = useState(() => Date.now() + limitOf(queue[0]) * 1000);
+  const [full, setFull] = useState(() => limitOf(queue[0]));
+  const [now, setNow] = useState(() => Date.now());
+  const [toast, setToast] = useState<{ text: string; good: boolean; id: number } | null>(null);
+  const [shake, setShake] = useState(0);
+  const [exploded, setExploded] = useState(false);
+  const stats = useRef({ cleared: 0, means: 0, misses: 0 });
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const remain = Math.max(0, (deadline - now) / 1000);
+
+  // 時計
+  useEffect(() => {
+    if (exploded) return;
+    let raf = 0;
+    const tick = () => {
+      setNow(Date.now());
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [exploded]);
+
+  const explode = useCallback(() => {
+    if (exploded) return;
+    setExploded(true);
+    if (typeof navigator !== "undefined") navigator.vibrate?.([80, 40, 200]);
+    const missed = w.means.filter((_, i) => !found.has(i));
+    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false }), 1400);
+  }, [exploded, w, found, onEnd]);
+
+  useEffect(() => {
+    if (!exploded && remain <= 0) explode();
+  }, [remain, exploded, explode]);
+
+  const flash = (text: string, good: boolean) => setToast({ text, good, id: Date.now() });
+
+  const next = () => {
+    stats.current.cleared++;
+    if (idx + 1 >= queue.length) {
+      setExploded(true);
+      onEnd({ ...stats.current, missed: [], allClear: true });
+      return;
+    }
+    const nw = queue[idx + 1];
+    setIdx(idx + 1);
+    setFound(new Set());
+    const t = limitOf(nw);
+    setFull(t);
+    setDeadline(Date.now() + t * 1000);
+  };
+
+  const submit = () => {
+    if (exploded || !input.trim()) return;
+    const hits = matchMeans(input, w.means, L.threshold);
+    const fresh = hits.filter((i) => !found.has(i));
+    setInput("");
+    if (!fresh.length) {
+      if (hits.length) {
+        flash("もう答えた意味です", false);
+        return;
+      }
+      stats.current.misses++;
+      setDeadline((d) => d - L.penalty * 1000);
+      setShake((s) => s + 1);
+      flash(`ちがう！ −${L.penalty}秒`, false);
+      navigator.vibrate?.(60);
+      return;
+    }
+    const nf = new Set(found);
+    fresh.forEach((i) => nf.add(i));
+    stats.current.means += fresh.length;
+    setFound(nf);
+    if (nf.size >= w.means.length) {
+      flash("解除成功！", true);
+      next();
+      return;
+    }
+    const add = L.bonus * fresh.length;
+    setDeadline((d) => d + add * 1000);
+    setFull((f) => Math.max(f, remain + add));
+    flash(`正解！ ＋${add}秒`, true);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 1100);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const hint = homographHint(w);
+  const showKanji = L.showKanji && w.kanji && w.book !== "kanbun";
+
+  return (
+    <div className={exploded ? "ta-screen-shake" : ""}>
+      {exploded && remain <= 0 && <Explosion />}
+      <div className="flex items-center justify-between px-0.5 text-[13px] text-muted">
+        <span>
+          {LEVELS[level].label}・<b className="text-ink tabular-nums">{stats.current.cleared}</b> 語解除
+        </span>
+        <span className="tabular-nums">ミス {stats.current.misses}</span>
+      </div>
+
+      <section className="panel mt-2 grid gap-3 p-4">
+        <div className="flex items-center justify-center gap-3">
+          <Bomb frac={remain / full} danger={remain <= 5} exploded={exploded && remain <= 0} />
+          <div className={`font-word text-[44px] font-black tabular-nums leading-none ${remain <= 5 ? "text-shu" : ""}`} aria-live="off">
+            {remain.toFixed(1)}
+            <small className="ml-1 font-body text-sm font-medium text-muted">秒</small>
+          </div>
+        </div>
+
+        <div className="grid justify-items-center gap-0.5 text-center">
+          <span className="text-xs text-muted">
+            {w.pos}
+            {hint && <span className="ml-1.5 rounded bg-surface-2 px-1.5 font-bold">{hint}</span>}
+          </span>
+          <b className="font-word text-[34px] font-black leading-tight">{w.word}</b>
+          {showKanji && <span className="text-sm text-muted">{w.kanji}</span>}
+          {w.book === "kanbun" && L.showKanji && w.yomi && <span className="text-sm text-muted">{w.yomi}</span>}
+        </div>
+        <form
+          className="relative grid grid-cols-[1fr_auto] gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+            inputRef.current?.focus();
+          }}
+        >
+          <input
+            key={shake}
+            ref={inputRef}
+            className={`input ${shake ? "ta-wrong" : ""}`}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="意味をタイプ"
+            aria-label="意味"
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="send"
+            disabled={exploded}
+          />
+          <button className="btn btn-primary px-4" disabled={exploded}>
+            答える
+          </button>
+          {toast && (
+            <span
+              key={toast.id}
+              className={`ta-toast pointer-events-none absolute -top-8 left-1/2 rounded-full px-3 py-1 text-sm font-bold ${
+                toast.good ? "bg-take text-surface" : "bg-shu text-surface"
+              }`}
+            >
+              {toast.text}
+            </span>
+          )}
+        </form>
+        <p className="text-center text-[13px] text-muted">
+          意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！
+        </p>
+        <ol className="grid gap-1.5">
+          {w.means.map((m, i) => {
+            const ok = found.has(i);
+            const lost = exploded && !ok;
+            const { tag, text } = splitMean(m);
+            return (
+              <li
+                key={i}
+                className={`flex min-h-[40px] items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
+                  ok ? "border-take bg-take-soft" : lost ? "border-shu bg-shu-soft" : "border-dashed border-line bg-surface-2"
+                }`}
+              >
+                <span className="font-bold text-muted">{CIRC[i] ?? i + 1}</span>
+                {ok || lost ? (
+                  <span>
+                    {tag && <span className="mr-1 text-xs text-muted">[{tag}]</span>}
+                    {text}
+                  </span>
+                ) : (
+                  <span className="text-muted">？？？</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <p className="text-center text-xs text-muted">
+          1 つ言えるたびに ＋{L.bonus}秒・まちがえると −{L.penalty}秒・「、」で区切ってまとめて答えてもOK
+        </p>
+        <button type="button" className="justify-self-center text-[13px] font-bold text-muted" onClick={() => setDeadline(Date.now())} disabled={exploded}>
+          降参する
+        </button>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- 画面 ---------- */
+export default function TimeAttackPage() {
+  const [{ currentBook }] = useSettings();
+  const { setWeak, progress } = useProgress();
+  const [book, setBook] = useState<BookId>("kobun400");
+  const [level, setLevel] = useState<Level>("normal");
+  const [cats, setCats] = useState<Set<number>>(new Set());
+  const [phase, setPhase] = useState<Phase>("setup");
+  const [result, setResult] = useState<Result | null>(null);
+  const [best, setBest] = useState(0);
+  const [newBest, setNewBest] = useState(false);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    if (isBookId(currentBook)) setBook(currentBook);
+  }, [currentBook]);
+  useEffect(() => setBest(readBest(book, level)), [book, level]);
+
+  const CATS = bookCats(book);
+  const pool = useMemo(() => {
+    const picked = CATS.filter((c) => cats.has(c.id));
+    const ws = picked.length ? picked.flatMap((c) => catWords(c)) : headwords(book);
+    return ws.filter(playable);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, cats]);
+
+  const start = () => {
+    setResult(null);
+    setNewBest(false);
+    setRound((r) => r + 1);
+    setPhase("play");
+    window.scrollTo({ top: 0 });
+  };
+
+  const end = useCallback(
+    (r: Result) => {
+      setResult(r);
+      setPhase("over");
+      const b = readBest(book, level);
+      if (r.cleared > b) {
+        writeBest(book, level, r.cleared);
+        setBest(r.cleared);
+        setNewBest(true);
+      }
+    },
+    [book, level],
+  );
+
+  return (
+    <>
+      <AppBar title="タイムアタック" back="/" />
+      <Page>
+        {phase === "play" && <Game key={round} words={pool} level={level} onEnd={end} />}
+
+        {phase === "over" && result && (
+          <section className="panel grid gap-3 p-4 text-center">
+            <h2 className="font-word text-2xl font-black">{result.allClear ? "全問解除！" : "爆発…"}</h2>
+            <div className="font-word text-[44px] font-black leading-none tabular-nums">
+              {result.cleared}
+              <small className="ml-1 font-body text-sm font-medium text-muted">語 解除</small>
+            </div>
+            {newBest ? (
+              <p className="text-sm font-bold text-take">自己ベスト更新！</p>
+            ) : (
+              <p className="text-[13px] text-muted">自己ベスト {best} 語（{BOOKS.find((b) => b.id === book)?.name}・{LEVELS[level].label}）</p>
+            )}
+            <p className="text-[13px] tabular-nums text-muted">
+              言えた意味 {result.means}・ミス {result.misses}
+            </p>
+            {result.lastWord && (
+              <div className="grid gap-1.5 rounded-xl bg-surface-2 p-3 text-left">
+                <span className="text-xs text-muted">爆発した単語</span>
+                <b className="font-word text-xl font-black">
+                  {result.lastWord.word}
+                  {result.lastWord.kanji && result.lastWord.book !== "kanbun" && (
+                    <small className="ml-1.5 font-body text-sm font-medium text-muted">{result.lastWord.kanji}</small>
+                  )}
+                </b>
+                <ol className="grid gap-0.5 text-sm">
+                  {result.lastWord.means.map((m, i) => (
+                    <li key={i} className={result.missed.includes(m) ? "font-bold text-shu" : ""}>
+                      {CIRC[i] ?? i + 1} {m}
+                    </li>
+                  ))}
+                </ol>
+                {!progress.get(result.lastWord.n)?.is_weak ? (
+                  <button className="btn mt-1 min-h-[40px] text-sm" onClick={() => setWeak(result.lastWord!.n, true)}>
+                    苦手リストに入れる
+                  </button>
+                ) : (
+                  <p className="mt-1 text-xs text-muted">苦手リストに入っています</p>
+                )}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <button className="btn" onClick={() => setPhase("setup")}>
+                設定を変える
+              </button>
+              <button className="btn btn-primary" onClick={start}>
+                もう一度
+              </button>
+            </div>
+          </section>
+        )}
+
+        {phase === "setup" && (
+          <>
+            <section className="panel grid gap-2 p-4 text-[13px] leading-relaxed text-muted">
+              <b className="font-word text-lg font-black text-ink">意味をタイプして爆弾を解除せよ</b>
+              <p>
+                単語が出たら、制限時間内に意味をタイプ。意味がいくつもある単語は、<b className="text-ink">すべて</b>答えないと解除できません。
+                1 つ言えるたびに時間が延び、まちがえると時間が減ります。時間切れで爆発したらゲームオーバー。
+              </p>
+              <p>単語帳の訳と多少ちがっても、だいたい合っていれば正解になります（難しいほど判定が厳しくなります）。</p>
+            </section>
+
+            <section className="panel grid gap-4 p-4">
+              <div>
+                <h3 className="mb-1.5 text-[13px] text-muted">単語帳</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {BOOKS.filter((b) => b.ready && isBookId(b.id)).map((b) => (
+                    <button
+                      key={b.id}
+                      className="seg-btn"
+                      aria-pressed={book === b.id}
+                      onClick={() => {
+                        setBook(b.id as BookId);
+                        setCats(new Set());
+                      }}
+                    >
+                      {b.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-1.5 text-[13px] text-muted">範囲（選ばなければ全部）</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATS.map((c) => (
+                    <button
+                      key={c.id}
+                      className="seg-btn"
+                      aria-pressed={cats.has(c.id)}
+                      onClick={() =>
+                        setCats((prev) => {
+                          const n = new Set(prev);
+                          if (n.has(c.id)) n.delete(c.id);
+                          else n.add(c.id);
+                          return n;
+                        })
+                      }
+                    >
+                      {c.extra ? "おまけ" : c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-1.5 text-[13px] text-muted">難易度</h3>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {LEVEL_KEYS.map((k) => {
+                    const s = LEVELS[k];
+                    return (
+                      <button
+                        key={k}
+                        className={`seg-btn grid gap-0.5 rounded-xl px-2 py-2 text-center ${k === "insane" ? "ta-insane" : ""}`}
+                        aria-pressed={level === k}
+                        onClick={() => setLevel(k)}
+                      >
+                        <span className="text-sm">{s.label}</span>
+                        <small className="text-[11px] font-normal leading-snug text-muted">
+                          {s.base}秒〜・＋{s.bonus}／−{s.penalty}
+                          <br />
+                          {s.showKanji ? "漢字ヒントあり" : "漢字ヒントなし"}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-[13px] text-muted">
+                対象 {pool.length} 語・自己ベスト <b className="text-ink tabular-nums">{best}</b> 語
+              </p>
+              <button className="btn btn-primary min-h-[52px] text-[15px]" disabled={!pool.length} onClick={start}>
+                スタート
+              </button>
+            </section>
+          </>
+        )}
+      </Page>
+    </>
+  );
+}

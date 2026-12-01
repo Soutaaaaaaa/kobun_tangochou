@@ -123,6 +123,9 @@ export default function Home() {
               苦手リスト（{weak}語）
             </Link>
           </div>
+          <Link href="/timeattack" className="btn gap-1.5">
+            <span aria-hidden>💣</span>タイムアタック
+          </Link>
         </section>
 
         {/* 単語帳（ready: false のものは工事中） */}
