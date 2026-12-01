@@ -24,10 +24,10 @@ type LevelSpec = {
   showKanji: boolean;
 };
 const LEVELS: Record<Level, LevelSpec> = {
-  easy: { label: "簡単", base: 30, perMean: 12, bonus: 6, penalty: 2, showKanji: true },
-  normal: { label: "普通", base: 20, perMean: 8, bonus: 4, penalty: 3, showKanji: true },
-  hard: { label: "むずい", base: 12, perMean: 5, bonus: 2, penalty: 5, showKanji: false },
-  insane: { label: "無理ゲー", base: 7, perMean: 3, bonus: 1, penalty: 7, showKanji: false },
+  easy: { label: "簡単", base: 45, perMean: 15, bonus: 8, penalty: 2, showKanji: true },
+  normal: { label: "普通", base: 30, perMean: 12, bonus: 6, penalty: 3, showKanji: true },
+  hard: { label: "むずい", base: 20, perMean: 8, bonus: 4, penalty: 4, showKanji: false },
+  insane: { label: "無理ゲー", base: 12, perMean: 5, bonus: 2, penalty: 5, showKanji: false },
 };
 const LEVEL_KEYS = Object.keys(LEVELS) as Level[];
 
