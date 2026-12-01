@@ -6,8 +6,13 @@
  * - （時間が）経つ のようなかっこ書きは、あってもなくてもよい
  * - カタカナはひらがなに直し、記号・空白・「〜」は無視
  * - 活用の違い（おっしゃる／おっしゃった、かわいい／かわいく）は語尾を落として比べる
- * - 最後は文字の並びの近さ（最長共通部分列の割合）で判定。しきい値は難易度で変える
+ * - 類義語辞書（synonyms-raw.ts）の語は言い換えてもよい（すごい＝すばらしい、悲しい＝つらい…）
+ * - 最後は文字の並びの近さ（最長共通部分列の割合）で判定する
  */
+import { SYNONYMS_RAW } from "./synonyms-raw";
+
+/** 正解とみなす近さ */
+export const THRESHOLD = 0.6;
 
 const kata2hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
@@ -24,8 +29,42 @@ export function stem(s: string): string {
   return t.length >= 2 ? t : s;
 }
 
-/** 1 つの意味 → 比べる候補（言い換え・かっこの有無） */
+/* ---------- 類義語 ---------- */
+type Syn = { stem: string; group: number };
+const GROUPS: string[][] = [];
+const SYNS: Syn[] = [];
+for (const line of SYNONYMS_RAW.trim().split("\n")) {
+  const members = [...new Set(line.split(/\s+/).map((m) => stem(normalize(m))).filter(Boolean))];
+  if (members.length < 2) continue;
+  const g = GROUPS.push(members) - 1;
+  for (const m of members) SYNS.push({ stem: m, group: g });
+}
+// 長い語から先に探す
+SYNS.sort((a, b) => b.stem.length - a.stem.length);
+
+/** 候補の中の語を類義語に 1 つ置き換えたもの（1 文字の語は候補全体がその語のときだけ） */
+function withSynonyms(alt: string): string[] {
+  const out = new Set<string>([alt]);
+  for (const { stem: m, group } of SYNS) {
+    if (m.length === 1 ? stem(alt) !== m : !alt.includes(m)) continue;
+    const at = alt.indexOf(m);
+    for (const other of GROUPS[group]) if (other !== m) out.add(alt.slice(0, at) + other + alt.slice(at + m.length));
+  }
+  return [...out];
+}
+
+/** 1 つの意味 → 比べる候補（言い換え・かっこの有無・類義語） */
+const CACHE = new Map<string, string[]>();
 export function alternatives(mean: string): string[] {
+  const hit = CACHE.get(mean);
+  if (hit) return hit;
+  const res = [...new Set(literalAlternatives(mean).flatMap(withSynonyms))];
+  CACHE.set(mean, res);
+  return res;
+}
+
+/** 1 つの意味 → 比べる候補（言い換え・かっこの有無） */
+export function literalAlternatives(mean: string): string[] {
   const body = mean.replace(/\[[^\]]*\]/g, "").replace(/《[^》]*》/g, "");
   const out = new Set<string>();
   for (const part of body.split(/[・／]/)) {
@@ -64,7 +103,8 @@ export function similarity(input: string, alt: string): number {
   const sa = stem(a);
   const sb = stem(alt);
   if (sa === sb) return 0.98;
-  return Math.max(ratio(a, alt), ratio(sa, sb));
+  // 語尾（「しい」「する」など）が同じなだけで似ているとみなさないよう、語幹どうしで比べる
+  return ratio(sa, sb);
 }
 
 /** 意味 1 つに対する入力の近さ（言い換えのうち最も近いもの） */
@@ -74,7 +114,7 @@ export const meanScore = (input: string, mean: string) => Math.max(0, ...alterna
  * まだ答えていない意味のうち、入力に一番近いものの番号（しきい値未満なら -1）。
  * 「、」や空白で区切って複数の意味をまとめて入れた場合は、区切ったそれぞれでも探す。
  */
-export function matchMeans(input: string, means: string[], threshold: number): number[] {
+export function matchMeans(input: string, means: string[], threshold = THRESHOLD): number[] {
   const pick = (s: string, taken: Set<number>) => {
     let best = -1;
     let bestScore = threshold;

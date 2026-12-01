@@ -19,16 +19,14 @@ type LevelSpec = {
   bonus: number;
   /** まちがえたときに減る秒数 */
   penalty: number;
-  /** 判定のゆるさ（0〜1。小さいほどゆるい） */
-  threshold: number;
   /** 漢字（ヒント）を見せるか */
   showKanji: boolean;
 };
 const LEVELS: Record<Level, LevelSpec> = {
-  easy: { label: "簡単", base: 30, perMean: 12, bonus: 6, penalty: 2, threshold: 0.55, showKanji: true },
-  normal: { label: "普通", base: 20, perMean: 8, bonus: 4, penalty: 3, threshold: 0.62, showKanji: true },
-  hard: { label: "むずい", base: 12, perMean: 5, bonus: 2, penalty: 5, threshold: 0.7, showKanji: false },
-  insane: { label: "無理ゲー", base: 7, perMean: 3, bonus: 1, penalty: 7, threshold: 0.8, showKanji: false },
+  easy: { label: "簡単", base: 30, perMean: 12, bonus: 6, penalty: 2, showKanji: true },
+  normal: { label: "普通", base: 20, perMean: 8, bonus: 4, penalty: 3, showKanji: true },
+  hard: { label: "むずい", base: 12, perMean: 5, bonus: 2, penalty: 5, showKanji: false },
+  insane: { label: "無理ゲー", base: 7, perMean: 3, bonus: 1, penalty: 7, showKanji: false },
 };
 const LEVEL_KEYS = Object.keys(LEVELS) as Level[];
 
@@ -198,7 +196,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
 
   const submit = () => {
     if (exploded || !input.trim()) return;
-    const hits = matchMeans(input, w.means, L.threshold);
+    const hits = matchMeans(input, w.means);
     const fresh = hits.filter((i) => !found.has(i));
     setInput("");
     if (!fresh.length) {
@@ -453,7 +451,7 @@ export default function TimeAttackPage() {
                 単語が出たら、制限時間内に意味をタイプ。意味がいくつもある単語は、<b className="text-ink">すべて</b>答えないと解除できません。
                 1 つ言えるたびに時間が延び、まちがえると時間が減ります。時間切れで爆発したらゲームオーバー。
               </p>
-              <p>単語帳の訳と多少ちがっても、だいたい合っていれば正解になります（難しいほど判定が厳しくなります）。</p>
+              <p>単語帳の訳と言い方がちがっても、意味が似ていれば正解になります（判定の厳しさはどの難易度も同じ）。</p>
             </section>
 
             <section className="panel grid gap-4 p-4">
