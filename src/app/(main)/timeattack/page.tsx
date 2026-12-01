@@ -166,6 +166,16 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
   const wrongs = useRef(new Map<number, Wrong>());
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
+  // React の onTouchStart は preventDefault できないので、ここで直接止める
+  useEffect(() => {
+    const b = btnRef.current;
+    if (!b) return;
+    const stop = (e: TouchEvent) => e.preventDefault();
+    b.addEventListener("touchstart", stop, { passive: false });
+    return () => b.removeEventListener("touchstart", stop);
+  }, []);
   const keepFocus = () => {
     const el = inputRef.current;
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
@@ -326,9 +336,11 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
               e.preventDefault();
               answer();
             }}
-            onBlur={() => {
-              // 答えている途中（爆発前）はフォーカスを入力欄に戻す
-              if (!exploded) requestAnimationFrame(() => document.activeElement === document.body && keepFocus());
+            onBlur={(e) => {
+              // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
+              if (exploded || e.relatedTarget) return;
+              keepFocus();
+              setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
             }}
             placeholder="意味をタイプ"
             aria-label="意味"
@@ -336,11 +348,11 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
-            enterKeyHint="send"
             readOnly={exploded}
           />
           {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
           <button
+            ref={btnRef}
             type="button"
             className="btn btn-primary px-4"
             disabled={exploded}
