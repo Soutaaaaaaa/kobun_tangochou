@@ -366,6 +366,9 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
             </span>
           )}
         </div>
+        <p className="-mt-1 rounded-lg bg-ai-soft px-3 py-1.5 text-center text-xs text-ai">
+          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）
+        </p>
         <p className="text-center text-[13px] text-muted">
           意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！
         </p>
@@ -396,7 +399,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
         </ol>
 
         <p className="text-center text-xs text-muted">
-          1 つ言えるたびに ＋{L.bonus}秒・まちがえると −{L.penalty}秒・「、」で区切ってまとめて答えてもOK
+          1 つ言えるたびに ＋{L.bonus}秒・まちがえると −{L.penalty}秒
         </p>
         <button type="button" className="justify-self-center text-[13px] font-bold text-muted" onClick={() => setDeadline(Date.now())} disabled={exploded}>
           降参する
@@ -578,6 +581,9 @@ export default function TimeAttackPage() {
               <p>
                 単語が出たら、制限時間内に意味をタイプ。意味がいくつもある単語は、<b className="text-ink">すべて</b>答えないと解除できません。
                 1 つ言えるたびに時間が延び、まちがえると時間が減ります。時間切れで爆発したらゲームオーバー。
+              </p>
+              <p>
+                「、」や「,」（コンマ）でつなぐと、<b className="text-ink">いくつかの意味を一度にまとめて</b>答えられます。例：「かわいい、気の毒」
               </p>
               <p>単語帳の訳と言い方がちがっても、意味が似ていれば正解になります（判定の厳しさはどの難易度も同じ）。</p>
             </section>
