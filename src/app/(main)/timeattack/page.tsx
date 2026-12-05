@@ -8,6 +8,9 @@ import { matchMeans } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
+import Leaderboard from "@/components/Leaderboard";
+import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, type ChallengeSize } from "@/lib/challenge";
+import { createClient } from "@/lib/supabase/client";
 import { CIRC, bookCats, catWords, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
 
 /* ---------- 難易度 ---------- */
@@ -146,11 +149,33 @@ function Explosion() {
 type Phase = "setup" | "play" | "over";
 /** まちがえた単語と、そのときにタイプした答え */
 type Wrong = { word: Word; inputs: string[] };
-type Result = { cleared: number; means: number; misses: number; lastWord?: Word; missed: string[]; allClear: boolean; wrongs: Wrong[] };
+type Result = {
+  cleared: number;
+  means: number;
+  misses: number;
+  lastWord?: Word;
+  missed: string[];
+  allClear: boolean;
+  wrongs: Wrong[];
+  /** 始めてから終わるまでの時間（ミリ秒） */
+  timeMs: number;
+};
 
-function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r: Result) => void }) {
+function Game({
+  words,
+  level,
+  onEnd,
+  ordered = false,
+}: {
+  words: Word[];
+  level: Level;
+  onEnd: (r: Result) => void;
+  /** true: words の順に出す（チャレンジ）。false: シャッフルする */
+  ordered?: boolean;
+}) {
   const L = LEVELS[level];
-  const [queue] = useState(() => shuffle(words));
+  const [queue] = useState(() => (ordered ? words : shuffle(words)));
+  const startedAt = useRef(Date.now());
   const [idx, setIdx] = useState(0);
   const w = queue[idx];
   const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
@@ -249,7 +274,8 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     setExploded(true);
     if (typeof navigator !== "undefined") navigator.vibrate?.([80, 40, 200]);
     const missed = w.means.filter((_, i) => !found.has(i));
-    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()] }), 1400);
+    const timeMs = Date.now() - startedAt.current;
+    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()], timeMs }), 1400);
   }, [exploded, w, found, onEnd]);
 
   useEffect(() => {
@@ -262,7 +288,7 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
     stats.current.cleared++;
     if (idx + 1 >= queue.length) {
       setExploded(true);
-      onEnd({ ...stats.current, missed: [], allClear: true, wrongs: [...wrongs.current.values()] });
+      onEnd({ ...stats.current, missed: [], allClear: true, wrongs: [...wrongs.current.values()], timeMs: Date.now() - startedAt.current });
       return;
     }
     const nw = queue[idx + 1];
@@ -322,7 +348,8 @@ function Game({ words, level, onEnd }: { words: Word[]; level: Level; onEnd: (r:
       {exploded && remain <= 0 && <Explosion />}
       <div className="flex items-center justify-between px-0.5 text-[13px] text-muted">
         <span>
-          {LEVELS[level].label}・<b className="text-ink tabular-nums">{stats.current.cleared}</b> 語解除
+          {LEVELS[level].label}・<b className="text-ink tabular-nums">{stats.current.cleared}</b>
+          {ordered && <span className="tabular-nums"> / {queue.length}</span>} 語解除
         </span>
         <span className="tabular-nums">ミス {stats.current.misses}</span>
       </div>
@@ -472,6 +499,12 @@ export default function TimeAttackPage() {
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
   const [round, setRound] = useState(0);
+  // チャレンジ（その日みんな同じ単語・リーダーボードつき）
+  const [mode, setMode] = useState<"free" | "challenge">("free");
+  const [size, setSize] = useState<ChallengeSize>(20);
+  const [challenge, setChallenge] = useState<Word[]>([]);
+  const [sent, setSent] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [boardReload, setBoardReload] = useState(0);
 
   useEffect(() => {
     if (isBookId(currentBook)) setBook(currentBook);
@@ -486,9 +519,15 @@ export default function TimeAttackPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, cats, filter, progress]);
 
+  /** チャレンジに出せる語（範囲・絞り込みは使わない。全員同じにするため） */
+  const challengePool = useMemo(() => headwords(book).filter(playable), [book]);
+  const challengeSize = Math.min(size, challengePool.length);
+
   const start = () => {
     setResult(null);
     setNewBest(false);
+    setSent("idle");
+    if (mode === "challenge") setChallenge(challengeWords(challengePool, tokyoDay(), book, size, level));
     setRound((r) => r + 1);
     setPhase("play");
     window.scrollTo({ top: 0 });
@@ -498,6 +537,24 @@ export default function TimeAttackPage() {
     (r: Result) => {
       setResult(r);
       setPhase("over");
+      if (mode === "challenge") {
+        // 結果を送る（その日のいちばん良い記録だけがリーダーボードに残る）
+        setSent("sending");
+        createClient()
+          .rpc("submit_ta_score", {
+            p_book: book,
+            p_size: size,
+            p_level: level,
+            p_cleared: r.cleared,
+            p_time_ms: Math.round(r.timeMs),
+            p_misses: r.misses,
+          })
+          .then(({ error }) => {
+            setSent(error ? "error" : "done");
+            setBoardReload((x) => x + 1);
+          });
+        return;
+      }
       const b = readBest(book, level);
       if (r.cleared > b) {
         writeBest(book, level, r.cleared);
@@ -505,23 +562,42 @@ export default function TimeAttackPage() {
         setNewBest(true);
       }
     },
-    [book, level],
+    [book, level, mode, size],
   );
 
   return (
     <>
       <AppBar title="タイムアタック" back="/" />
       <Page>
-        {phase === "play" && <Game key={round} words={pool} level={level} onEnd={end} />}
+        {phase === "play" &&
+          (mode === "challenge" ? (
+            <Game key={round} words={challenge} level={level} onEnd={end} ordered />
+          ) : (
+            <Game key={round} words={pool} level={level} onEnd={end} />
+          ))}
 
         {phase === "over" && result && (
           <section className="panel grid gap-3 p-4 text-center">
             <h2 className="font-word text-2xl font-black">{result.allClear ? "全問解除！" : "爆発…"}</h2>
             <div className="font-word text-[44px] font-black leading-none tabular-nums">
               {result.cleared}
+              {mode === "challenge" && <span className="text-2xl text-muted"> / {challenge.length}</span>}
               <small className="ml-1 font-body text-sm font-medium text-muted">語 解除</small>
             </div>
-            {newBest ? (
+            {mode === "challenge" ? (
+              <p className="text-[13px] text-muted">
+                今日のチャレンジ（{BOOKS.find((b) => b.id === book)?.name}・{challenge.length}語・{LEVELS[level].label}）・タイム{" "}
+                <b className="text-ink tabular-nums">{fmtTime(result.timeMs)}</b>
+                <br />
+                {sent === "sending"
+                  ? "記録を送っています…"
+                  : sent === "done"
+                    ? "リーダーボードに記録しました"
+                    : sent === "error"
+                      ? "記録を送れませんでした（通信を確かめてください）"
+                      : ""}
+              </p>
+            ) : newBest ? (
               <p className="text-sm font-bold text-take">自己ベスト更新！</p>
             ) : (
               <p className="text-[13px] text-muted">自己ベスト {best} 語（{BOOKS.find((b) => b.id === book)?.name}・{LEVELS[level].label}）</p>
@@ -623,6 +699,9 @@ export default function TimeAttackPage() {
             </div>
           </section>
         )}
+        {phase === "over" && result && mode === "challenge" && (
+          <Leaderboard book={book} size={size} level={level} levelLabel={LEVELS[level].label} reload={boardReload} />
+        )}
 
         {phase === "setup" && (
           <>
@@ -639,6 +718,19 @@ export default function TimeAttackPage() {
             </section>
 
             <section className="panel grid gap-4 p-4">
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    ["free", "フリー", "範囲・単語を選んで、爆発するまで"],
+                    ["challenge", "🏆 チャレンジ", "決まった語数をクリア・毎日ランキング"],
+                  ] as const
+                ).map(([k, l, d]) => (
+                  <button key={k} className="seg-btn grid gap-0.5 rounded-xl px-2 py-2 text-center" aria-pressed={mode === k} onClick={() => setMode(k)}>
+                    <span className="text-sm">{l}</span>
+                    <small className="text-[11px] font-normal leading-snug text-muted">{d}</small>
+                  </button>
+                ))}
+              </div>
               <div>
                 <h3 className="mb-1.5 text-[13px] text-muted">単語帳</h3>
                 <div className="flex flex-wrap gap-1.5">
@@ -657,39 +749,59 @@ export default function TimeAttackPage() {
                   ))}
                 </div>
               </div>
-              <div>
-                <h3 className="mb-1.5 text-[13px] text-muted">範囲（選ばなければ全部）</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {CATS.map((c) => (
-                    <button
-                      key={c.id}
-                      className="seg-btn"
-                      aria-pressed={cats.has(c.id)}
-                      onClick={() =>
-                        setCats((prev) => {
-                          const n = new Set(prev);
-                          if (n.has(c.id)) n.delete(c.id);
-                          else n.add(c.id);
-                          return n;
-                        })
-                      }
-                    >
-                      {c.extra ? "おまけ" : c.name}
-                    </button>
-                  ))}
+              {mode === "challenge" && (
+                <div>
+                  <h3 className="mb-1.5 text-[13px] text-muted">語数</h3>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {CHALLENGE_SIZES.map((n) => (
+                      <button key={n} className="seg-btn justify-center tabular-nums" aria-pressed={size === n} onClick={() => setSize(n)}>
+                        {n}語
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted">
+                    今日は全員に同じ単語が同じ順で出ます（日本時間の0時に入れ替わり）。{challengeSize}
+                    語すべて解除できるか、解除した数とタイムで競います。
+                  </p>
                 </div>
-              </div>
-              <div>
-                <h3 className="mb-1.5 text-[13px] text-muted">出題する単語</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {FILTERS.map(([k, l]) => (
-                    <button key={k} className="seg-btn" aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-                {filter === "studied" && <p className="mt-1.5 text-xs text-muted">単語カード・クイズ・復習で一度でも出てきた単語</p>}
-              </div>
+              )}
+              {mode === "free" && (
+                <>
+                  <div>
+                    <h3 className="mb-1.5 text-[13px] text-muted">範囲（選ばなければ全部）</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATS.map((c) => (
+                        <button
+                          key={c.id}
+                          className="seg-btn"
+                          aria-pressed={cats.has(c.id)}
+                          onClick={() =>
+                            setCats((prev) => {
+                              const n = new Set(prev);
+                              if (n.has(c.id)) n.delete(c.id);
+                              else n.add(c.id);
+                              return n;
+                            })
+                          }
+                        >
+                          {c.extra ? "おまけ" : c.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="mb-1.5 text-[13px] text-muted">出題する単語</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {FILTERS.map(([k, l]) => (
+                        <button key={k} className="seg-btn" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                    {filter === "studied" && <p className="mt-1.5 text-xs text-muted">単語カード・クイズ・復習で一度でも出てきた単語</p>}
+                  </div>
+                </>
+              )}
               <div>
                 <h3 className="mb-1.5 text-[13px] text-muted">難易度</h3>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -713,13 +825,21 @@ export default function TimeAttackPage() {
                   })}
                 </div>
               </div>
-              <p className="text-[13px] text-muted">
-                {pool.length ? `対象 ${pool.length} 語` : filter === "all" ? "対象の単語がありません" : "条件に合う単語がまだありません"}・自己ベスト <b className="text-ink tabular-nums">{best}</b> 語
-              </p>
-              <button className="btn btn-primary min-h-[52px] text-[15px]" disabled={!pool.length} onClick={start}>
-                スタート
+              {mode === "free" && (
+                <p className="text-[13px] text-muted">
+                  {pool.length ? `対象 ${pool.length} 語` : filter === "all" ? "対象の単語がありません" : "条件に合う単語がまだありません"}・自己ベスト{" "}
+                  <b className="text-ink tabular-nums">{best}</b> 語
+                </p>
+              )}
+              <button
+                className="btn btn-primary min-h-[52px] text-[15px]"
+                disabled={mode === "free" ? !pool.length : !challengePool.length}
+                onClick={start}
+              >
+                {mode === "challenge" ? `今日の${challengeSize}語チャレンジに挑戦` : "スタート"}
               </button>
             </section>
+            {mode === "challenge" && <Leaderboard book={book} size={size} level={level} levelLabel={LEVELS[level].label} />}
           </>
         )}
       </Page>
