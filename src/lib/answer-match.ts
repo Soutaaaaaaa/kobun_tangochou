@@ -8,6 +8,9 @@
  * - 活用の違い（おっしゃる／おっしゃった、かわいい／かわいく）は語尾を落として比べる
  * - ひらがなで答えてもよい（意味の漢字の読みは mean-yomi-raw.ts）
  * - 類義語辞書（synonyms-raw.ts）の語は言い換えてもよい（すごい＝すばらしい、悲しい＝つらい…）
+ * - 漢字まじりで答えても、漢字を読みに直して比べる（気のどく＝気の毒、変換ミスも）
+ * - 少しの打ち間違い（4 文字以上で 1 文字、7 文字以上で 2 文字）は許す
+ * - 「〜ない」「〜ず」の有無が違うものは、似ていても別の意味とする
  * - 最後は文字の並びの近さ（最長共通部分列の割合）で判定する
  */
 import { MEAN_YOMI_RAW } from "./mean-yomi-raw";
@@ -40,6 +43,64 @@ for (const line of MEAN_YOMI_RAW.trim().split("\n")) {
 /** 漢字を含む語・意味の、ひらがなの読み（なければ空） */
 const readingsOf = (s: string) => YOMI.get(s) ?? [];
 
+/* ---------- 漢字まじりの答えを、ひらがなに直して比べる ---------- */
+const KANJI = /[一-鿿々〆]/;
+const KANJI_RUNS = /[一-鿿々〆]+|[^一-鿿々〆]+/g;
+/** 漢字の並び → 読み（意味の読みから、送りがなを手がかりに取り出す。例：大切に育てる＝たいせつにそだてる → 大切＝たいせつ、育＝そだ） */
+const KREAD = new Map<string, string[]>();
+let KMAX = 1;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function learn(k: string, r: string) {
+  const runs = k.match(KANJI_RUNS);
+  if (!runs || !runs.some((x) => KANJI.test(x))) return;
+  const m = r.match(new RegExp(`^${runs.map((x) => (KANJI.test(x) ? "(.+?)" : escapeRe(x))).join("")}$`));
+  if (!m) return;
+  let g = 1;
+  for (const x of runs) {
+    if (!KANJI.test(x)) continue;
+    const y = m[g++];
+    const list = KREAD.get(x) ?? [];
+    if (!list.includes(y) && list.length < 3) list.push(y);
+    KREAD.set(x, list);
+    KMAX = Math.max(KMAX, x.length);
+  }
+}
+for (const [k, rs] of YOMI) for (const r of rs) learn(k, r);
+
+/** 漢字まじりの文字列 → ひらがなにした形（いくつか読みがあれば数通り。分からない漢字はそのまま） */
+function toKana(s: string): string[] {
+  if (!KANJI.test(s)) return [];
+  let outs = [""];
+  for (let i = 0; i < s.length; ) {
+    let len = 0;
+    let rs: string[] | undefined;
+    if (KANJI.test(s[i])) {
+      for (let l = Math.min(KMAX, s.length - i); l >= 1; l--) {
+        rs = KREAD.get(s.slice(i, i + l));
+        if (rs) {
+          len = l;
+          break;
+        }
+      }
+    }
+    if (!rs || !len) {
+      outs = outs.map((o) => o + s[i]);
+      i++;
+      continue;
+    }
+    outs = outs.flatMap((o) => rs!.map((r) => o + r)).slice(0, 6);
+    i += len;
+  }
+  return outs.filter((o) => o !== s);
+}
+
+/**
+ * 打ち消し（おもしろくない・知らない・〜ず）で終わるか。打ち消しの有無が違えば、似ていても別の意味。
+ * 「切ない」「少ない」「はかない」のように、もともと「ない」で終わる語は打ち消しとみなさない
+ */
+const NEG_RE = /(くな(い|く|かった)|[かさたなはまらわがばや]な(い|く|かった)|ず|ません)(だ|です|である)?$/;
+const NEG = { test: (s: string) => NEG_RE.test(s) && (/くな(い|く|かった)|ず|ません/.test(s) || s.length >= 5) };
+
 /* ---------- 類義語 ---------- */
 type Syn = { stem: string; group: number };
 const GROUPS: string[][] = [];
@@ -51,7 +112,8 @@ for (const line of SYNONYMS_RAW.trim().split("\n")) {
         .split(/\s+/)
         .map(normalize)
         .flatMap((m) => [m, ...readingsOf(m)])
-        .map(stem)
+        // 打ち消し（おもしろくない）は「ない」を落とさない
+        .map((m) => (NEG.test(m) ? m : stem(m)))
         .filter(Boolean),
     ),
   ];
@@ -68,20 +130,28 @@ function withSynonyms(alt: string): string[] {
   for (const { stem: m, group } of SYNS) {
     if (m.length === 1 ? stem(alt) !== m : !alt.includes(m)) continue;
     const at = alt.indexOf(m);
-    for (const other of GROUPS[group]) if (other !== m) out.add(alt.slice(0, at) + other + alt.slice(at + m.length));
+    for (const other of GROUPS[group]) {
+      if (other === m) continue;
+      out.add(alt.slice(0, at) + other + alt.slice(at + m.length));
+    }
   }
   return [...out];
 }
 
 /** 1 つの意味 → 比べる候補（言い換え・かっこの有無・類義語） */
-const CACHE = new Map<string, string[]>();
-export function alternatives(mean: string): string[] {
+type Alts = { all: string[]; base: Set<string> };
+const CACHE = new Map<string, Alts>();
+function alts(mean: string): Alts {
   const hit = CACHE.get(mean);
   if (hit) return hit;
-  const res = [...new Set(literalAlternatives(mean).flatMap((a) => [a, ...readingsOf(a)]).flatMap(withSynonyms))];
+  // 単語帳に書いてある言い換えと、その読み（打ち間違いはこれとだけ比べる）
+  const base = new Set(literalAlternatives(mean).flatMap((a) => [a, ...readingsOf(a), ...toKana(a)]));
+  const all = [...new Set([...base, ...[...base].flatMap(withSynonyms).flatMap((a) => [a, ...toKana(a)])])];
+  const res = { all, base };
   CACHE.set(mean, res);
   return res;
 }
+export const alternatives = (mean: string) => alts(mean).all;
 
 /** 1 つの意味 → 比べる候補（言い換え・かっこの有無） */
 export function literalAlternatives(mean: string): string[] {
@@ -115,20 +185,64 @@ const ratio = (a: string, b: string) => {
   return l >= 2 ? (2 * l) / (a.length + b.length) : 0;
 };
 
-/** 入力と意味の候補の近さ（0〜1） */
-export function similarity(input: string, alt: string): number {
-  const a = normalize(input);
-  if (!a || !alt) return 0;
+/** 打ち間違いの数（1 文字の違い・抜け・余分・となりどうしの入れ替えをそれぞれ 1 とする） */
+function typos(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let rowMin = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      rowMin = Math.min(rowMin, d[i][j]);
+    }
+    if (rowMin > max) return max + 1;
+  }
+  return d[a.length][b.length];
+}
+/** 長さに応じて許す打ち間違いの数（短い語は許さない） */
+const allowedTypos = (len: number) => (len >= 7 ? 2 : len >= 4 ? 1 : 0);
+
+/**
+ * 2 つの（正規化した）文字列の近さ。
+ * fuzzy: 打ち間違い・文字の並びの近さでの判定もするか（しないときは完全一致・語幹一致だけ）
+ * typo: 打ち間違いを許すか
+ */
+function score(a: string, alt: string, fuzzy: boolean, typo: boolean): number {
   if (a === alt) return 1;
+  if (NEG.test(a) !== NEG.test(alt)) return 0;
   const sa = stem(a);
   const sb = stem(alt);
-  if (sa === sb) return 0.98;
+  // 語幹が同じ（おっしゃる／おっしゃった）。かな 2 文字の語幹は 3 文字めも同じときだけ（ようす／ようい は別）
+  if (sa === sb) return sa.length >= 3 || /[一-鿿々]/.test(sa) || a[sa.length] === alt[sa.length] ? 0.98 : 0;
+  // 打ち間違い（4 文字以上なら 1 文字、7 文字以上なら 2 文字まで）
+  if (typo) {
+    const allow = allowedTypos(Math.min(a.length, alt.length));
+    if (allow && typos(a, alt, allow) <= allow) return 0.9;
+  }
+  if (!fuzzy) return 0;
   // 語尾（「しい」「する」など）が同じなだけで似ているとみなさないよう、語幹どうしで比べる
   return ratio(sa, sb);
 }
 
+/** 入力と意味の候補の近さ（0〜1）。base: 単語帳に書いてある言い換え（類義語での置き換えでない） */
+export function similarity(input: string, alt: string, base = true): number {
+  const a = normalize(input);
+  if (!a || !alt) return 0;
+  let best = score(a, alt, true, base);
+  // 漢字まじりで答えたときは、ひらがなに直した形でも比べる（気のどく・申しあげる・変換ミスなど）。
+  // 読みの推測はずれることがあるので、完全一致・語幹一致・打ち間違いだけにする
+  if (best < 1) for (const k of toKana(a)) best = Math.max(best, score(k, alt, false, base));
+  return best;
+}
+
 /** 意味 1 つに対する入力の近さ（言い換えのうち最も近いもの） */
-export const meanScore = (input: string, mean: string) => Math.max(0, ...alternatives(mean).map((alt) => similarity(input, alt)));
+export const meanScore = (input: string, mean: string) => {
+  const { all, base } = alts(mean);
+  return Math.max(0, ...all.map((alt) => similarity(input, alt, base.has(alt))));
+};
 
 /**
  * まだ答えていない意味のうち、入力に一番近いものの番号（しきい値未満なら -1）。
@@ -137,11 +251,11 @@ export const meanScore = (input: string, mean: string) => Math.max(0, ...alterna
 export function matchMeans(input: string, means: string[], threshold = THRESHOLD): number[] {
   const pick = (s: string, taken: Set<number>) => {
     let best = -1;
-    let bestScore = threshold;
+    let bestScore = threshold - 1e-9;
     means.forEach((m, i) => {
       if (taken.has(i)) return;
       const sc = meanScore(s, m);
-      if (sc >= bestScore) {
+      if (sc > bestScore) {
         best = i;
         bestScore = sc;
       }
