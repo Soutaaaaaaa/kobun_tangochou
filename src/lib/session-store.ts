@@ -7,7 +7,14 @@ import type { QuizDir } from "./distractors";
  * 1問答えるごとに自動で保存し、最後まで終わったら消す。
  */
 type Base = { title: string; href: string; at: number; i: number; total: number };
-export type CardSave = Base & { kind: "cards"; words: number[]; ok: number[]; ng: number[] };
+export type CardSave = Base & {
+  kind: "cards";
+  words: number[];
+  ok: number[];
+  ng: number[];
+  /** 単語ごとの見出し（「はじめての単語」「3日前に間違えた」など）。続きから再開したときも出すため */
+  badges?: Record<number, { text: string; priority: boolean }>;
+};
 export type QuizSave = Base & {
   kind: "quiz";
   items: { n: number; reason?: string; k?: "priority" | "normal" }[];

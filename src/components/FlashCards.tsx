@@ -82,7 +82,9 @@ const toWords = (ns: number[]) => ns.map((n) => BYNUM.get(n)).filter((w): w is W
  * めくる前: フリック（またはタップ）でめくる。
  * めくった後: 合っていたら左、間違えたら右へフリック。
  */
-export default function FlashCards({ words, title, quizHref, recordMode = "card", badges, footer, saveKey, saveHref, resume }: Props) {
+export default function FlashCards({ words, title, quizHref, recordMode = "card", badges: badgesProp, footer, saveKey, saveHref, resume }: Props) {
+  // 続きから再開したときは、保存しておいた見出しを使う
+  const badges = badgesProp ?? resume?.badges;
   const { record } = useProgress();
   const [{ showTips, resumeMode }] = useSettings();
   const [deck, setDeck] = useState(() => (resume ? toWords(resume.words) : words));
@@ -184,6 +186,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
           words: deck.map((x) => x.n),
           ok: nextOk.map((x) => x.n),
           ng: nextNg.map((x) => x.n),
+          badges,
         });
       const el = cardRef.current;
       if (el) {
