@@ -177,8 +177,6 @@ button:disabled { cursor: default; }
 .ta-shake { animation: ta-shake .16s linear infinite; }
 @keyframes ta-wrong { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 .ta-wrong { animation: ta-wrong .35s ease; border-color: var(--shu); }
-/* タイムアタックの入力欄は 2 つ重ねて、片方だけ見せる */
-.ta-inputs > input[data-on="0"] { opacity: 0; pointer-events: none; }
 @keyframes ta-toast { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 .ta-toast { animation: ta-toast 1.1s ease forwards; white-space: nowrap; }
 @keyframes ta-boom { 0% { transform: scale(.1) rotate(-20deg); opacity: 0; } 25% { transform: scale(1.15) rotate(4deg); opacity: 1; } 100% { transform: scale(1.3) rotate(0); opacity: 0; } }
