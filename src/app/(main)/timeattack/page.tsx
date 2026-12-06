@@ -202,7 +202,9 @@ function Game({
   const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
 
   const [found, setFound] = useState<Set<number>>(new Set());
-  const [input, setInput] = useState("");
+  const [, setInput] = useState("");
+  // 今使っている入力欄（0 か 1）。answer を参照
+  const [active, setActive] = useState(0);
   const [deadline, setDeadline] = useState(() => Date.now() + limitOf(queue[0]) * 1000);
   const [full, setFull] = useState(() => limitOf(queue[0]));
   const [now, setNow] = useState(() => Date.now());
@@ -211,40 +213,64 @@ function Game({
   const [exploded, setExploded] = useState(false);
   const stats = useRef({ cleared: 0, means: 0, misses: 0 });
   const wrongs = useRef(new Map<number, Wrong>());
-  const inputRef = useRef<HTMLInputElement>(null);
+  // 入力欄は 2 つ（重ねて置き、片方だけ見せる）。answer を参照
+  const inputs = useRef<(HTMLInputElement | null)[]>([null, null]);
+  const cur = useRef(0);
+  const curEl = () => inputs.current[cur.current];
 
   const keepFocus = () => {
-    const el = inputRef.current;
+    const el = curEl();
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
   };
   // 日本語入力の変換中（下線つきの未確定の文字がある）かどうか
   const composing = useRef(false);
-  // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
+  // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため（Enter で答えたとき）
   const justSent = useRef<{ text: string; until: number } | null>(null);
-  // 指で「答える」ボタンを押している途中（このあいだは入力欄からフォーカスが外れてよい）
-  const pressing = useRef(false);
+
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
+  // React の onTouchStart は preventDefault できないので、ここで直接止める
+  useEffect(() => {
+    const b = btnRef.current;
+    if (!b) return;
+    const stop = (e: TouchEvent) => e.preventDefault();
+    b.addEventListener("touchstart", stop, { passive: false });
+    return () => b.removeEventListener("touchstart", stop);
+  }, []);
+
   /**
-   * 答える。fromButton: 「答える」ボタンから（変換中の文字が残っていることがある）
+   * 答える。fromButton: 「答える」ボタンから（変換中の下線つきの文字が残っていることがある）
    *
-   * iPhone では、ボタンをタップすると入力欄のフォーカスがいったん外れ、そのときに変換中の文字が確定する。
-   * そのあとのクリックの中（ユーザーの操作の中）で入力欄にフォーカスを戻すと、キーボードもカーソルも
-   * そのまま答える欄に残る。フォーカスの外れ方を無理に止めたり、別の欄に移したりすると、
-   * キーボードだけが残って文字が入らなくなるので、そうしない。
+   * iPhone では、変換中の文字が残ったまま欄を空にすると、あとからその文字が戻ってきたり、
+   * フォーカスをほかへ移して戻すとキーボードだけが残って文字が入らなくなったりする。
+   * そこでボタンで答えたときは、重ねて置いたもう一つの空の入力欄を見せて、そちらへ 1 回だけフォーカスを移す
+   * （入力欄から入力欄なのでキーボードは閉じない。タップの中なので iPhone でもカーソルが出る）。
+   * 前の欄に残った変換中の文字は、見えなくなってから捨てる。
    */
   const answer = (fromButton = false) => {
-    const el = inputRef.current;
-    pressing.current = false;
-    // マウスで押したとき（フォーカスが外れない）に変換中なら、外して戻すことで確定させる
-    if (el && fromButton && composing.current && document.activeElement === el) {
-      el.blur();
-      el.focus({ preventScroll: true });
+    const el = curEl();
+    if (!el) return;
+    const text = el.value;
+    const next = inputs.current[1 - cur.current];
+    if (fromButton && next) {
+      next.value = "";
+      el.dataset.on = "0";
+      next.dataset.on = "1";
+      cur.current = 1 - cur.current;
+      next.focus({ preventScroll: true });
+      setActive(cur.current);
+      const clear = () => {
+        if (el !== curEl()) el.value = "";
+      };
+      setTimeout(clear, 0);
+      setTimeout(clear, 300);
+      setTimeout(clear, 1000);
+    } else {
+      el.value = "";
+      justSent.current = { text, until: Date.now() + 400 };
     }
     composing.current = false;
-    const text = el?.value ?? input;
-    if (el) el.value = "";
-    keepFocus();
     submit(text);
-    justSent.current = { text, until: Date.now() + 400 };
     keepFocus();
     // 画面の書き換えのあとにも、念のためもう一度
     requestAnimationFrame(keepFocus);
@@ -262,7 +288,7 @@ function Game({
 
   // まちがえたときは入力欄を揺らす（作り直さずにアニメーションだけやり直す）
   useEffect(() => {
-    const el = inputRef.current;
+    const el = curEl();
     if (!shake || !el) return;
     el.classList.remove("ta-wrong");
     void el.offsetWidth;
@@ -391,66 +417,68 @@ function Game({
             form の送信は使わない（iPhone では送信のたびにキーボードが閉じることがある）。
             Enter とボタンで直接答え、入力欄からフォーカスを外さない
           */}
-          <input
-            ref={inputRef}
-            className="input"
-            value={input}
-            onChange={(e) => {
-              const v = e.target.value;
-              const js = justSent.current;
-              // 答えた直後に、確定された同じ文字が遅れて入ってきたら消す
-              if (js && Date.now() < js.until && v && js.text.startsWith(v)) {
-                e.target.value = "";
-                setInput("");
-                return;
-              }
-              justSent.current = null;
-              setInput(v);
-            }}
-            onCompositionStart={() => (composing.current = true)}
-            onCompositionEnd={() => (composing.current = false)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
-              e.preventDefault();
-              answer();
-            }}
-            onBlur={(e) => {
-              // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
-              if (exploded || e.relatedTarget || pressing.current) return;
-              keepFocus();
-              setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
-            }}
-            placeholder="意味をタイプ"
-            aria-label="意味"
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            readOnly={exploded}
-          />
-          {/* マウスでは押してもフォーカスが外れないようにする。指のときはふつうに外れてよい（上の answer を参照） */}
+          <div className="ta-inputs grid">
+            {[0, 1].map((i) => (
+              <input
+                key={i}
+                ref={(el) => {
+                  inputs.current[i] = el;
+                }}
+                data-on={active === i ? "1" : "0"}
+                className="input col-start-1 row-start-1"
+                tabIndex={active === i ? 0 : -1}
+                aria-hidden={active !== i}
+                onChange={(e) => {
+                  // 見えていない方の欄（変換中のまま残された文字が確定して入ってくる）は捨てる
+                  if (i !== cur.current) {
+                    e.target.value = "";
+                    return;
+                  }
+                  const v = e.target.value;
+                  const js = justSent.current;
+                  // 答えた直後に、確定された同じ文字が遅れて入ってきたら消す
+                  if (js && Date.now() < js.until && v && js.text.startsWith(v)) {
+                    e.target.value = "";
+                    setInput("");
+                    return;
+                  }
+                  justSent.current = null;
+                  setInput(v);
+                }}
+                onCompositionStart={() => i === cur.current && (composing.current = true)}
+                onCompositionEnd={() => i === cur.current && (composing.current = false)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  answer();
+                }}
+                onBlur={(e) => {
+                  // 答えている途中（爆発前）は、ほかの入力に移ったのでなければフォーカスを入力欄に戻す
+                  if (exploded || e.relatedTarget) return;
+                  setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
+                }}
+                placeholder="意味をタイプ"
+                aria-label={active === i ? "意味" : undefined}
+                autoFocus={i === 0}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                readOnly={exploded}
+              />
+            ))}
+          </div>
+          {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
           <button
+            ref={btnRef}
             type="button"
             className="btn btn-primary px-4"
             disabled={exploded}
-            onPointerDown={(e) => {
-              if (e.pointerType === "mouse") e.preventDefault();
-              else pressing.current = true;
-            }}
-            onMouseDown={(e) => {
-              if (!pressing.current) e.preventDefault();
-            }}
-            onPointerUp={() =>
-              // 押したまま指をずらしてクリックにならなかったとき
-              setTimeout(() => {
-                if (!pressing.current) return;
-                pressing.current = false;
-                keepFocus();
-              }, 400)
-            }
-            onPointerCancel={() => {
-              pressing.current = false;
-              keepFocus();
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
+            onTouchEnd={(e) => {
+              // タップではクリックを起こさずにここで答える（タップの中でフォーカスを移すため）
+              e.preventDefault();
+              answer(true);
             }}
             onClick={() => answer(true)}
           >
