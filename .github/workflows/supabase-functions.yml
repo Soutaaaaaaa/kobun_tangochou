@@ -1,0 +1,39 @@
+# supabase/functions/ が変わったら、Edge Function を Supabase に配置する。
+# 必要な GitHub Secrets: SUPABASE_ACCESS_TOKEN（migrate と同じ）
+name: Supabase の Edge Function を配置
+
+on:
+  push:
+    branches: [main, claude/intelligent-archimedes-j95253]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/supabase-functions.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: aexvedlsvrypzttuzmvn
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: 通知の選び方をテスト
+        working-directory: supabase/functions/bq-send-reminders
+        run: deno test
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: 勉強クエストの通知（bq-send-reminders）を配置
+        run: supabase functions deploy bq-send-reminders --no-verify-jwt --project-ref "$PROJECT_REF" --yes

@@ -1,0 +1,88 @@
+// どの通知を今送るかを決める（純粋関数。Deno test でテストする）
+
+export interface BlockRow {
+  id: string;
+  user_id: string;
+  date: string;
+  start_min: number;
+  end_min: number;
+  subject_name: string;
+  /** 科目のメモ（何をやるか）。空なら出さない */
+  subject_note?: string;
+  /** 予定への書き込み（taskLine で作った1行）。あれば科目のメモより先に出す */
+  task_text?: string;
+  status: string;
+}
+
+/** 予定への書き込みを1行にする（アプリの taskText と同じ形）。書いていなければ空 */
+export function taskLine(note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null): string {
+  let head = "";
+  if (materialName) {
+    const r = from != null && to != null ? (from === to ? `${to}` : `${from}〜${to}`) : "";
+    head = r ? `${materialName} ${r}${unit ?? ""}` : materialName;
+  }
+  return [head, note ?? ""].filter(Boolean).join("・");
+}
+export interface Rows {
+  blocks: BlockRow[];
+  wordQuests: { user_id: string; date: string; target: number; deadline: number }[];
+  /** 今日（JST）の解答数 */
+  wordCounts: Record<string, number>;
+  timers: { user_id: string; block_id: string | null }[];
+  /** 今日の記録（block_id 付きのもの） */
+  sessions: { user_id: string; block_id: string | null }[];
+  settings: Record<string, { notify_start: boolean; notify_followup: boolean }>;
+  /** `${ref}|${kind}` */
+  sent: Set<string>;
+}
+export interface Due {
+  userId: string;
+  ref: string;
+  kind: "start" | "followup" | "words";
+  title: string;
+  body: string;
+}
+
+const WINDOW = 5;
+const FOLLOWUP_AFTER = 15;
+
+export function jstNow(nowUtc: Date): { date: string; minute: number } {
+  const s = new Date(nowUtc.getTime() + 9 * 3600_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return { date: `${s.getUTCFullYear()}-${p(s.getUTCMonth() + 1)}-${p(s.getUTCDate())}`, minute: s.getUTCHours() * 60 + s.getUTCMinutes() };
+}
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
+  const { date, minute } = jstNow(nowUtc);
+  const out: Due[] = [];
+  const pref = (u: string) => rows.settings[u] ?? { notify_start: true, notify_followup: true };
+  const sent = (ref: string, kind: string) => rows.sent.has(`${ref}|${kind}`);
+  const within = (from: number) => from <= minute && minute < from + WINDOW;
+
+  for (const b of rows.blocks) {
+    if (b.date !== date || b.status === "cleared") continue;
+    const len = b.end_min - b.start_min;
+    if (within(b.start_min) && pref(b.user_id).notify_start && !sent(b.id, "start")) {
+      out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: (b.task_text || b.subject_note) ? `今日は「${b.task_text || b.subject_note}」 挑戦して +${len}XP` : `挑戦して +${len}XP をゲットしよう` });
+    }
+    if (within(b.start_min + FOLLOWUP_AFTER) && pref(b.user_id).notify_followup && !sent(b.id, "followup")) {
+      const running = rows.timers.some((t) => t.user_id === b.user_id);
+      const recorded = rows.sessions.some((s) => s.user_id === b.user_id && s.block_id === b.id);
+      if (!running && !recorded) {
+        out.push({ userId: b.user_id, ref: b.id, kind: "followup", title: `${b.subject_name}がまだ始まってないよ`, body: `今からでも +${len}XP！` });
+      }
+    }
+  }
+
+  for (const q of rows.wordQuests) {
+    if (q.date !== date || !within(q.deadline)) continue;
+    const left = q.target - (rows.wordCounts[q.user_id] ?? 0);
+    const ref = `words:${q.user_id}:${q.date}`;
+    if (left > 0 && !sent(ref, "words")) {
+      out.push({ userId: q.user_id, ref, kind: "words", title: `古文単語あと${left}問！`, body: "古典学習帳で今日のクエストをクリアしよう" });
+    }
+  }
+  return out;
+}
