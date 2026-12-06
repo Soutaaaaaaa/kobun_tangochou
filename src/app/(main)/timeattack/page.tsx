@@ -213,16 +213,6 @@ function Game({
   const wrongs = useRef(new Map<number, Wrong>());
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const btnRef = useRef<HTMLButtonElement>(null);
-  // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
-  // React の onTouchStart は preventDefault できないので、ここで直接止める
-  useEffect(() => {
-    const b = btnRef.current;
-    if (!b) return;
-    const stop = (e: TouchEvent) => e.preventDefault();
-    b.addEventListener("touchstart", stop, { passive: false });
-    return () => b.removeEventListener("touchstart", stop);
-  }, []);
   const keepFocus = () => {
     const el = inputRef.current;
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
@@ -231,23 +221,25 @@ function Game({
   const composing = useRef(false);
   // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
   const justSent = useRef<{ text: string; until: number } | null>(null);
-  // 変換中の文字を確定させるための、見えない入力欄
-  const sinkRef = useRef<HTMLInputElement>(null);
+  // 指で「答える」ボタンを押している途中（このあいだは入力欄からフォーカスが外れてよい）
+  const pressing = useRef(false);
   /**
    * 答える。fromButton: 「答える」ボタンから（変換中の文字が残っていることがある）
    *
-   * iPhone では、未確定（下線つき）の文字が残ったまま欄を空にすると、あとから確定された文字が戻ってくる。
-   * そこで、いったん見えない入力欄にフォーカスを移して確定させ、同じタップの中ですぐ答える欄に戻す。
-   * 入力欄から入力欄へフォーカスを移すだけなので、キーボードは閉じない（入力欄を作り直したり、
-   * どこにもフォーカスがない瞬間を作ったりすると、キーボードが閉じてカーソルが消える）
+   * iPhone では、ボタンをタップすると入力欄のフォーカスがいったん外れ、そのときに変換中の文字が確定する。
+   * そのあとのクリックの中（ユーザーの操作の中）で入力欄にフォーカスを戻すと、キーボードもカーソルも
+   * そのまま答える欄に残る。フォーカスの外れ方を無理に止めたり、別の欄に移したりすると、
+   * キーボードだけが残って文字が入らなくなるので、そうしない。
    */
   const answer = (fromButton = false) => {
     const el = inputRef.current;
-    if (el && fromButton && (composing.current || document.activeElement === el)) {
-      sinkRef.current?.focus({ preventScroll: true });
+    pressing.current = false;
+    // マウスで押したとき（フォーカスが外れない）に変換中なら、外して戻すことで確定させる
+    if (el && fromButton && composing.current && document.activeElement === el) {
+      el.blur();
       el.focus({ preventScroll: true });
-      composing.current = false;
     }
+    composing.current = false;
     const text = el?.value ?? input;
     if (el) el.value = "";
     keepFocus();
@@ -424,7 +416,7 @@ function Game({
             }}
             onBlur={(e) => {
               // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
-              if (exploded || e.relatedTarget) return;
+              if (exploded || e.relatedTarget || pressing.current) return;
               keepFocus();
               setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
             }}
@@ -436,33 +428,34 @@ function Game({
             autoCorrect="off"
             readOnly={exploded}
           />
-          {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
+          {/* マウスでは押してもフォーカスが外れないようにする。指のときはふつうに外れてよい（上の answer を参照） */}
           <button
-            ref={btnRef}
             type="button"
             className="btn btn-primary px-4"
             disabled={exploded}
-            onMouseDown={(e) => e.preventDefault()}
-            onPointerDown={(e) => e.preventDefault()}
-            onTouchEnd={(e) => {
-              // タップではクリックを起こさずにここで答える（フォーカスが移らない）
-              e.preventDefault();
-              answer(true);
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse") e.preventDefault();
+              else pressing.current = true;
+            }}
+            onMouseDown={(e) => {
+              if (!pressing.current) e.preventDefault();
+            }}
+            onPointerUp={() =>
+              // 押したまま指をずらしてクリックにならなかったとき
+              setTimeout(() => {
+                if (!pressing.current) return;
+                pressing.current = false;
+                keepFocus();
+              }, 400)
+            }
+            onPointerCancel={() => {
+              pressing.current = false;
+              keepFocus();
             }}
             onClick={() => answer(true)}
           >
             答える
           </button>
-          {/* 変換中の文字を確定させるための見えない入力欄（16px 未満だと iPhone が拡大するので 16px） */}
-          <input
-            ref={sinkRef}
-            tabIndex={-1}
-            aria-hidden
-            autoComplete="off"
-            className="pointer-events-none absolute left-2 top-2 h-px w-px opacity-0"
-            style={{ fontSize: 16 }}
-            onFocus={(e) => (e.currentTarget.value = "")}
-          />
           {toast && (
             <span
               key={toast.id}
