@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { dueNotifications, type Rows } from "./select.ts";
+import { dueNotifications, taskLine, type Rows } from "./select.ts";
 
 const U = "user-1";
 // 2026-12-10 18:02 JST = 09:02 UTC
@@ -79,4 +79,19 @@ Deno.test("ほかの日の予定は送らない", () => {
   const r = base();
   r.blocks[0].date = "2026-12-11";
   assertEquals(dueNotifications(at("18:02"), r).length, 0);
+});
+
+Deno.test("開始の通知は、予定への書き込みを科目のメモより先に出す", () => {
+  const r = base();
+  r.blocks[0].subject_note = "青チャート ⅡB";
+  r.blocks[0].task_text = taskLine("例題だけ", "青チャート", "問", 121, 135);
+  const start = dueNotifications(at("18:02"), r).find((n) => n.kind === "start");
+  assertEquals(start?.body, "今日は「青チャート 121〜135問・例題だけ」 挑戦して +60XP");
+});
+
+Deno.test("書き込みの1行", () => {
+  assertEquals(taskLine("", "青チャート", "問", 5, 5), "青チャート 5問");
+  assertEquals(taskLine("単語", null, null, null, null), "単語");
+  assertEquals(taskLine("", "青チャート", "問", null, null), "青チャート");
+  assertEquals(taskLine("", null, null, 1, 2), "");
 });

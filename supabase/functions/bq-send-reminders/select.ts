@@ -9,7 +9,19 @@ export interface BlockRow {
   subject_name: string;
   /** 科目のメモ（何をやるか）。空なら出さない */
   subject_note?: string;
+  /** 予定への書き込み（taskLine で作った1行）。あれば科目のメモより先に出す */
+  task_text?: string;
   status: string;
+}
+
+/** 予定への書き込みを1行にする（アプリの taskText と同じ形）。書いていなければ空 */
+export function taskLine(note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null): string {
+  let head = "";
+  if (materialName) {
+    const r = from != null && to != null ? (from === to ? `${to}` : `${from}〜${to}`) : "";
+    head = r ? `${materialName} ${r}${unit ?? ""}` : materialName;
+  }
+  return [head, note ?? ""].filter(Boolean).join("・");
 }
 export interface Rows {
   blocks: BlockRow[];
@@ -53,7 +65,7 @@ export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
     if (b.date !== date || b.status === "cleared") continue;
     const len = b.end_min - b.start_min;
     if (within(b.start_min) && pref(b.user_id).notify_start && !sent(b.id, "start")) {
-      out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: b.subject_note ? `今日は「${b.subject_note}」 挑戦して +${len}XP` : `挑戦して +${len}XP をゲットしよう` });
+      out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: (b.task_text || b.subject_note) ? `今日は「${b.task_text || b.subject_note}」 挑戦して +${len}XP` : `挑戦して +${len}XP をゲットしよう` });
     }
     if (within(b.start_min + FOLLOWUP_AFTER) && pref(b.user_id).notify_followup && !sent(b.id, "followup")) {
       const running = rows.timers.some((t) => t.user_id === b.user_id);
