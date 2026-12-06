@@ -15,6 +15,8 @@ begin
   if (select unit from public.bq_materials) <> '問' or (select position from public.bq_materials) <> 0 then raise exception '教材の既定値'; end if;
   begin update public.bq_materials set total = 0; raise exception 'total 0'; exception when check_violation then null; end;
   begin update public.bq_materials set name = ''; raise exception '名前なし'; exception when check_violation then null; end;
+  if (select start_position from public.bq_materials) <> 0 then raise exception '出発点の既定値'; end if;
+  begin update public.bq_materials set start_position = -1; raise exception '出発点が負'; exception when check_violation then null; end;
 
   v := public.bq_save_plan('{"week_start":"2026-12-14","target_minutes":60,"allocation":{},"overflow_minutes":0,"word_target":0}', null,
     '[{"id":"33333333-0000-0000-0000-000000000031","date":"2026-12-15","start_min":1020,"end_min":1080,"subject_id":"11111111-0000-0000-0000-000000000013","kind":"normal","status":"planned","pinned":true,"note":"例題だけ","material_id":"44444444-0000-0000-0000-000000000013","range_from":121,"range_to":135}]',
