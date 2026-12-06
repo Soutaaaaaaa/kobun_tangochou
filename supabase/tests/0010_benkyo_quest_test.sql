@@ -84,6 +84,57 @@ end $$;
 rollback;
 select 'bq tests passed' as result;
 
+-- 週の計画は bq_save_plan で丸ごと1回に保存する（途中で切れない・2台同時でも重ならない）
+begin;
+insert into auth.users (id, raw_user_meta_data) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', '{"username":"bq_user_a"}'),
+  ('bbbbbbbb-0000-0000-0000-000000000002', '{"username":"bq_user_b"}');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+insert into public.bq_subjects (id, user_id, name, weakness, color, active, sort, kind)
+values ('11111111-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', '英語', 3, '#fff', true, 0, 'time');
+do $$
+declare
+  wk jsonb := '{"week_start":"2026-12-14","target_minutes":120,"allocation":{"a":120},"overflow_minutes":0,"word_target":280}';
+  b1 jsonb := '[{"id":"33333333-0000-0000-0000-000000000001","date":"2026-12-15","start_min":1020,"end_min":1080,"subject_id":"11111111-0000-0000-0000-000000000009","kind":"normal","status":"planned"}]';
+  b2 jsonb := '[{"id":"33333333-0000-0000-0000-000000000002","date":"2026-12-15","start_min":1020,"end_min":1080,"subject_id":"11111111-0000-0000-0000-000000000009","kind":"normal","status":"planned"}]';
+  q jsonb := '[{"date":"2026-12-15","target":40,"deadline":1260}]';
+  v int;
+begin
+  v := public.bq_save_plan(wk, null, b1, '{}', q);
+  if v <> 1 then raise exception '初回の版が1でない: %', v; end if;
+  -- 2台目：まだ週がない前提で作った計画は、競合として断られ、何も書かれない
+  begin
+    perform public.bq_save_plan(wk, null, b2, '{}', q);
+    raise exception '古い前提の保存が通ってしまった';
+  exception when others then
+    if sqlerrm not like '%bq_plan_conflict%' then raise; end if;
+  end;
+  if (select count(*) from public.bq_blocks where week_start = '2026-12-14') <> 1 then raise exception '予定が重なった'; end if;
+  -- 途中でエラーになったら、週も予定も元のまま（版も上がらない）
+  begin
+    perform public.bq_save_plan(wk || '{"target_minutes":999}', 1,
+      '[{"id":"33333333-0000-0000-0000-000000000003","date":"2026-12-16","start_min":1080,"end_min":1020,"subject_id":"11111111-0000-0000-0000-000000000009","kind":"normal","status":"planned"}]',
+      array['33333333-0000-0000-0000-000000000001'::uuid], q);
+    raise exception '不正な予定が保存された';
+  exception when check_violation then null;
+  end;
+  if (select target_minutes from public.bq_weeks where week_start = '2026-12-14') <> 120 then raise exception '週だけ書き換わった'; end if;
+  if not exists (select 1 from public.bq_blocks where id = '33333333-0000-0000-0000-000000000001') then raise exception '予定だけ消えた'; end if;
+  -- 正しい版なら、消す・足す・単語クエストの入れ替えが1回で済む
+  v := public.bq_save_plan(wk, 1, b2, array['33333333-0000-0000-0000-000000000001'::uuid], '[{"date":"2026-12-16","target":50,"deadline":1260}]');
+  if v <> 2 then raise exception '版が2でない: %', v; end if;
+  if (select array_agg(id::text) from public.bq_blocks where week_start = '2026-12-14') <> array['33333333-0000-0000-0000-000000000002'] then raise exception '予定の入れ替えが違う'; end if;
+  if (select count(*) from public.bq_word_quests where date between '2026-12-14' and '2026-12-20') <> 1 then raise exception '単語クエストが入れ替わっていない'; end if;
+end $$;
+-- B は A の週を書けない（自分の行として書かれるだけ）
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', true);
+do $$ begin
+  if (select count(*) from public.bq_weeks) <> 0 then raise exception 'B に A の週が見える'; end if;
+end $$;
+rollback;
+\echo 'bq_save_plan: OK'
+
 -- 通知の仕組み（service_role）が全員の解答数を読める
 reset role;
 set role service_role;

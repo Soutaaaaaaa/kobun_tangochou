@@ -71,6 +71,7 @@ create table if not exists public.bq_weeks (
   allocation jsonb not null default '{}'::jsonb,
   overflow_minutes int not null default 0,
   word_target int not null default 0,
+  version int not null default 0,          -- 保存のたびに1増える（2台同時に保存したときの見分け用）
   primary key (user_id, week_start)
 );
 
@@ -159,6 +160,56 @@ drop trigger if exists bq_blocks_reset_notify on public.bq_blocks;
 create trigger bq_blocks_reset_notify
   after update on public.bq_blocks
   for each row execute function public.bq_blocks_reset_notify();
+
+-- ---------- 週の計画をまとめて保存 ----------
+-- 週・予定・単語クエストを1つのトランザクションで書く。途中で通信が切れても半端に残らない。
+-- p_base_version は読み込んだときの版（週がなかったら null）。その後にほかの端末が保存していたら
+-- 'bq_plan_conflict' で断る（アプリは読み直して作り直す）。
+create or replace function public.bq_save_plan(p_week jsonb, p_base_version int, p_blocks jsonb, p_delete uuid[], p_quests jsonb)
+returns int
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  ws date := (p_week->>'week_start')::date;
+  cur int;
+begin
+  if uid is null then raise exception 'not authenticated'; end if;
+  -- 同じ人・同じ週の保存は1つずつ
+  perform pg_advisory_xact_lock(hashtextextended(uid::text || ':' || ws::text, 0));
+  select version into cur from public.bq_weeks where user_id = uid and week_start = ws;
+  if cur is distinct from p_base_version then
+    raise exception 'bq_plan_conflict: base % but now %', p_base_version, cur;
+  end if;
+
+  insert into public.bq_weeks (user_id, week_start, target_minutes, allocation, overflow_minutes, word_target, version)
+  values (uid, ws, (p_week->>'target_minutes')::int, coalesce(p_week->'allocation', '{}'::jsonb),
+          (p_week->>'overflow_minutes')::int, (p_week->>'word_target')::int, coalesce(cur, 0) + 1)
+  on conflict (user_id, week_start) do update set
+    target_minutes = excluded.target_minutes, allocation = excluded.allocation,
+    overflow_minutes = excluded.overflow_minutes, word_target = excluded.word_target, version = excluded.version;
+
+  delete from public.bq_blocks where user_id = uid and id = any(coalesce(p_delete, '{}'));
+  insert into public.bq_blocks (id, user_id, date, start_min, end_min, subject_id, kind, status, week_start)
+  select (b->>'id')::uuid, uid, (b->>'date')::date, (b->>'start_min')::int, (b->>'end_min')::int,
+         (b->>'subject_id')::uuid, b->>'kind', b->>'status', ws
+  from jsonb_array_elements(coalesce(p_blocks, '[]'::jsonb)) b
+  on conflict (id) do update set
+    date = excluded.date, start_min = excluded.start_min, end_min = excluded.end_min, subject_id = excluded.subject_id,
+    kind = excluded.kind, status = excluded.status, week_start = excluded.week_start;
+
+  delete from public.bq_word_quests where user_id = uid and date between ws and ws + 6;
+  insert into public.bq_word_quests (user_id, date, target, deadline)
+  select uid, (q->>'date')::date, (q->>'target')::int, (q->>'deadline')::int
+  from jsonb_array_elements(coalesce(p_quests, '[]'::jsonb)) q;
+
+  return coalesce(cur, 0) + 1;
+end;
+$$;
+revoke all on function public.bq_save_plan(jsonb, int, jsonb, uuid[], jsonb) from public, anon;
+grant execute on function public.bq_save_plan(jsonb, int, jsonb, uuid[], jsonb) to authenticated;
 
 -- ---------- 古典学習帳の解答数（日本時間の日ごと） ----------
 create or replace view public.bq_word_counts with (security_invoker = true) as
