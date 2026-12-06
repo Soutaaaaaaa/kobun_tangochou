@@ -83,6 +83,15 @@ supabase/migrations/       DB スキーマ
 
 どのテーブルも Row Level Security で本人の行しか読み書きできません（管理者は全員分を読み取りのみ可）。
 
+### 勉強クエスト（別アプリ）用のテーブルと通知
+
+同じ Supabase プロジェクトを、受験勉強の計画アプリ「勉強クエスト」（リポジトリ `benkyo-quest`）も使います。そのための部品もこのリポジトリに置いています。
+
+- `supabase/migrations/0010_benkyo_quest.sql`：名前が `bq_` で始まるテーブル（設定・科目・試験・時間帯・週の計画・ブロック・勉強の記録・通知の宛先など）と、`study_logs` から日ごとの解答数を数えるビュー `bq_word_counts`。どれも本人の行しか読み書きできない。古典学習帳のテーブルは変えていない。
+- `supabase/functions/bq-send-reminders/`：開始時刻の通知と10分後のひと押しを送る Edge Function。`.github/workflows/supabase-functions.yml` が push のたびにテスト（`deno test`）してから配置する。必要な Secrets：`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`、`CRON_SECRET`、`APP_URL`。
+- 1分ごとに呼ぶ設定（pg_cron）と鍵の作り方は、`benkyo-quest` の README の「使えるようにする手順」を見てください。
+- SQL のテストは `bash supabase/tests/run_local.sh`（手元の PostgreSQL で `0010` を流して確かめる）。
+
 ### 管理者の追加・解除
 
 SQL Editor で実行します。アカウント名は小文字で保存されるので、小文字で書いてください。
