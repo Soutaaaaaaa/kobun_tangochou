@@ -1,0 +1,75 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import { dueNotifications, type Rows } from "./select.ts";
+
+const U = "user-1";
+// 2026-12-10 18:02 JST = 09:02 UTC
+const at = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(Date.UTC(2026, 11, 10, h - 9, m));
+};
+const base = (): Rows => ({
+  blocks: [{ id: "b1", user_id: U, date: "2026-12-10", start_min: 1080, end_min: 1140, subject_name: "数学", status: "planned" }],
+  wordQuests: [],
+  wordCounts: {},
+  timers: [],
+  sessions: [],
+  settings: {},
+  sent: new Set(),
+});
+
+Deno.test("開始時刻の通知", () => {
+  const out = dueNotifications(at("18:02"), base());
+  assertEquals(out.length, 1);
+  assertEquals(out[0], { userId: U, ref: "b1", kind: "start", title: "18:00 数学60分のクエスト開始！", body: "挑戦して +60XP をゲットしよう" });
+});
+
+Deno.test("開始5分を過ぎたら送らない", () => {
+  assertEquals(dueNotifications(at("18:05"), base()).length, 0);
+});
+
+Deno.test("15分たってまだ始めていなければもう一度", () => {
+  const out = dueNotifications(at("18:16"), base());
+  assertEquals(out.map((o) => [o.kind, o.title, o.body]), [["followup", "数学がまだ始まってないよ", "今からでも +60XP！"]]);
+});
+
+Deno.test("タイマーが動いていれば、もう一度は送らない", () => {
+  const r = base();
+  r.timers = [{ user_id: U, block_id: "b1" }];
+  assertEquals(dueNotifications(at("18:16"), r).length, 0);
+});
+
+Deno.test("記録があれば、もう一度は送らない", () => {
+  const r = base();
+  r.sessions = [{ user_id: U, block_id: "b1" }];
+  assertEquals(dueNotifications(at("18:16"), r).length, 0);
+});
+
+Deno.test("送ったものは送らない", () => {
+  const r = base();
+  r.sent = new Set(["b1|start"]);
+  assertEquals(dueNotifications(at("18:02"), r).length, 0);
+});
+
+Deno.test("通知を切っていれば送らない", () => {
+  const r = base();
+  r.settings = { [U]: { notify_start: false, notify_followup: false } };
+  assertEquals(dueNotifications(at("18:02"), r).length, 0);
+  assertEquals(dueNotifications(at("18:16"), r).length, 0);
+});
+
+Deno.test("古文単語の締め切り", () => {
+  const r = base();
+  r.blocks = [];
+  r.wordQuests = [{ user_id: U, date: "2026-12-10", target: 40, deadline: 1260 }];
+  r.wordCounts = { [U]: 25 };
+  const out = dueNotifications(at("21:01"), r);
+  assertEquals(out.map((o) => [o.ref, o.kind, o.title]), [[`words:${U}:2026-12-10`, "words", "古文単語あと15問！"]]);
+  r.wordCounts = { [U]: 40 };
+  assertEquals(dueNotifications(at("21:01"), r).length, 0);
+});
+
+Deno.test("ほかの日の予定は送らない", () => {
+  const r = base();
+  r.blocks[0].date = "2026-12-11";
+  assertEquals(dueNotifications(at("18:02"), r).length, 0);
+});

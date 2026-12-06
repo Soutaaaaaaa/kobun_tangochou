@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ローカルの PostgreSQL 16 に一時クラスタを作り、マイグレーションとテストを流す
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+BIN=/usr/lib/postgresql/16/bin
+DIR=$(mktemp -d)
+PORT=${PGTEST_PORT:-55432}
+RUN="$BIN"
+if [ "$(id -u)" = "0" ]; then chown postgres "$DIR"; AS="runuser -u postgres --"; else AS=""; fi
+cleanup() { $AS $BIN/pg_ctl -D "$DIR/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$DIR"; }
+trap cleanup EXIT
+$AS $BIN/initdb -D "$DIR/data" -U postgres -A trust >/dev/null
+$AS $BIN/pg_ctl -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" start >/dev/null
+export PGOPTIONS="-c client_min_messages=warning"
+PSQL=(psql -h "$DIR" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
+"${PSQL[@]}" -f supabase/tests/stub_supabase.sql
+for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
+# 2回目も通る（何度実行しても同じ）ことを確かめる
+"${PSQL[@]}" -f supabase/migrations/0010_benkyo_quest.sql >/dev/null
+for t in supabase/tests/*_test.sql; do "${PSQL[@]}" -f "$t"; done
+echo "ALL OK"
