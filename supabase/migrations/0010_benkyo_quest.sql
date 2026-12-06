@@ -166,6 +166,10 @@ create or replace view public.bq_word_counts with (security_invoker = true) as
   from public.study_logs
   group by 1, 2;
 grant select on public.bq_word_counts to authenticated;
+-- 通知の仕組み（Edge Function は service_role で動く）が全員分を数えられるように。
+-- security_invoker なので、元の study_logs も読めないといけない（読み取りの権限を足すだけ）
+grant select on public.bq_word_counts to service_role;
+grant select on public.study_logs to service_role;
 
 -- ---------- RLS：自分の行だけ ----------
 do $$

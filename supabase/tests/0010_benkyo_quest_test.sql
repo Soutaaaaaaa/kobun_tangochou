@@ -83,3 +83,10 @@ do $$ begin
 end $$;
 rollback;
 select 'bq tests passed' as result;
+
+-- 通知の仕組み（service_role）が全員の解答数を読める
+reset role;
+set role service_role;
+select count(*) from public.bq_word_counts;
+reset role;
+\echo 'service_role が bq_word_counts を読める: OK'

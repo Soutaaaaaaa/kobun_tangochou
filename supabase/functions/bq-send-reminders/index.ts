@@ -45,12 +45,14 @@ async function runCron(): Promise<{ due: number; sent: number }> {
     sb.from("bq_settings").select("user_id, notify_start, notify_followup"),
     sb.from("bq_notification_log").select("ref, kind").gte("sent_at", new Date(now.getTime() - 36 * 3600_000).toISOString()),
   ]);
-  for (const r of [blocks, quests, counts, timers, sessions, settings, log]) if (r.error) throw r.error;
+  for (const r of [blocks, quests, timers, sessions, settings, log]) if (r.error) throw r.error;
+  // 解答数が読めなくても、時間の予定の通知は送る（そのときは単語の通知だけ出さない）
+  if (counts.error) console.error("bq_word_counts", counts.error);
 
   const rows: Rows = {
     // deno-lint-ignore no-explicit-any
     blocks: (blocks.data ?? []).map((b: any) => ({ ...b, subject_name: (Array.isArray(b.bq_subjects) ? b.bq_subjects[0]?.name : b.bq_subjects?.name) ?? "勉強" })),
-    wordQuests: quests.data ?? [],
+    wordQuests: counts.error ? [] : (quests.data ?? []),
     wordCounts: Object.fromEntries((counts.data ?? []).map((c) => [c.user_id, c.answers])),
     timers: timers.data ?? [],
     sessions: sessions.data ?? [],
