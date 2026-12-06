@@ -36,4 +36,4 @@ jobs:
           version: latest
 
       - name: 勉強クエストの通知（bq-send-reminders）を配置
-        run: supabase functions deploy bq-send-reminders --no-verify-jwt --project-ref "$PROJECT_REF"
+        run: supabase functions deploy bq-send-reminders --no-verify-jwt --project-ref "$PROJECT_REF" --yes
