@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { matchMeans } from "@/lib/answer-match";
@@ -50,6 +49,28 @@ const writeBest = (b: BookId, l: Level, v: number) => {
     /* 保存できなくても遊べる */
   }
 };
+
+/** フリーの語数（0 = 無制限：爆発するまで） */
+const FREE_SIZES = [0, ...CHALLENGE_SIZES] as const;
+/** 語数を決めたフリーの自己ベスト（解除数が多い、同じなら速い） */
+type SizedBest = { cleared: number; timeMs: number };
+const sizedKey = (b: BookId, l: Level, n: number) => `kobun-ta-best:${b}:${l}:${n}`;
+const readSized = (b: BookId, l: Level, n: number): SizedBest | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(sizedKey(b, l, n)) ?? "null");
+    return v && typeof v.cleared === "number" && typeof v.timeMs === "number" ? v : null;
+  } catch {
+    return null;
+  }
+};
+const writeSized = (b: BookId, l: Level, n: number, v: SizedBest) => {
+  try {
+    localStorage.setItem(sizedKey(b, l, n), JSON.stringify(v));
+  } catch {
+    /* 保存できなくても遊べる */
+  }
+};
+const betterThan = (a: SizedBest, b: SizedBest | null) => !b || a.cleared > b.cleared || (a.cleared === b.cleared && a.timeMs < b.timeMs);
 
 /** 出題する単語の絞り込み */
 type Filter = "all" | "studied" | "known" | "weak";
@@ -210,30 +231,31 @@ function Game({
   const composing = useRef(false);
   // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
   const justSent = useRef<{ text: string; until: number } | null>(null);
-  // 変換中に答えたときは入力欄を作り直す（古い欄ごと未確定の文字を捨てる）
-  const [inputKey, setInputKey] = useState(0);
-  /** 答える（同じ操作の中で入力欄にフォーカスを戻すので、スマホでもキーボードが閉じない） */
-  const answer = () => {
+  // 変換中の文字を確定させるための、見えない入力欄
+  const sinkRef = useRef<HTMLInputElement>(null);
+  /**
+   * 答える。fromButton: 「答える」ボタンから（変換中の文字が残っていることがある）
+   *
+   * iPhone では、未確定（下線つき）の文字が残ったまま欄を空にすると、あとから確定された文字が戻ってくる。
+   * そこで、いったん見えない入力欄にフォーカスを移して確定させ、同じタップの中ですぐ答える欄に戻す。
+   * 入力欄から入力欄へフォーカスを移すだけなので、キーボードは閉じない（入力欄を作り直したり、
+   * どこにもフォーカスがない瞬間を作ったりすると、キーボードが閉じてカーソルが消える）
+   */
+  const answer = (fromButton = false) => {
     const el = inputRef.current;
-    const text = el?.value ?? input;
-    if (el && composing.current) {
-      // iPhone では未確定（下線つき）の文字が残ったまま欄を空にすると、
-      // あとから確定された文字が戻ってきたり二重になったりする。
-      // そこで、判定と同時に入力欄を新しいものに差し替え、同じタップの中でそこにフォーカスする
+    if (el && fromButton && (composing.current || document.activeElement === el)) {
+      sinkRef.current?.focus({ preventScroll: true });
+      el.focus({ preventScroll: true });
       composing.current = false;
-      flushSync(() => {
-        submit(text);
-        setInputKey((k) => k + 1);
-      });
-      inputRef.current?.focus({ preventScroll: true });
-      justSent.current = { text, until: Date.now() + 400 };
-      return;
     }
+    const text = el?.value ?? input;
     if (el) el.value = "";
     keepFocus();
     submit(text);
     justSent.current = { text, until: Date.now() + 400 };
     keepFocus();
+    // 画面の書き換えのあとにも、念のためもう一度
+    requestAnimationFrame(keepFocus);
   };
 
   // 答えたあと・次の単語に進んだあとも、カーソルを答える欄に置いたままにする
@@ -378,7 +400,6 @@ function Game({
             Enter とボタンで直接答え、入力欄からフォーカスを外さない
           */}
           <input
-            key={inputKey}
             ref={inputRef}
             className="input"
             value={input}
@@ -426,12 +447,22 @@ function Game({
             onTouchEnd={(e) => {
               // タップではクリックを起こさずにここで答える（フォーカスが移らない）
               e.preventDefault();
-              answer();
+              answer(true);
             }}
-            onClick={answer}
+            onClick={() => answer(true)}
           >
             答える
           </button>
+          {/* 変換中の文字を確定させるための見えない入力欄（16px 未満だと iPhone が拡大するので 16px） */}
+          <input
+            ref={sinkRef}
+            tabIndex={-1}
+            aria-hidden
+            autoComplete="off"
+            className="pointer-events-none absolute left-2 top-2 h-px w-px opacity-0"
+            style={{ fontSize: 16 }}
+            onFocus={(e) => (e.currentTarget.value = "")}
+          />
           {toast && (
             <span
               key={toast.id}
@@ -503,6 +534,9 @@ export default function TimeAttackPage() {
   const [mode, setMode] = useState<"free" | "challenge">("free");
   const [size, setSize] = useState<ChallengeSize>(20);
   const [challenge, setChallenge] = useState<Word[]>([]);
+  const [freeSize, setFreeSize] = useState<number>(0);
+  const [freeWords, setFreeWords] = useState<Word[]>([]);
+  const [sizedBest, setSizedBest] = useState<SizedBest | null>(null);
   const [sent, setSent] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [boardReload, setBoardReload] = useState(0);
 
@@ -510,6 +544,7 @@ export default function TimeAttackPage() {
     if (isBookId(currentBook)) setBook(currentBook);
   }, [currentBook]);
   useEffect(() => setBest(readBest(book, level)), [book, level]);
+  useEffect(() => setSizedBest(freeSize ? readSized(book, level, freeSize) : null), [book, level, freeSize]);
 
   const CATS = bookCats(book);
   const pool = useMemo(() => {
@@ -522,12 +557,15 @@ export default function TimeAttackPage() {
   /** チャレンジに出せる語（範囲・絞り込みは使わない。全員同じにするため） */
   const challengePool = useMemo(() => headwords(book).filter(playable), [book]);
   const challengeSize = Math.min(size, challengePool.length);
+  /** 語数を決めたフリーで実際に出る語数（対象が少なければその数） */
+  const freeCount = freeSize ? Math.min(freeSize, pool.length) : 0;
 
   const start = () => {
     setResult(null);
     setNewBest(false);
     setSent("idle");
     if (mode === "challenge") setChallenge(challengeWords(challengePool, tokyoDay(), book, size, level));
+    else if (freeSize) setFreeWords(shuffle(pool).slice(0, freeSize));
     setRound((r) => r + 1);
     setPhase("play");
     window.scrollTo({ top: 0 });
@@ -555,6 +593,15 @@ export default function TimeAttackPage() {
           });
         return;
       }
+      if (freeSize) {
+        const rec = { cleared: r.cleared, timeMs: Math.round(r.timeMs) };
+        if (betterThan(rec, readSized(book, level, freeSize))) {
+          writeSized(book, level, freeSize, rec);
+          setSizedBest(rec);
+          setNewBest(true);
+        }
+        return;
+      }
       const b = readBest(book, level);
       if (r.cleared > b) {
         writeBest(book, level, r.cleared);
@@ -562,7 +609,7 @@ export default function TimeAttackPage() {
         setNewBest(true);
       }
     },
-    [book, level, mode, size],
+    [book, level, mode, size, freeSize],
   );
 
   return (
@@ -572,6 +619,8 @@ export default function TimeAttackPage() {
         {phase === "play" &&
           (mode === "challenge" ? (
             <Game key={round} words={challenge} level={level} onEnd={end} ordered />
+          ) : freeSize ? (
+            <Game key={round} words={freeWords} level={level} onEnd={end} ordered />
           ) : (
             <Game key={round} words={pool} level={level} onEnd={end} />
           ))}
@@ -582,6 +631,7 @@ export default function TimeAttackPage() {
             <div className="font-word text-[44px] font-black leading-none tabular-nums">
               {result.cleared}
               {mode === "challenge" && <span className="text-2xl text-muted"> / {challenge.length}</span>}
+              {mode === "free" && freeSize > 0 && <span className="text-2xl text-muted"> / {freeWords.length}</span>}
               <small className="ml-1 font-body text-sm font-medium text-muted">語 解除</small>
             </div>
             {mode === "challenge" ? (
@@ -596,6 +646,18 @@ export default function TimeAttackPage() {
                     : sent === "error"
                       ? "記録を送れませんでした（通信を確かめてください）"
                       : ""}
+              </p>
+            ) : freeSize ? (
+              <p className="text-[13px] text-muted">
+                {freeWords.length}語・{LEVELS[level].label}・タイム <b className="text-ink tabular-nums">{fmtTime(result.timeMs)}</b>
+                <br />
+                {newBest ? (
+                  <b className="text-take">自己ベスト更新！</b>
+                ) : sizedBest ? (
+                  <>
+                    自己ベスト {sizedBest.cleared}/{freeSize} 語・{fmtTime(sizedBest.timeMs)}
+                  </>
+                ) : null}
               </p>
             ) : newBest ? (
               <p className="text-sm font-bold text-take">自己ベスト更新！</p>
@@ -721,7 +783,7 @@ export default function TimeAttackPage() {
               <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
-                    ["free", "フリー", "範囲・単語を選んで、爆発するまで"],
+                    ["free", "フリー", "範囲・語数を選んで自由に"],
                     ["challenge", "🏆 チャレンジ", "決まった語数をクリア・毎日ランキング"],
                   ] as const
                 ).map(([k, l, d]) => (
@@ -800,6 +862,19 @@ export default function TimeAttackPage() {
                     </div>
                     {filter === "studied" && <p className="mt-1.5 text-xs text-muted">単語カード・クイズ・復習で一度でも出てきた単語</p>}
                   </div>
+                  <div>
+                    <h3 className="mb-1.5 text-[13px] text-muted">語数</h3>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {FREE_SIZES.map((n) => (
+                        <button key={n} className="seg-btn justify-center whitespace-nowrap px-1 text-[13px] tabular-nums" aria-pressed={freeSize === n} onClick={() => setFreeSize(n)}>
+                          {n ? `${n}語` : "無制限"}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted">
+                      {freeSize ? "決めた語数をすべて解除できるか、タイムに挑戦（範囲からランダムに出題）" : "爆発するまで出題し続けます"}
+                    </p>
+                  </div>
                 </>
               )}
               <div>
@@ -827,8 +902,17 @@ export default function TimeAttackPage() {
               </div>
               {mode === "free" && (
                 <p className="text-[13px] text-muted">
-                  {pool.length ? `対象 ${pool.length} 語` : filter === "all" ? "対象の単語がありません" : "条件に合う単語がまだありません"}・自己ベスト{" "}
-                  <b className="text-ink tabular-nums">{best}</b> 語
+                  {pool.length ? `対象 ${pool.length} 語` : filter === "all" ? "対象の単語がありません" : "条件に合う単語がまだありません"}
+                  {freeSize ? (
+                    <>
+                      {freeCount < freeSize && pool.length > 0 && `（${freeCount}語で出題）`}・自己ベスト{" "}
+                      <b className="text-ink tabular-nums">{sizedBest ? `${sizedBest.cleared}/${freeSize} 語・${fmtTime(sizedBest.timeMs)}` : "—"}</b>
+                    </>
+                  ) : (
+                    <>
+                      ・自己ベスト <b className="text-ink tabular-nums">{best}</b> 語
+                    </>
+                  )}
                 </p>
               )}
               <button
