@@ -23,6 +23,13 @@ Deno.test("開始時刻の通知", () => {
   assertEquals(out[0], { userId: U, ref: "b1", kind: "start", title: "18:00 数学60分のクエスト開始！", body: "挑戦して +60XP をゲットしよう" });
 });
 
+Deno.test("メモがあれば開始の通知に出す", () => {
+  const r = base();
+  r.blocks[0].subject_note = "青チャート ⅡB";
+  const out = dueNotifications(at("18:02"), r);
+  assertEquals(out[0].body, "今日は「青チャート ⅡB」 挑戦して +60XP");
+});
+
 Deno.test("開始5分を過ぎたら送らない", () => {
   assertEquals(dueNotifications(at("18:05"), base()).length, 0);
 });

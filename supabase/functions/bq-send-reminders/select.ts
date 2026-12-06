@@ -7,6 +7,8 @@ export interface BlockRow {
   start_min: number;
   end_min: number;
   subject_name: string;
+  /** 科目のメモ（何をやるか）。空なら出さない */
+  subject_note?: string;
   status: string;
 }
 export interface Rows {
@@ -51,7 +53,7 @@ export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
     if (b.date !== date || b.status === "cleared") continue;
     const len = b.end_min - b.start_min;
     if (within(b.start_min) && pref(b.user_id).notify_start && !sent(b.id, "start")) {
-      out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: `挑戦して +${len}XP をゲットしよう` });
+      out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: b.subject_note ? `今日は「${b.subject_note}」 挑戦して +${len}XP` : `挑戦して +${len}XP をゲットしよう` });
     }
     if (within(b.start_min + FOLLOWUP_AFTER) && pref(b.user_id).notify_followup && !sent(b.id, "followup")) {
       const running = rows.timers.some((t) => t.user_id === b.user_id);
