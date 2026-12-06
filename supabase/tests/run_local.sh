@@ -18,5 +18,6 @@ for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
 # 2回目も通る（何度実行しても同じ）ことを確かめる
 "${PSQL[@]}" -f supabase/migrations/0010_benkyo_quest.sql >/dev/null
 "${PSQL[@]}" -f supabase/migrations/0011_benkyo_quest_v2.sql >/dev/null
+"${PSQL[@]}" -f supabase/migrations/0012_benkyo_quest_adjust.sql >/dev/null
 for t in supabase/tests/*_test.sql; do "${PSQL[@]}" -f "$t"; done
 echo "ALL OK"
