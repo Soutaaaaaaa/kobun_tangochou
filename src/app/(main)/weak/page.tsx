@@ -36,9 +36,13 @@ export default function WeakPage() {
       .eq("user_id", userId)
       .eq("correct", false)
       .order("created_at", { ascending: false })
-      .limit(30)
-      .then(({ data }) => setLogs((data as Log[]) ?? []));
-  }, [userId]);
+      .limit(300)
+      .then(({ data }) => {
+        // 選んでいる単語帳の単語だけにする
+        const inBook = new Set(BOOK_WORDS[book].map((w) => w.n));
+        setLogs(((data as Log[]) ?? []).filter((l) => inBook.has(l.word_no)).slice(0, 30));
+      });
+  }, [userId, book]);
 
   const ids = weak.map((w) => w.n);
   return (

@@ -323,8 +323,23 @@ export const meanScore = (input: string, mean: string) => {
  * まだ答えていない意味のうち、入力に一番近いものの番号（しきい値未満なら -1）。
  * 「、」や空白で区切って複数の意味をまとめて入れた場合は、区切ったそれぞれでも探す。
  */
-export function matchMeans(input: string, means: string[], threshold = THRESHOLD): number[] {
-  const pick = (s: string, taken: Set<number>) => {
+export function matchMeans(input: string, means: string[], threshold = THRESHOLD, answered: ReadonlySet<number> = new Set()): number[] {
+  return judgeAnswer(input, means, answered, threshold).fresh;
+}
+
+/**
+ * 答えを判定する。answered: もう答えた意味の番号（同じ・よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
+ * - fresh: 新しく当たった意味の番号
+ * - already: 答え済みの意味にだけ当たったかけらがある
+ * - wrong: どの意味にも当たらなかったかけら
+ */
+export function judgeAnswer(
+  input: string,
+  means: string[],
+  answered: ReadonlySet<number> = new Set(),
+  threshold = THRESHOLD,
+): { fresh: number[]; already: boolean; wrong: string[] } {
+  const pick = (s: string, taken: ReadonlySet<number>) => {
     let best = -1;
     let bestScore = threshold - 1e-9;
     means.forEach((m, i) => {
@@ -338,16 +353,20 @@ export function matchMeans(input: string, means: string[], threshold = THRESHOLD
     return best;
   };
   const pieces = input.split(/[、,，\s・／/]+/).filter((p) => normalize(p));
-  if (pieces.length < 2) {
-    const whole = pick(input, new Set());
-    return whole >= 0 ? [whole] : [];
-  }
-  const got = new Set<number>();
-  for (const p of pieces) {
+  const list = pieces.length < 2 ? [input] : pieces;
+  const got = new Set<number>(answered);
+  const fresh: number[] = [];
+  const wrong: string[] = [];
+  let already = false;
+  for (const p of list) {
     const i = pick(p, got);
-    if (i >= 0) got.add(i);
+    if (i >= 0) {
+      got.add(i);
+      fresh.push(i);
+    } else if (answered.size && pick(p, new Set()) >= 0) already = true;
+    else wrong.push(p.trim());
   }
-  return [...got];
+  return { fresh, already, wrong };
 }
 
 /** 調べる用：候補とその使い方 */

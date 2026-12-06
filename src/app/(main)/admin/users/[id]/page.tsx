@@ -23,7 +23,16 @@ export default function AdminUserPage() {
     const sb = createClient();
     Promise.all([
       sb.from("profiles").select("username,is_admin,created_at").eq("id", id).maybeSingle(),
-      sb.from("word_progress").select("*").eq("user_id", id),
+      // 1 回に最大 1000 行までしか返らないので、分けて全部読む
+      (async () => {
+        const data: WordProgress[] = [];
+        for (let from = 0; ; from += 1000) {
+          const r = await sb.from("word_progress").select("*").eq("user_id", id).order("word_no").range(from, from + 999);
+          if (r.error) return { data: null, error: r.error };
+          data.push(...((r.data ?? []) as WordProgress[]));
+          if ((r.data ?? []).length < 1000) return { data, error: null };
+        }
+      })(),
       sb.from("study_logs").select("id,word_no,correct,mode,created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
     ]).then(([p, w, l]) => {
       const err = p.error ?? w.error ?? l.error;

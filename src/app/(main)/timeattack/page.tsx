@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
-import { matchMeans } from "@/lib/answer-match";
+import { judgeAnswer, normalize } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
@@ -210,6 +210,10 @@ function Game({
   const [shake, setShake] = useState(0);
   const [exploded, setExploded] = useState(false);
   const stats = useRef({ cleared: 0, means: 0, misses: 0 });
+  // 終わった（爆発・全部解除）かどうか。onEnd を 2 回呼ばないため
+  const ended = useRef(false);
+  const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(endTimer.current), []);
   const wrongs = useRef(new Map<number, Wrong>());
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -300,12 +304,13 @@ function Game({
   }, [exploded]);
 
   const explode = useCallback(() => {
-    if (exploded) return;
+    if (exploded || ended.current) return;
+    ended.current = true;
     setExploded(true);
     if (typeof navigator !== "undefined") navigator.vibrate?.([80, 40, 200]);
     const missed = w.means.filter((_, i) => !found.has(i));
     const timeMs = Date.now() - startedAt.current;
-    setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()], timeMs }), 1400);
+    endTimer.current = setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()], timeMs }), 1400);
   }, [exploded, w, found, onEnd]);
 
   useEffect(() => {
@@ -317,6 +322,8 @@ function Game({
   const next = () => {
     stats.current.cleared++;
     if (idx + 1 >= queue.length) {
+      if (ended.current) return;
+      ended.current = true;
       setExploded(true);
       onEnd({ ...stats.current, missed: [], allClear: true, wrongs: [...wrongs.current.values()], timeMs: Date.now() - startedAt.current });
       return;
@@ -329,26 +336,32 @@ function Game({
     setDeadline(Date.now() + t * 1000);
   };
 
+  const miss = (text: string) => {
+    stats.current.misses++;
+    const rec = wrongs.current.get(w.n) ?? { word: w, inputs: [] };
+    rec.inputs.push(text);
+    wrongs.current.set(w.n, rec);
+    setDeadline((d) => d - L.penalty * 1000);
+    setShake((s) => s + 1);
+    navigator.vibrate?.(60);
+  };
+
   const submit = (input: string) => {
-    if (exploded || !input.trim()) return;
-    const hits = matchMeans(input, w.means);
-    const fresh = hits.filter((i) => !found.has(i));
+    // 記号だけ（「、」など）は答えとして数えない
+    if (exploded || ended.current || !normalize(input)) return;
+    const { fresh, already, wrong } = judgeAnswer(input, w.means, found);
     setInput("");
     if (!fresh.length) {
-      if (hits.length) {
+      if (already && !wrong.length) {
         flash("もう答えた意味です", false);
         return;
       }
-      stats.current.misses++;
-      const rec = wrongs.current.get(w.n) ?? { word: w, inputs: [] };
-      rec.inputs.push(input.trim());
-      wrongs.current.set(w.n, rec);
-      setDeadline((d) => d - L.penalty * 1000);
-      setShake((s) => s + 1);
+      miss(input.trim());
       flash(`ちがう！ −${L.penalty}秒`, false);
-      navigator.vibrate?.(60);
       return;
     }
+    // まとめて答えたうち、当たらなかったものがあればミス（当てずっぽうを混ぜられないように）
+    if (wrong.length) miss(wrong.join("、"));
     const nf = new Set(found);
     fresh.forEach((i) => nf.add(i));
     stats.current.means += fresh.length;
@@ -361,7 +374,7 @@ function Game({
     const add = L.bonus * fresh.length;
     setDeadline((d) => d + add * 1000);
     setFull((f) => Math.max(f, remain + add));
-    flash(`正解！ ＋${add}秒`, true);
+    flash(wrong.length ? `正解！ ＋${add}秒（ちがう答え −${L.penalty}秒）` : `正解！ ＋${add}秒`, true);
   };
 
   useEffect(() => {
@@ -455,6 +468,10 @@ function Game({
             onTouchEnd={(e) => {
               // タップではクリックを起こさずにここで答える（フォーカスが移らない）
               e.preventDefault();
+              // 指がボタンの外へずれてから離したときは答えない
+              const t = e.changedTouches[0];
+              const r = e.currentTarget.getBoundingClientRect();
+              if (t && (t.clientX < r.left - 8 || t.clientX > r.right + 8 || t.clientY < r.top - 8 || t.clientY > r.bottom + 8)) return;
               answer(true);
             }}
             onClick={() => answer(true)}
@@ -558,7 +575,23 @@ export default function TimeAttackPage() {
   /** 語数を決めたフリーで実際に出る語数（対象が少なければその数） */
   const freeCount = freeSize ? Math.min(freeSize, pool.length) : 0;
 
+  // チャレンジを始めたときにサーバーで発行される記録の id（結果はこれに対して送る）
+  const run = useRef<Promise<string | null> | null>(null);
+
   const start = () => {
+    // 出題する語がない（結果画面の「もう一度」で、絞り込みの対象が 0 語になったときなど）は最初の画面に戻す
+    if (mode === "free" ? !pool.length : !challengePool.length) {
+      setResult(null);
+      setPhase("setup");
+      return;
+    }
+    if (mode === "challenge")
+      run.current = Promise.resolve(
+        createClient().rpc("start_ta_run", { p_book: book, p_size: size, p_level: level }),
+      ).then(
+        ({ data, error }) => (error ? null : (data as string)),
+        () => null,
+      );
     setResult(null);
     setNewBest(false);
     setSent("idle");
@@ -576,22 +609,28 @@ export default function TimeAttackPage() {
       if (mode === "challenge") {
         // 結果を送る（その日のいちばん良い記録だけがリーダーボードに残る）
         setSent("sending");
-        createClient()
-          .rpc("submit_ta_score", {
-            p_book: book,
-            p_size: size,
-            p_level: level,
-            p_cleared: r.cleared,
-            p_time_ms: Math.round(r.timeMs),
-            p_misses: r.misses,
-          })
-          .then(({ error }) => {
-            setSent(error ? "error" : "done");
-            setBoardReload((x) => x + 1);
-          });
+        const sb = createClient();
+        const score = { p_cleared: r.cleared, p_time_ms: Math.round(r.timeMs), p_misses: r.misses };
+        (run.current ?? Promise.resolve(null))
+          .then((id) =>
+            id
+              ? sb.rpc("finish_ta_run", { p_run: id, ...score })
+              : // サーバーがまだ古いとき（始めた記録の仕組みがない）
+                sb.rpc("submit_ta_score", { p_book: book, p_size: size, p_level: level, ...score }),
+          )
+          .then(
+            ({ error }) => {
+              setSent(error ? "error" : "done");
+              setBoardReload((x) => x + 1);
+            },
+            () => setSent("error"),
+          );
+        run.current = null;
         return;
       }
       if (freeSize) {
+        // 対象の語が指定の語数より少ないときは、ほかの記録と比べられないので残さない
+        if (freeWords.length < freeSize) return;
         const rec = { cleared: r.cleared, timeMs: Math.round(r.timeMs) };
         if (betterThan(rec, readSized(book, level, freeSize))) {
           writeSized(book, level, freeSize, rec);
@@ -607,7 +646,7 @@ export default function TimeAttackPage() {
         setNewBest(true);
       }
     },
-    [book, level, mode, size, freeSize],
+    [book, level, mode, size, freeSize, freeWords],
   );
 
   return (
