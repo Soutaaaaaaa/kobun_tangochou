@@ -9,7 +9,7 @@ import { similarWords } from "@/lib/similar";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
+import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, isKanbunLike, noLabel, type Word } from "@/lib/words";
 import { InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -509,7 +509,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
 
 
       {/* めくったらすぐ、カードのすぐ下に覚え方のコツ */}
-      {showTips && flipped && w.book !== "kanbun" && <TipBox key={w.n} w={w} className="-mt-1" />}
+      {showTips && flipped && !isKanbunLike(w.book) && <TipBox key={w.n} w={w} className="-mt-1" />}
 
       <p className="whitespace-pre-line text-center text-xs text-muted">
         {flipped

@@ -4,8 +4,9 @@ import { EXTRA315_RAW } from "./extra315-raw";
 import { KANBUN_ADD_RAW } from "./kanbun-add-raw";
 import { EXAMPLES_RAW } from "./examples-raw";
 import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw";
+import { TAIKEI_KUHOU_RAW } from "./taikei-kuhou-raw";
 
-export type BookId = "kobun400" | "kobun315" | "kanbun";
+export type BookId = "kobun400" | "kobun315" | "kanbun" | "taikei";
 /** 関連語の種類（索引のマーク）：関＝関連語・同＝同義語・反＝反対語・類＝類義語 */
 export type RelKind = "関" | "同" | "反" | "類";
 
@@ -167,8 +168,36 @@ for (const line of KANBUN_ADD_RAW.trim().split("\n")) {
   if (alt) w.alt = semi(alt);
 }
 export const KANBUN: Word[] = [...KB_YOMI, ...KB_IMI, ...KB_KUHOU];
+
+/* ---------- 体系漢文 句法編（句型 1〜100） ---------- */
+/** n は 40000 + 句型番号（1〜100）。head も句型番号。 */
+export const TAIKEI_BASE = 40000;
+export const TAIKEI: Word[] = TAIKEI_KUHOU_RAW.trim()
+  .split("\n")
+  .map((line) => {
+    const [no, cat, word, yomi, imi, tsuyo, text, src, kudashi, yaku, memo] = line.split("|");
+    const head = Number(no);
+    const note = [tsuyo ? `通用：${tsuyo}` : "", memo].filter(Boolean).join("／") || undefined;
+    return {
+      n: TAIKEI_BASE + head,
+      no,
+      book: "taikei",
+      head,
+      word,
+      kanji: "",
+      pos: cat,
+      means: imi ? imi.split(";") : [],
+      yomi: yomi || undefined,
+      note,
+      ex: { text, src, kudashi, yaku },
+      ask: "imi",
+    } as Word;
+  });
+
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
+/** 漢文系（漢文ヤマのヤマ・体系漢文）：白文から読み・意味を答える、通用字や例文を出す表示 */
+export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "taikei";
 
 /* ---------- 古文の例文（2冊・おまけ共通。「見出し@漢字」は同じ見出しで意味が違う語） ---------- */
 {
@@ -193,10 +222,10 @@ export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.len
 export const WORDS = WORDS400;
 /** 古文の単語（似た意味・誤答の候補に使う。漢文は含めない） */
 export const ALL_WORDS: Word[] = [...WORDS400, ...WORDS315, ...EXTRA315];
-export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN };
-export const BYNUM = new Map([...ALL_WORDS, ...KANBUN].map((w) => [w.n, w]));
-export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun";
-export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length };
+export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN, taikei: TAIKEI };
+export const BYNUM = new Map([...ALL_WORDS, ...KANBUN, ...TAIKEI].map((w) => [w.n, w]));
+export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun" || s === "taikei";
+export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length, taikei: TAIKEI.length };
 /** URL の範囲で使える最大の head（古文単語315 はおまけのグループ番号まで） */
 export const rangeMax = (b: BookId) => (b === "kobun315" ? GROUP_BASE + GROUPS315.length : BOOK_SIZE[b]);
 
@@ -210,13 +239,27 @@ export const CATS: Category[] = [
   { id: 7, name: "読みのヤマ", from: 1, to: KB_YOMI.length, color: "var(--c1)", book: "kanbun" },
   { id: 8, name: "意味のヤマ", from: 51, to: 50 + KB_IMI.length, color: "var(--c2)", book: "kanbun", base: 50 },
   { id: 9, name: "句法", from: 101, to: 100 + KB_KUHOU.length, color: "var(--c4)", book: "kanbun", base: 100 },
+  { id: 20, name: "否定", from: 1, to: 24, color: "var(--c1)", book: "taikei" },
+  { id: 21, name: "使役", from: 25, to: 26, color: "var(--c2)", book: "taikei" },
+  { id: 22, name: "受身", from: 27, to: 30, color: "var(--c3)", book: "taikei" },
+  { id: 23, name: "疑問", from: 31, to: 49, color: "var(--c4)", book: "taikei" },
+  { id: 24, name: "反語", from: 50, to: 63, color: "var(--c1)", book: "taikei" },
+  { id: 25, name: "詠嘆", from: 64, to: 68, color: "var(--c2)", book: "taikei" },
+  { id: 26, name: "仮定", from: 69, to: 76, color: "var(--c3)", book: "taikei" },
+  { id: 27, name: "比較", from: 77, to: 80, color: "var(--c4)", book: "taikei" },
+  { id: 28, name: "比況", from: 81, to: 81, color: "var(--c5)", book: "taikei" },
+  { id: 29, name: "選択", from: 82, to: 87, color: "var(--c1)", book: "taikei" },
+  { id: 30, name: "限定", from: 88, to: 90, color: "var(--c2)", book: "taikei" },
+  { id: 31, name: "累加", from: 91, to: 94, color: "var(--c3)", book: "taikei" },
+  { id: 32, name: "抑揚", from: 95, to: 96, color: "var(--c4)", book: "taikei" },
+  { id: 33, name: "願望", from: 97, to: 100, color: "var(--c5)", book: "taikei" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
 /** 約20語ずつ（関連語は数えない）。端数はカテゴリ最後のセクションに含め、カテゴリをまたがない。 */
 export const SECTIONS: Section[] = (() => {
   const out: Section[] = [];
-  for (const b of ["kobun400", "kobun315", "kanbun"] as BookId[]) {
+  for (const b of ["kobun400", "kobun315", "kanbun", "taikei"] as BookId[]) {
     let num = 0;
     for (const c of bookCats(b)) {
       if (c.extra) {
@@ -233,12 +276,15 @@ export const SECTIONS: Section[] = (() => {
       const r = total - k * 20;
       const sizes = Array<number>(k).fill(20);
       if (r >= 10) sizes.push(r);
-      else if (r > 0) sizes[sizes.length - 1] += r;
+      else if (r > 0) {
+        if (sizes.length) sizes[sizes.length - 1] += r;
+        else sizes.push(r); // カテゴリが20語未満（体系漢文の細かい節）でも1セクション作る
+      }
       let start = c.from;
       for (const sz of sizes) {
         num++;
         // 古文単語400 は従来どおり "1"〜"20"、古文単語315 は "315-1"〜
-        const id = b === "kobun400" ? String(num) : b === "kanbun" ? `kb-${num}` : `315-${num}`;
+        const id = b === "kobun400" ? String(num) : b === "kanbun" ? `kb-${num}` : b === "taikei" ? `tk-${num}` : `315-${num}`;
         out.push({ id, num, book: b, cat: c, from: start, to: start + sz - 1 });
         start += sz;
       }
@@ -253,6 +299,7 @@ export const catOf = (n: number): Category => {
   const w = BYNUM.get(n);
   if (w?.extra) return CATS[5];
   if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
+  if (w?.book === "taikei") return CATS.find((c) => c.book === "taikei" && w.head >= c.from && w.head <= c.to)!;
   if (w?.book === "kobun315") return CATS[4];
   return CATS.find((c) => c.book === "kobun400" && n >= c.from && n <= c.to) ?? CATS[0];
 };
