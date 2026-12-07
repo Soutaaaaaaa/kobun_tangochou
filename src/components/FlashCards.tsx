@@ -401,7 +401,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
         </div>
       </div>
 
-      <div ref={stageRef} className="relative h-[min(56vh,440px)] min-h-[330px] touch-pan-y overscroll-x-none [perspective:1200px]">
+      <div ref={stageRef} className="relative h-[clamp(240px,56dvh,440px)] touch-pan-y overscroll-x-none [perspective:1200px]">
         {next && (
           <div className="pointer-events-none absolute inset-0 translate-y-2.5 scale-95 rounded-[18px] border border-line bg-surface opacity-70 shadow-card" />
         )}

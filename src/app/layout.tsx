@@ -14,6 +14,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // 横画面に回したとき iOS Safari がページを勝手に拡大し、縦に戻しても
+  // 拡大が残るのを防ぐ（＝常に等倍）。iOS ではアクセシビリティのピンチ拡大は使える。
+  maximumScale: 1,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },

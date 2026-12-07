@@ -3,32 +3,19 @@
 import { useEffect } from "react";
 
 /**
- * iPhone（Safari）で横画面 → 縦画面に戻すと、横画面のときの拡大率が残って
- * 画面が少し拡大されたまま・横にずれたままになることがある。
- * 向きが変わった瞬間だけ viewport に maximum-scale=1 を付けて拡大率を 1 に戻し、
- * すぐ元に戻す（ふだんのピンチ拡大はそのまま使える）。横のずれも 0 に戻す。
+ * 横⇄縦に回したときの後始末。
+ * 画面の拡大そのものは viewport の maximum-scale=1（layout.tsx）で止めているので、
+ * ここでは「回転したあとに横スクロール位置がずれて残る」のだけを 0 に戻す。
+ * iOS は向きが確定するまで少し間があるので、回転直後に数回だけ戻す。
  */
 export default function ViewportFix() {
   useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    if (!meta) return;
-    const original = meta.content;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let last = window.matchMedia("(orientation: portrait)").matches;
-
-    const reset = () => {
-      meta.content = `${original.replace(/,?\s*maximum-scale=[^,]*/g, "")}, maximum-scale=1`;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        meta.content = original;
-        if (window.scrollX !== 0) window.scrollTo(0, window.scrollY);
-      }, 400);
-    };
     const onChange = () => {
-      const now = window.matchMedia("(orientation: portrait)").matches;
-      if (now === last) return;
-      last = now;
-      reset();
+      let n = 0;
+      const id = setInterval(() => {
+        if (window.scrollX !== 0) window.scrollTo(0, window.scrollY);
+        if (++n >= 6) clearInterval(id);
+      }, 120);
     };
     const mq = window.matchMedia("(orientation: portrait)");
     mq.addEventListener?.("change", onChange);
@@ -36,8 +23,6 @@ export default function ViewportFix() {
     return () => {
       mq.removeEventListener?.("change", onChange);
       window.removeEventListener("orientationchange", onChange);
-      clearTimeout(timer);
-      meta.content = original;
     };
   }, []);
   return null;
