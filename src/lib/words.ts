@@ -189,7 +189,7 @@ export const TAIKEI: Word[] = TAIKEI_KUHOU_RAW.trim()
       means: imi ? imi.split(";") : [],
       yomi: yomi || undefined,
       note,
-      ex: { text, src, kudashi, yaku },
+      ex: text ? { text, src, kudashi, yaku } : undefined,
       ask: "imi",
     } as Word;
   });
@@ -253,6 +253,7 @@ export const CATS: Category[] = [
   { id: 31, name: "累加", from: 91, to: 94, color: "var(--c3)", book: "taikei" },
   { id: 32, name: "抑揚", from: 95, to: 96, color: "var(--c4)", book: "taikei" },
   { id: 33, name: "願望", from: 97, to: 100, color: "var(--c5)", book: "taikei" },
+  { id: 34, name: "句法+α", from: 101, to: Math.max(100, ...TAIKEI.filter((w) => w.head >= 101).map((w) => w.head)), color: "var(--c1)", book: "taikei" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
