@@ -8,7 +8,7 @@ import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
-import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, type ChallengeSize } from "@/lib/challenge";
+import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
 import { createClient } from "@/lib/supabase/client";
 import { CIRC, bookCats, catWords, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
 
@@ -70,6 +70,44 @@ const writeSized = (b: BookId, l: Level, n: number, v: SizedBest) => {
     /* 保存できなくても遊べる */
   }
 };
+/**
+ * 語数を決めたフリーで最近出した単語（番号）。まだ出していない単語から先に出し、
+ * 範囲の単語を全部出し終わるまで同じ単語が出ないようにする（単語帳ごと）
+ */
+const seenKey = (b: BookId) => `kobun-ta-seen:${b}`;
+const readSeen = (b: BookId): Set<number> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(seenKey(b)) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === "number") : []);
+  } catch {
+    return new Set();
+  }
+};
+const writeSeen = (b: BookId, s: Set<number>) => {
+  try {
+    localStorage.setItem(seenKey(b), JSON.stringify([...s]));
+  } catch {
+    /* 保存できなくても遊べる */
+  }
+};
+/** pool から n 語を選ぶ。まだ出していない単語を優先し、同じ読みの単語は 1 つだけ */
+function pickFresh(b: BookId, pool: Word[], n: number): Word[] {
+  const seen = readSeen(b);
+  const fresh = uniqueByWord(shuffle(pool.filter((w) => !seen.has(w.n))));
+  let picked = fresh.slice(0, n);
+  if (picked.length < n) {
+    // 出していない単語が足りない＝一巡した。足りない分は出したことのある単語から選び、記録をやり直す
+    const words = new Set(picked.map((w) => w.word));
+    const rest = uniqueByWord(shuffle(pool.filter((w) => seen.has(w.n) && !words.has(w.word))));
+    picked = [...picked, ...rest.slice(0, n - picked.length)];
+    writeSeen(b, new Set(picked.map((w) => w.n)));
+  } else {
+    picked.forEach((w) => seen.add(w.n));
+    writeSeen(b, seen);
+  }
+  return picked;
+}
+
 const betterThan = (a: SizedBest, b: SizedBest | null) => !b || a.cleared > b.cleared || (a.cleared === b.cleared && a.timeMs < b.timeMs);
 
 /** 出題する単語の絞り込み */
@@ -195,7 +233,7 @@ function Game({
   ordered?: boolean;
 }) {
   const L = LEVELS[level];
-  const [queue] = useState(() => (ordered ? words : shuffle(words)));
+  const [queue] = useState(() => (ordered ? words : uniqueByWord(shuffle(words))));
   const startedAt = useRef(Date.now());
   const [idx, setIdx] = useState(0);
   const w = queue[idx];
@@ -596,7 +634,7 @@ export default function TimeAttackPage() {
     setNewBest(false);
     setSent("idle");
     if (mode === "challenge") setChallenge(challengeWords(challengePool, tokyoDay(), book, size, level));
-    else if (freeSize) setFreeWords(shuffle(pool).slice(0, freeSize));
+    else if (freeSize) setFreeWords(pickFresh(book, pool, freeSize));
     setRound((r) => r + 1);
     setPhase("play");
     window.scrollTo({ top: 0 });
