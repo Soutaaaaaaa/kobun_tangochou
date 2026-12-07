@@ -253,7 +253,6 @@ export const CATS: Category[] = [
   { id: 31, name: "累加", from: 91, to: 94, color: "var(--c3)", book: "taikei" },
   { id: 32, name: "抑揚", from: 95, to: 96, color: "var(--c4)", book: "taikei" },
   { id: 33, name: "願望", from: 97, to: 100, color: "var(--c5)", book: "taikei" },
-  { id: 34, name: "句法+α", from: 101, to: Math.max(100, ...TAIKEI.filter((w) => w.head >= 101).map((w) => w.head)), color: "var(--c1)", book: "taikei" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
@@ -300,18 +299,18 @@ export const catOf = (n: number): Category => {
   const w = BYNUM.get(n);
   if (w?.extra) return CATS[5];
   if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
-  if (w?.book === "taikei") return CATS.find((c) => c.book === "taikei" && w.head >= c.from && w.head <= c.to)!;
+  if (w?.book === "taikei") return CATS.find((c) => c.book === "taikei" && Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to)!;
   if (w?.book === "kobun315") return CATS[4];
   return CATS.find((c) => c.book === "kobun400" && n >= c.from && n <= c.to) ?? CATS[0];
 };
 /** 見出し語番号が範囲内の語（関連語は includeRelated のときだけ、親のすぐ後ろに並ぶ） */
 export const sectionWords = (s: Pick<Section, "from" | "to"> & { book?: BookId }, includeRelated = false) =>
-  BOOK_WORDS[s.book ?? "kobun400"].filter((w) => w.head >= s.from && w.head <= s.to && (includeRelated || !w.rel));
+  BOOK_WORDS[s.book ?? "kobun400"].filter((w) => Math.floor(w.head) >= s.from && Math.floor(w.head) <= s.to && (includeRelated || !w.rel));
 /** 見出し語（関連語とおまけは含めない） */
 export const headwords = (b: BookId) => BOOK_WORDS[b].filter((w) => !w.rel && !w.extra);
 /** カテゴリに入る語（覚えた数を数える単位）。おまけはおまけの語すべて */
 export const catWords = (c: Category) =>
-  c.extra ? EXTRA315.filter((w) => w.head >= c.from && w.head <= c.to) : headwords(c.book).filter((w) => w.head >= c.from && w.head <= c.to);
+  c.extra ? EXTRA315.filter((w) => w.head >= c.from && w.head <= c.to) : headwords(c.book).filter((w) => Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to);
 /** 画面に出す番号（おまけは種類名） */
 export const noLabel = (w: Word) => (w.extra ? EXTRA_LABEL[w.extra] : `No.${w.no}`);
 
@@ -337,7 +336,7 @@ export function parseRanges(s: string | null | undefined, max = 400): Range[] {
 export const rangesToString = (rs: Range[]) => rs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(",");
 
 export const wordsInRanges = (rs: Range[], book: BookId = "kobun400", includeRelated = false) =>
-  BOOK_WORDS[book].filter((w) => (includeRelated || !w.rel) && rs.some(([a, b]) => w.head >= a && w.head <= b));
+  BOOK_WORDS[book].filter((w) => (includeRelated || !w.rel) && rs.some(([a, b]) => Math.floor(w.head) >= a && Math.floor(w.head) <= b));
 
 /* ---------- 表示用 ---------- */
 export const CIRC = "①②③④⑤⑥⑦⑧";
