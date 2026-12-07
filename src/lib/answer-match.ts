@@ -23,7 +23,8 @@ const kata2hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharC
 
 export const normalize = (s: string) =>
   kata2hira(s.normalize("NFKC"))
-    .replace(/[\s〜~ー－―…・、。，．,.!?！？「」『』"'（）()［］\[\]《》〈〉【】:：;；]/g, "")
+    // 記号・空白・「〜」と、意味の中の伏せ字プレースホルダ（○○する＝動詞の代用、○○なさる など）を無視する
+    .replace(/[\s〜~ー－―…・、。，．,.!?！？「」『』"'（）()［］\[\]《》〈〉【】:：;；○〇◯◎△▲▽▼□■◇◆]/g, "")
     .toLowerCase();
 
 /** 活用語尾・よくある助動詞を落とした「語幹」 */
