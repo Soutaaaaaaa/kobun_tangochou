@@ -19,6 +19,24 @@ export default function AdminUserPage() {
   const [logs, setLogs] = useState<Log[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // パスワードの再設定（本人がパスワードを忘れたとき、管理者がやり直す）
+  const [newPw, setNewPw] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const resetPassword = async () => {
+    if (newPw.length < 6) return setPwMsg({ ok: false, text: "パスワードは6文字以上にしてください。" });
+    setPwBusy(true);
+    setPwMsg(null);
+    const { error } = await createClient().rpc("admin_reset_password", { p_user: id, p_password: newPw });
+    setPwBusy(false);
+    if (error) {
+      setPwMsg({ ok: false, text: `再設定できませんでした（${error.message}）` });
+      return;
+    }
+    setPwMsg({ ok: true, text: `パスワードを再設定しました。本人に新しいパスワードを伝えてください。` });
+    setNewPw("");
+  };
+
   useEffect(() => {
     const sb = createClient();
     Promise.all([
@@ -107,6 +125,30 @@ export default function AdminUserPage() {
                   );
                 })}
               </div>
+            </section>
+
+            <section className="panel grid gap-2.5 p-4">
+              <h2 className="text-[13px] font-bold text-muted">パスワードの再設定</h2>
+              <p className="text-xs text-muted">
+                本人がパスワードを忘れたときに、新しいパスワードを決め直します。新しいパスワードは画面には残らないので、本人に直接伝えてください。
+              </p>
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <input
+                  type="text"
+                  className="input"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="新しいパスワード（6文字以上）"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <button type="button" className="btn btn-primary px-4" disabled={pwBusy || newPw.length < 6} onClick={resetPassword}>
+                  {pwBusy ? "…" : "再設定"}
+                </button>
+              </div>
+              {pwMsg && <p className={`text-xs ${pwMsg.ok ? "text-take" : "text-shu"}`}>{pwMsg.text}</p>}
             </section>
 
             <h2 className="-mb-2 px-0.5 text-[13px] text-muted">苦手リスト（{weak.length}語）</h2>
