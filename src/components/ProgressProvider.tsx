@@ -82,19 +82,32 @@ export default function ProgressProvider({
 
   useEffect(() => {
     let alive = true;
-    supabase
-      .from("word_progress")
-      .select(COLS)
-      .eq("user_id", userId)
-      .then(({ data, error }) => {
+    // Supabase は 1 回に最大 1000 行までしか返さないので、1000 行ずつ分けて全部読む
+    (async () => {
+      const PAGE = 1000;
+      const all: WordProgress[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("word_progress")
+          .select(COLS)
+          .eq("user_id", userId)
+          .order("word_no")
+          .range(from, from + PAGE - 1);
         if (!alive) return;
-        if (error)
+        if (error) {
           setError(
             `学習記録を読み込めませんでした。通信状況を確認して、ページを再読み込みしてください。（詳細: ${error.code ?? ""} ${error.message}）`,
           );
-        else setProgress(new Map((data as WordProgress[]).map((r) => [r.word_no, r])));
-        setLoading(false);
-      });
+          setLoading(false);
+          return;
+        }
+        const rows = (data ?? []) as WordProgress[];
+        all.push(...rows);
+        if (rows.length < PAGE) break;
+      }
+      setProgress(new Map(all.map((r) => [r.word_no, r])));
+      setLoading(false);
+    })();
     return () => {
       alive = false;
     };

@@ -9,7 +9,7 @@ import { useSettings } from "@/lib/settings";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, REL_LABEL, catOf, homographHint, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
+import { BYNUM, REL_LABEL, catOf, homographHint, isKanbunLike, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
 import { InlineMeans, QuizMean, ShortMean } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -36,7 +36,7 @@ const makeQuestions = (items: QuizItem[], format: QuizFormat, dirs?: QuizDir[]):
   items.map((item, k) => {
     // 漢文は白文（漢字）から読み・意味を答える形だけ
     const dir: QuizDir =
-      item.word.book === "kanbun" ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
+      isKanbunLike(item.word.book) ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
     return { item, dir, choices: shuffle([item.word, ...distractors(item.word, dir)]) };
   });
 
@@ -48,6 +48,7 @@ const fromSave = (r: QuizSave): QuizItem[] =>
 
 /** 問題文（漢文は読み・意味・句法で変える） */
 function promptOf(t: Word) {
+  if (t.book === "taikei") return "この句型の意味は？";
   if (t.book !== "kanbun") return "この古語の意味は？";
   if (t.ask === "yomi") return "この語の読みは？";
   return catOf(t.n).id === 9 ? "この句法の意味は？" : "この語の意味は？";
@@ -262,7 +263,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
             {/* 漢字表記はヒントになるので解答後にだけ出す */}
             {answered && t.kanji && <div className="text-[15px] text-muted">{t.kanji}</div>}
             {/* 漢文：答えた後に、問われなかった方（読み／意味）も出す */}
-            {answered && t.book === "kanbun" && (
+            {answered && isKanbunLike(t.book) && (
               <div className="text-[14px] text-muted">
                 {t.ask === "yomi" ? <ShortMean w={t} /> : t.yomi && `読み：${t.yomi}`}
               </div>
@@ -303,7 +304,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
                       <>
                         <b className="font-word text-sm text-ink">{o.word}</b>
                         {o.kanji && `［${o.kanji}］`}
-                        {o.book === "kanbun" && o.ask === "imi" && o.yomi && `［${o.yomi}］`}（{o.book === "kanbun" ? `${o.pos} ${noLabel(o)}` : noLabel(o)}）
+                        {isKanbunLike(o.book) && o.ask === "imi" && o.yomi && `［${o.yomi}］`}（{isKanbunLike(o.book) ? `${o.pos} ${noLabel(o)}` : noLabel(o)}）
                       </>
                     ) : (
                       <>
@@ -320,7 +321,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       </div>
 
       <p className={`min-h-[1.6em] text-center font-bold ${right ? "text-take" : "text-shu"}`}>
-        {answered && (right ? "正解！" : `不正解　正解は「${t.book === "kanbun" && t.ask === "yomi" ? t.yomi : t.word}」`)}
+        {answered && (right ? "正解！" : `不正解　正解は「${isKanbunLike(t.book) && t.ask === "yomi" ? t.yomi : t.word}」`)}
       </p>
       {answered && !right && showTips && <TipBox w={t} className="-mt-2" />}
       {answered && (

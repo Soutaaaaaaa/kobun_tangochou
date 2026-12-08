@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import Flame from "@/components/Flame";
 import { useProgress } from "@/components/ProgressProvider";
@@ -11,7 +11,24 @@ const WD = ["日", "月", "火", "水", "木", "金", "土"];
 /** 1日の解答数 → 色の濃さ（0〜4） */
 const level = (n: number) => (n <= 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4);
 
+/**
+ * 「今日」は見ている人の端末の日付で決める。サーバーで描くと（サーバーは UTC なので）日付がずれて
+ * 表示が食い違うため、ブラウザで描くまで中身を出さない
+ */
 export default function CalendarPage() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready)
+    return (
+      <>
+        <AppBar title="学習カレンダー" back="/" />
+        <Page>{null}</Page>
+      </>
+    );
+  return <Calendar />;
+}
+
+function Calendar() {
   const { days } = useProgress();
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));

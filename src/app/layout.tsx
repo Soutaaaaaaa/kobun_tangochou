@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeSync from "@/components/ThemeSync";
 import ViewportFix from "@/components/ViewportFix";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 /** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
 const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("kobun-settings")||"{}").theme;if(t==="light"||t==="dark"||t==="space")document.documentElement.dataset.theme=t}catch(e){}`;
@@ -9,11 +10,25 @@ const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("kobun-settings"
 export const metadata: Metadata = {
   title: "古典学習帳",
   description: "古文単語・漢文の単語カード・四択クイズ・今日の復習",
+  // ホーム画面に置いたときのアイコン（Android は manifest、iOS は apple-icon を使う）
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/apple-icon-180.png",
+  },
+  // iOS でホーム画面から開いたときにフルスクリーンのアプリとして起動する
+  appleWebApp: {
+    capable: true,
+    title: "古典学習帳",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // 横画面に回したとき iOS Safari がページを勝手に拡大し、縦に戻しても
+  // 拡大が残るのを防ぐ（＝常に等倍）。iOS ではアクセシビリティのピンチ拡大は使える。
+  maximumScale: 1,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
@@ -37,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-body text-[15px] leading-relaxed">
         <ThemeSync />
         <ViewportFix />
+        <ServiceWorkerRegister />
         {/* 宇宙の見た目のときだけ表示される夜空（それ以外は CSS で非表示） */}
         <div className="space-sky" aria-hidden="true">
           <i className="sky-nebula" />

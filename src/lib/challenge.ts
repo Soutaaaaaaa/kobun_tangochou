@@ -51,6 +51,19 @@ function rng(seed: number) {
   };
 }
 
+/**
+ * 同じ読みの単語（きこゆ・よし・まかる など、別の見出しで読みが同じもの）は、1 回のゲームに 1 つだけにする。
+ * 先に出てきたものを残す
+ */
+export function uniqueByWord(words: readonly Word[]): Word[] {
+  const seen = new Set<string>();
+  return words.filter((w) => {
+    if (seen.has(w.word)) return false;
+    seen.add(w.word);
+    return true;
+  });
+}
+
 /** その日のチャレンジの単語（全員同じ） */
 export function challengeWords(words: readonly Word[], day: string, book: BookId, size: number, level: string): Word[] {
   const r = rng(hash(`${day}:${book}:${size}:${level}`));
@@ -59,7 +72,7 @@ export function challengeWords(words: readonly Word[], day: string, book: BookId
     const j = Math.floor(r() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
-  return a.slice(0, size);
+  return uniqueByWord(a).slice(0, size);
 }
 
 /** 1:23.4 のような時間の表示 */

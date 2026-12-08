@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BOOKS } from "@/lib/books";
-import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, noLabel, type BookId, type Word } from "@/lib/words";
+import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, isKanbunLike, noLabel, type BookId, type Word } from "@/lib/words";
 import { MeanText, ShortMean } from "./Mean";
 import TipBox from "./TipBox";
 import { useProgress } from "./ProgressProvider";
@@ -81,8 +81,8 @@ export default function WordSearch({ book }: { book: BookId }) {
                     <b className="font-word text-[17px] font-black">{w.word}</b>
                     <small className="text-xs text-muted">
                       {w.kanji && `［${w.kanji}］`}
-                      {w.book === "kanbun" && w.yomi && `［${w.yomi}］`}
-                      {w.book === "kanbun" ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
+                      {isKanbunLike(w.book) && w.yomi && `［${w.yomi}］`}
+                      {isKanbunLike(w.book) ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
                       {w.rel && `（${REL_LABEL[w.rel]}）`}
                     </small>
                     <span className="ml-auto flex items-center gap-1.5">

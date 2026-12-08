@@ -9,7 +9,7 @@ import { similarWords } from "@/lib/similar";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
+import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, isKanbunLike, noLabel, type Word } from "@/lib/words";
 import { InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -401,7 +401,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
         </div>
       </div>
 
-      <div ref={stageRef} className="relative h-[min(56vh,440px)] min-h-[330px] touch-pan-y overscroll-x-none [perspective:1200px]">
+      <div ref={stageRef} className="relative h-[clamp(240px,56dvh,440px)] touch-pan-y overscroll-x-none [perspective:1200px]">
         {next && (
           <div className="pointer-events-none absolute inset-0 translate-y-2.5 scale-95 rounded-[18px] border border-line bg-surface opacity-70 shadow-card" />
         )}
@@ -509,7 +509,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
 
 
       {/* めくったらすぐ、カードのすぐ下に覚え方のコツ */}
-      {showTips && flipped && w.book !== "kanbun" && <TipBox key={w.n} w={w} className="-mt-1" />}
+      {showTips && flipped && !isKanbunLike(w.book) && <TipBox key={w.n} w={w} className="-mt-1" />}
 
       <p className="whitespace-pre-line text-center text-xs text-muted">
         {flipped
