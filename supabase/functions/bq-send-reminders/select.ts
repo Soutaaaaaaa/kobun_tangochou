@@ -15,9 +15,16 @@ export interface BlockRow {
 }
 
 /** 予定への書き込みを1行にする（アプリの taskText と同じ形）。書いていなければ空 */
-export function taskLine(note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null): string {
+export function taskLine(
+  note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null,
+  /** 過去問の回の一覧（ふつうの教材は null）。あれば回の名前を出す */
+  items: { no: number; label: string }[] | null = null,
+): string {
   let head = "";
-  if (materialName) {
+  if (materialName && items) {
+    const it = items.find((i) => i.no === to);
+    head = it ? `${materialName} ${it.label}` : materialName;
+  } else if (materialName) {
     const r = from != null && to != null ? (from === to ? `${to}` : `${from}〜${to}`) : "";
     head = r ? `${materialName} ${r}${unit ?? ""}` : materialName;
   }

@@ -37,7 +37,7 @@ async function runCron(): Promise<{ due: number; sent: number }> {
   const { date } = jstNow(now);
   const dayStart = new Date(`${date}T00:00:00+09:00`).toISOString();
   const [blocks, quests, counts, timers, sessions, settings, log] = await Promise.all([
-    sb.from("bq_blocks").select("id, user_id, date, start_min, end_min, status, note, range_from, range_to, bq_subjects(name, note), bq_materials(name, unit)").eq("date", date),
+    sb.from("bq_blocks").select("id, user_id, date, start_min, end_min, status, note, range_from, range_to, bq_subjects(name, note), bq_materials(name, unit, items)").eq("date", date),
     sb.from("bq_word_quests").select("user_id, date, target, deadline").eq("date", date),
     sb.from("bq_word_counts").select("user_id, answers").eq("day", date),
     sb.from("bq_active_timer").select("user_id, block_id"),
@@ -54,7 +54,7 @@ async function runCron(): Promise<{ due: number; sent: number }> {
     blocks: (blocks.data ?? []).map((b: any) => {
       const s = Array.isArray(b.bq_subjects) ? b.bq_subjects[0] : b.bq_subjects;
       const m = Array.isArray(b.bq_materials) ? b.bq_materials[0] : b.bq_materials;
-      return { ...b, subject_name: s?.name ?? "勉強", subject_note: s?.note ?? "", task_text: taskLine(b.note ?? "", m?.name ?? null, m?.unit ?? null, b.range_from ?? null, b.range_to ?? null) };
+      return { ...b, subject_name: s?.name ?? "勉強", subject_note: s?.note ?? "", task_text: taskLine(b.note ?? "", m?.name ?? null, m?.unit ?? null, b.range_from ?? null, b.range_to ?? null, Array.isArray(m?.items) ? m.items : null) };
     }),
     wordQuests: counts.error ? [] : (quests.data ?? []),
     wordCounts: Object.fromEntries((counts.data ?? []).map((c) => [c.user_id, c.answers])),

@@ -95,3 +95,10 @@ Deno.test("書き込みの1行", () => {
   assertEquals(taskLine("", "青チャート", "問", null, null), "青チャート");
   assertEquals(taskLine("", null, null, 1, 2), "");
 });
+
+Deno.test("taskLine: 過去問は回の名前（消した回なら教材名だけ）", () => {
+  const items = [{ no: 1, label: "2024本試" }, { no: 3, label: "2023追試" }];
+  assertEquals(taskLine("", "共テ 数学ⅠA", "回", 3, 3, items), "共テ 数学ⅠA 2023追試");
+  assertEquals(taskLine("時間を計る", "共テ 数学ⅠA", "回", 2, 2, items), "共テ 数学ⅠA・時間を計る");
+  assertEquals(taskLine("", "青チャート", "問", 1, 5, null), "青チャート 1〜5問");
+});
