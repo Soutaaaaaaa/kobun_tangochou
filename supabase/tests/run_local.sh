@@ -24,5 +24,7 @@ for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
 "${PSQL[@]}" -f supabase/migrations/0015_benkyo_quest_material_fix.sql >/dev/null
 "${PSQL[@]}" -f supabase/migrations/0020_benkyo_quest_shares.sql >/dev/null
 "${PSQL[@]}" -f supabase/migrations/0021_benkyo_quest_revenge_cap.sql >/dev/null
+"${PSQL[@]}" -f supabase/migrations/0022_benkyo_quest_timer_pause.sql >/dev/null
+"${PSQL[@]}" -f supabase/migrations/0023_benkyo_quest_past_scores.sql >/dev/null
 for t in supabase/tests/*_test.sql; do "${PSQL[@]}" -f "$t"; done
 echo "ALL OK"
