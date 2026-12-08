@@ -91,6 +91,7 @@ supabase/migrations/       DB スキーマ
 - `supabase/migrations/0020_benkyo_quest_shares.sql`：ほかの人の週の表を見る仕組み（`bq_shares` と関数 `bq_share_request`・`bq_share_list`・`bq_share_accept`・`bq_share_remove`・`bq_shared_week`）。アカウント名で申請し、相手が許可したら、その人の週の予定（科目・時刻・クリアしたか・書き込み）だけを見られる。見るだけで、書き換えはできない。どちらからでも取り消せる。
 - `supabase/migrations/0021_benkyo_quest_revenge_cap.sql`：1日に入れるリベンジの上限（`bq_settings.revenge_daily_max`、null＝上限なし）と、今週あきらめたリベンジ（`bq_weeks.gave_up`）。
 - `supabase/migrations/0022_benkyo_quest_timer_pause.sql`：タイマーの一時停止（`bq_active_timer.paused_at`＝止めた時刻、`paused_ms`＝止めていた合計）。
+- `supabase/migrations/0023_benkyo_quest_past_scores.sql`：過去問の満点と目標点（`bq_materials.score_max`・`score_target`）。回ごとの点数は `items` の中。
 - `supabase/functions/bq-send-reminders/`：開始時刻の通知と15分後のひと押しを送る Edge Function。`.github/workflows/supabase-functions.yml` が push のたびにテスト（`deno test`）してから配置する。必要な Secrets：`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`、`CRON_SECRET`、`APP_URL`。
 - 1分ごとに呼ぶ設定（pg_cron）と鍵の作り方は、`benkyo-quest` の README の「使えるようにする手順」を見てください。
 - SQL のテストは `bash supabase/tests/run_local.sh`（手元の PostgreSQL で `0010` を流して確かめる）。
