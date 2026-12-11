@@ -93,6 +93,7 @@ supabase/migrations/       DB スキーマ
 - `supabase/migrations/0022_benkyo_quest_timer_pause.sql`：タイマーの一時停止（`bq_active_timer.paused_at`＝止めた時刻、`paused_ms`＝止めていた合計）。
 - `supabase/migrations/0023_benkyo_quest_past_scores.sql`：過去問の満点と目標点（`bq_materials.score_max`・`score_target`）。回ごとの点数は `items` の中。
 - `supabase/migrations/0024_benkyo_quest_break.sql`：休憩のすすめ（`bq_settings.break_every`＝何分ごと・null はすすめない、`break_minutes`＝休憩の長さ）。
+- `supabase/migrations/0025_benkyo_quest_pace.sql`：予定の組み方（`bq_settings.pace_target`＝おまかせの週の目標を直近2週の実績に合わせる・false はいつも8割、`max_block`＝自動で組む予定の1回の長さの上限・30〜180分の15分きざみ）。
 - `supabase/functions/bq-send-reminders/`：開始時刻の通知と15分後のひと押しを送る Edge Function。`.github/workflows/supabase-functions.yml` が push のたびにテスト（`deno test`）してから配置する。必要な Secrets：`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`、`CRON_SECRET`、`APP_URL`。
 - 1分ごとに呼ぶ設定（pg_cron）と鍵の作り方は、`benkyo-quest` の README の「使えるようにする手順」を見てください。
 - SQL のテストは `bash supabase/tests/run_local.sh`（手元の PostgreSQL で `0010` を流して確かめる）。
