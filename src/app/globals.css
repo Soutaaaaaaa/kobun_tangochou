@@ -247,8 +247,10 @@ html {
 }
 html, body {
   min-height: 100%;
-  /* 横スワイプ・トラックパッドの横スクロールで「前のページに戻る」が起きないようにする（Chrome / Edge / Firefox / Android） */
-  overscroll-behavior-x: none;
+  /* 横スワイプ・トラックパッドの横スクロールで「前のページに戻る」が起きないようにする（Chrome / Edge / Firefox / Android）。
+     縦も止める：iPhone で画面の端を越えて引っぱると、ページ全体（上の帯の下の見出しまで）がびよーんと動き、
+     見出しと時計の帯のあいだや画面の下に背景のすき間が見えてしまうため */
+  overscroll-behavior: none;
 }
 /* カードを横にはらったときなど、画面の外にはみ出したものでページの幅が広がらないようにする（縮小・横ずれ防止）。
    html・body には付けない：iPhone ではその切り取りで動く背景（position: fixed）まで中身の高さで切られ、
