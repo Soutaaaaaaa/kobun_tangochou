@@ -434,7 +434,7 @@ html[data-motion="reduce"] .skel {
     var(--surface) 100%);
   /* 画面上端から中身までの高さ。時計の部分があるとき（iPhone のホーム画面アプリ）は、
      iPhone が時計の下にかけるぼかしを避けるため、さらに少し下げる（時計の部分がなければ 0） */
-  --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 6px));
+  --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 11px));
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) { --bar: var(--surface); }
