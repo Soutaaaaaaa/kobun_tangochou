@@ -15,9 +15,16 @@ export interface BlockRow {
 }
 
 /** 予定への書き込みを1行にする（アプリの taskText と同じ形）。書いていなければ空 */
-export function taskLine(note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null): string {
+export function taskLine(
+  note: string | null, materialName: string | null, unit: string | null, from: number | null, to: number | null,
+  /** 過去問の回の一覧（ふつうの教材は null）。あれば回の名前を出す */
+  items: { no: number; label: string }[] | null = null,
+): string {
   let head = "";
-  if (materialName) {
+  if (materialName && items) {
+    const it = items.find((i) => i.no === to);
+    head = it ? `${materialName} ${it.label}` : materialName;
+  } else if (materialName) {
     const r = from != null && to != null ? (from === to ? `${to}` : `${from}〜${to}`) : "";
     head = r ? `${materialName} ${r}${unit ?? ""}` : materialName;
   }
@@ -32,6 +39,8 @@ export interface Rows {
   /** 今日の記録（block_id 付きのもの） */
   sessions: { user_id: string; block_id: string | null }[];
   settings: Record<string, { notify_start: boolean; notify_followup: boolean }>;
+  /** 今日（JST）のお休み。start_min・end_min が null なら一日じゅう。「今日はここまで」もこれになる */
+  daysOff?: { user_id: string; start_min: number | null; end_min: number | null }[];
   /** `${ref}|${kind}` */
   sent: Set<string>;
 }
@@ -60,9 +69,12 @@ export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
   const pref = (u: string) => rows.settings[u] ?? { notify_start: true, notify_followup: true };
   const sent = (ref: string, kind: string) => rows.sent.has(`${ref}|${kind}`);
   const within = (from: number) => from <= minute && minute < from + WINDOW;
+  /** 予定の始まりがお休みの中なら送らない（お休みを入れたあと、組み直しが保存される前でも） */
+  const resting = (u: string, at: number) =>
+    (rows.daysOff ?? []).some((o) => o.user_id === u && (o.start_min === null || o.end_min === null || (o.start_min <= at && at < o.end_min)));
 
   for (const b of rows.blocks) {
-    if (b.date !== date || b.status === "cleared") continue;
+    if (b.date !== date || b.status === "cleared" || resting(b.user_id, b.start_min)) continue;
     const len = b.end_min - b.start_min;
     if (within(b.start_min) && pref(b.user_id).notify_start && !sent(b.id, "start")) {
       out.push({ userId: b.user_id, ref: b.id, kind: "start", title: `${hhmm(b.start_min)} ${b.subject_name}${len}分のクエスト開始！`, body: (b.task_text || b.subject_note) ? `今日は「${b.task_text || b.subject_note}」 挑戦して +${len}XP` : `挑戦して +${len}XP をゲットしよう` });
@@ -77,7 +89,8 @@ export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
   }
 
   for (const q of rows.wordQuests) {
-    if (q.date !== date || !within(q.deadline)) continue;
+    // 締め切りが 24:00（1440）でも、その日のうちに（23:55〜）送る
+    if (q.date !== date || !within(Math.min(q.deadline, 1440 - WINDOW))) continue;
     const left = q.target - (rows.wordCounts[q.user_id] ?? 0);
     const ref = `words:${q.user_id}:${q.date}`;
     if (left > 0 && !sent(ref, "words")) {

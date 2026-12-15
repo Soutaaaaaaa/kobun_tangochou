@@ -95,3 +95,32 @@ Deno.test("書き込みの1行", () => {
   assertEquals(taskLine("", "青チャート", "問", null, null), "青チャート");
   assertEquals(taskLine("", null, null, 1, 2), "");
 });
+
+Deno.test("taskLine: 過去問は回の名前（消した回なら教材名だけ）", () => {
+  const items = [{ no: 1, label: "2024本試" }, { no: 3, label: "2023追試" }];
+  assertEquals(taskLine("", "共テ 数学ⅠA", "回", 3, 3, items), "共テ 数学ⅠA 2023追試");
+  assertEquals(taskLine("時間を計る", "共テ 数学ⅠA", "回", 2, 2, items), "共テ 数学ⅠA・時間を計る");
+  assertEquals(taskLine("", "青チャート", "問", 1, 5, null), "青チャート 1〜5問");
+});
+
+Deno.test("お休み（今日はここまで）の時間に始まる予定は送らない", () => {
+  const r = base();
+  r.daysOff = [{ user_id: U, start_min: 1050, end_min: 1440 }];
+  assertEquals(dueNotifications(at("18:02"), r).length, 0);
+  assertEquals(dueNotifications(at("18:16"), r).length, 0);
+});
+
+Deno.test("一日じゅうのお休みなら送らない。ほかの人・ほかの時間のお休みは関係ない", () => {
+  const r = base();
+  r.daysOff = [{ user_id: U, start_min: null, end_min: null }];
+  assertEquals(dueNotifications(at("18:02"), r).length, 0);
+  r.daysOff = [{ user_id: "user-2", start_min: null, end_min: null }, { user_id: U, start_min: 600, end_min: 1080 }];
+  assertEquals(dueNotifications(at("18:02"), r).length, 1);
+});
+
+Deno.test("単語の締め切りが24:00なら23:55に送る", () => {
+  const r = base();
+  r.blocks = [];
+  r.wordQuests = [{ user_id: U, date: "2026-12-10", target: 20, deadline: 1440 }];
+  assertEquals(dueNotifications(at("23:56"), r).map((o) => o.kind), ["words"]);
+});

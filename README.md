@@ -88,6 +88,13 @@ supabase/migrations/       DB スキーマ
 同じ Supabase プロジェクトを、受験勉強の計画アプリ「勉強クエスト」（リポジトリ `benkyo-quest`）も使います。そのための部品もこのリポジトリに置いています。
 
 - `supabase/migrations/0010_benkyo_quest.sql`：名前が `bq_` で始まるテーブル（設定・科目・試験・時間帯・週の計画・ブロック・勉強の記録・通知の宛先など）、週の計画を1回のトランザクションで保存する関数 `bq_save_plan`（2台同時に保存したら後の方を断る）と、`study_logs` から日ごとの解答数を数えるビュー `bq_word_counts`。どれも本人の行しか読み書きできない。古典学習帳のテーブルは変えていない。
+- `supabase/migrations/0020_benkyo_quest_shares.sql`：ほかの人の週の表を見る仕組み（`bq_shares` と関数 `bq_share_request`・`bq_share_list`・`bq_share_accept`・`bq_share_remove`・`bq_shared_week`）。アカウント名で申請し、相手が許可したら、その人の週の予定（科目・時刻・クリアしたか・書き込み）だけを見られる。見るだけで、書き換えはできない。どちらからでも取り消せる。
+- `supabase/migrations/0021_benkyo_quest_revenge_cap.sql`：1日に入れるリベンジの上限（`bq_settings.revenge_daily_max`、null＝上限なし）と、今週あきらめたリベンジ（`bq_weeks.gave_up`）。
+- `supabase/migrations/0022_benkyo_quest_timer_pause.sql`：タイマーの一時停止（`bq_active_timer.paused_at`＝止めた時刻、`paused_ms`＝止めていた合計）。
+- `supabase/migrations/0023_benkyo_quest_past_scores.sql`：過去問の満点と目標点（`bq_materials.score_max`・`score_target`）。回ごとの点数は `items` の中。
+- `supabase/migrations/0024_benkyo_quest_break.sql`：休憩のすすめ（`bq_settings.break_every`＝何分ごと・null はすすめない、`break_minutes`＝休憩の長さ）。
+- `supabase/migrations/0025_benkyo_quest_pace.sql`：予定の組み方（`bq_settings.pace_target`＝おまかせの週の目標を直近2週の実績に合わせる・false はいつも8割、`max_block`＝自動で組む予定の1回の長さの上限・30〜180分の15分きざみ）。
+- `supabase/migrations/0026_benkyo_quest_push_owner.sql`：通知の登録の保存（`bq_save_push_subscription`）。同じ端末でほかの人がログインし直したとき、その端末の登録を今の人へ付けかえる。
 - `supabase/functions/bq-send-reminders/`：開始時刻の通知と15分後のひと押しを送る Edge Function。`.github/workflows/supabase-functions.yml` が push のたびにテスト（`deno test`）してから配置する。必要な Secrets：`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`、`CRON_SECRET`、`APP_URL`。
 - 1分ごとに呼ぶ設定（pg_cron）と鍵の作り方は、`benkyo-quest` の README の「使えるようにする手順」を見てください。
 - SQL のテストは `bash supabase/tests/run_local.sh`（手元の PostgreSQL で `0010` を流して確かめる）。
