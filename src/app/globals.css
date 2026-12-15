@@ -98,6 +98,91 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23f2b8c9' fill-opacity='.35'%3E%3Cpath d='M40 30c6-10 18-6 16 4-2 8-12 10-16 4-4 6-14 4-16-4-2-10 10-14 16-4z'/%3E%3Cpath transform='rotate(40 160 120)' d='M160 116c5-8 15-5 13 3-2 7-10 8-13 3-3 5-11 4-13-3-2-8 8-11 13-3z'/%3E%3Cpath transform='rotate(-25 80 180)' d='M80 177c4-6 11-4 10 2-1 5-8 6-10 2-2 4-9 3-10-2-1-6 6-8 10-2z'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 220px 220px;
 }
+/* 夜桜：月夜の藍紫に、桜色の主色。枝が揺れ、花びらが舞い落ちる */
+:root[data-theme="yozakura"] {
+  --bg: #120d1d; --surface: #1d1629; --surface-2: #171222; --ink: #f1e8f0; --muted: #b0a0b6; --line: #352a44;
+  --ai: #f3a6c4; --ai-soft: #3a2338; --shu: #ff8a78; --shu-soft: #3d2026; --take: #8fd3a8; --take-soft: #1b3126;
+  --c1: #f3a6c4; --c2: #c4a8ff; --c3: #f0c47a; --c4: #7fd3c9; --c5: #ff9db0;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(10,0,20,.5);
+  --flame-off-1: #45384f; --flame-off-2: #564766; --flame-off-3: #68587a;
+  --heat-1: #3a2338; --heat-2: #6e3558; --heat-3: #b5577f; --heat-4: #f3a6c4;
+  color-scheme: dark;
+}
+/* 雪：冬の朝の淡い青灰色。雪がしんしんと降る */
+:root[data-theme="yuki"] {
+  --bg: #d9e3ee; --surface: #fbfdff; --surface-2: #f1f5fa; --ink: #1c2838; --muted: #5a6a80; --line: #d3dde9;
+  --ai: #2f6494; --ai-soft: #dfeaf5; --shu: #c4473a; --shu-soft: #f7e2df; --take: #2b7d63; --take-soft: #dcf0e8;
+  --c1: #2f6494; --c2: #6a5aa0; --c3: #9a6c1e; --c4: #2b7d74; --c5: #a2465c;
+  --shadow: 0 1px 2px rgba(30,60,100,.06), 0 8px 24px rgba(30,60,100,.09);
+  --flame-off-1: #c3cfdd; --flame-off-2: #d6dfea; --flame-off-3: #e8eef5;
+  --heat-1: #d7e6f4; --heat-2: #9cc2e4; --heat-3: #5d93c6; --heat-4: #2f6494;
+  color-scheme: light;
+}
+:root[data-theme="yozakura"] .yozakura-sky, :root[data-theme="yuki"] .yuki-sky { display: block; }
+.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.yozakura-sky > i, .yuki-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
+
+/* 夜桜 */
+.yz-moon {
+  background:
+    radial-gradient(circle at 82% 12%, #fff8ec 0 34px, rgba(255,240,220,.35) 36px, rgba(255,220,235,.12) 90px, transparent 180px),
+    radial-gradient(120% 70% at 50% 110%, rgba(120,40,90,.35), transparent 60%),
+    linear-gradient(#0e0a1a, #1a1028 70%, #24132c) !important;
+  animation: yz-glow 9s ease-in-out infinite alternate;
+}
+.yz-branch {
+  inset: auto !important; top: -8px; left: -30px; width: min(420px, 95vw); aspect-ratio: 420 / 360;
+  background: url(/sky/sakura-branch.svg) top left / contain no-repeat !important;
+  transform-origin: 0 10%;
+  animation: yz-sway 7s ease-in-out infinite alternate;
+  opacity: .9;
+}
+.yz-far {
+  top: -600px !important; right: -400px !important;
+  background-image: url(/sky/petals-far.svg); background-size: 400px 600px;
+  filter: blur(.6px); opacity: .7;
+  animation: yz-fall-far 48s linear infinite;
+}
+.yz-near {
+  top: -900px !important; right: -600px !important;
+  background-image: url(/sky/petals-near.svg); background-size: 600px 900px;
+  animation: yz-fall-near 30s linear infinite;
+}
+@keyframes yz-glow { from { opacity: .85; } to { opacity: 1; } }
+@keyframes yz-sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.4deg); } }
+@keyframes yz-fall-far { from { transform: translate3d(0,0,0); } to { transform: translate3d(-400px,600px,0); } }
+@keyframes yz-fall-near { from { transform: translate3d(0,0,0); } to { transform: translate3d(-600px,900px,0); } }
+
+/* 雪 */
+.yk-air { background: linear-gradient(#c3d1e1, #d9e3ee 55%, #e8eef5) !important; }
+.yk-hills {
+  inset: auto 0 0 0 !important; height: 26vh;
+  background: url(/sky/snow-hills.svg) bottom / 100% 100% no-repeat !important;
+}
+.yk-far {
+  top: -300px !important; left: -300px !important;
+  background-image: url(/sky/snow-far.svg); background-size: 300px 300px;
+  filter: blur(.5px); opacity: .9;
+  animation: yk-fall-far 40s linear infinite;
+}
+.yk-mid {
+  top: -420px !important; left: -420px !important;
+  background-image: url(/sky/snow-mid.svg); background-size: 420px 420px;
+  animation: yk-fall-mid 26s linear infinite;
+}
+.yk-near {
+  top: -600px !important; left: -600px !important;
+  background-image: url(/sky/snow-near.svg); background-size: 600px 600px;
+  filter: blur(1px);
+  animation: yk-fall-near 16s linear infinite;
+}
+/* ほぼ真下に、少しだけ右へ流れる */
+@keyframes yk-fall-far { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,300px,0); } }
+@keyframes yk-fall-mid { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,420px,0); } }
+@keyframes yk-fall-near { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,600px,0); } }
+@media (prefers-reduced-motion: reduce) {
+  .yozakura-sky > i, .yuki-sky > i { animation: none !important; }
+}
 :root[data-theme="space"] .space-sky { display: block; }
 .space-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .space-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
@@ -243,7 +328,7 @@ html[data-fs="l"] .home-tiles, html[data-fs="xl"] .home-tiles { grid-template-co
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
   transition-duration: 0s !important; animation-duration: 0s !important;
 }
-html[data-motion="reduce"] .space-sky > i { animation: none !important; }
+html[data-motion="reduce"] .space-sky > i, html[data-motion="reduce"] .yozakura-sky > i, html[data-motion="reduce"] .yuki-sky > i { animation: none !important; }
 html[data-motion="reduce"] .sky-shoot { display: none !important; }
 
 /* タイムアタック（爆弾） */
@@ -267,4 +352,28 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 .ta-insane[aria-pressed="true"] { border-color: var(--shu); background: var(--shu-soft); color: var(--shu); }
 @media (prefers-reduced-motion: reduce) {
   .ta-spark > *, .ta-pulse, .ta-shake, .ta-screen-shake, .ta-wrong { animation: none; }
+}
+
+/* 今日の目標達成のお祝い */
+@keyframes goal-in { 0% { opacity: 0; transform: translateY(-14px) scale(.96); } 12% { opacity: 1; transform: none; } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+.goal-toast { animation: goal-in 3.6s ease forwards; }
+@keyframes goal-burst { 0% { transform: scale(.4) rotate(-20deg); } 40% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+.goal-burst { display: inline-block; animation: goal-burst .6s cubic-bezier(.2,.8,.3,1.4) both; }
+.goal-confetti {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(3px 3px at 12% 20%, var(--shu) 98%, transparent),
+    radial-gradient(3px 3px at 30% 80%, var(--ai) 98%, transparent),
+    radial-gradient(2.5px 2.5px at 55% 15%, var(--flame-2) 98%, transparent),
+    radial-gradient(3px 3px at 75% 75%, var(--take) 98%, transparent),
+    radial-gradient(2.5px 2.5px at 90% 30%, var(--c2) 98%, transparent);
+  animation: goal-confetti 1.2s ease-out both;
+}
+@keyframes goal-confetti { from { opacity: 1; transform: translateY(-6px) scale(.8); } to { opacity: 0; transform: translateY(10px) scale(1.15); } }
+/* 目標を達成したカードのきらめき */
+@keyframes goal-shine { from { background-position: -150% 0; } to { background-position: 250% 0; } }
+.goal-shine {
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--take) 14%, transparent) 50%, transparent 70%);
+  background-size: 60% 100%; background-repeat: no-repeat;
+  animation: goal-shine 3.5s ease-in-out infinite;
 }

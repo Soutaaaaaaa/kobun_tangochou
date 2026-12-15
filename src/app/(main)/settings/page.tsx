@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
+import GoalSettings from "@/components/GoalSettings";
 import { DEFAULTS, buzz, useSettings, type FontSize, type ResumeMode, type Theme } from "@/lib/settings";
 
 /** 見た目の選択肢：見本に使う色（地・面・主色・文字）と説明 */
@@ -14,6 +15,8 @@ const THEME_OPTS: ThemeOpt[] = [
   { v: "sakura", name: "桜", desc: "うす紅の地に紅梅色。背景に花びらがうっすら散ります。", bg: "#fbeff2", surface: "#ffffff", ai: "#c0437a", ink: "#3a2229", line: "#f0d5dc" },
   { v: "matcha", name: "抹茶", desc: "若草色の地に深い緑。すっきりと落ち着いた見た目です。", bg: "#ecf0e3", surface: "#fbfcf7", ai: "#4a7a2c", ink: "#1f2a1c", line: "#d4ddc5" },
   { v: "sumi", name: "墨", desc: "真っ黒の地に金色。有機ELの画面では電池の持ちがよくなります。", bg: "#000000", surface: "#111113", ai: "#d8b46a", ink: "#efede8", line: "#2a2a2d" },
+  { v: "yozakura", name: "夜桜", desc: "月夜に桜の枝が揺れ、花びらがひらひらと舞い落ちます（「動きを減らす」で止まります）。", bg: "radial-gradient(circle at 80% 18%,#fff8ec 0 5px,rgba(255,230,240,.3) 7px,transparent 16px),radial-gradient(2px 2.5px at 20px 40px,#f9b8cc,transparent),radial-gradient(2px 2.5px at 60px 30px,#ffd3e0,transparent),radial-gradient(2px 2.5px at 40px 55px,#f4a3bd,transparent),linear-gradient(#0e0a1a,#24132c)", surface: "#1d1629", ai: "#f3a6c4", ink: "#f1e8f0", line: "#352a44" },
+  { v: "yuki", name: "雪", desc: "冬の朝の淡い青に、雪がしんしんと降ります（「動きを減らす」で止まります）。", bg: "radial-gradient(2px 2px at 12px 20px,#fff,transparent),radial-gradient(2.5px 2.5px at 50px 12px,#fff,transparent),radial-gradient(2px 2px at 70px 50px,#fff,transparent),radial-gradient(1.5px 1.5px at 30px 58px,#fff,transparent),linear-gradient(#cfdbe8,#eef3f9)", surface: "#fbfdff", ai: "#2f6494", ink: "#1c2838", line: "#d3dde9" },
   { v: "space", name: "宇宙", desc: "夜空の紺色に、星雲と星がゆっくり動きます（「動きを減らす」で止まります）。", bg: "radial-gradient(1px 1px at 8px 9px,#fff,transparent),radial-gradient(1px 1px at 40px 22px,#cdd8ff,transparent),radial-gradient(1px 1px at 22px 34px,#fff,transparent),radial-gradient(60% 70% at 80% 20%,#3a2a6a,transparent),#0a0e1c", surface: "#131a2e", ai: "#9fb6ff", ink: "#e4e8f6", line: "#253050" },
 ];
 
@@ -87,6 +90,13 @@ const I = {
       <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
     </svg>
   ),
+  target: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    </svg>
+  ),
   quiz: (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 11l3 3L22 4" />
@@ -105,7 +115,7 @@ export default function SettingsPage() {
       <AppBar title="設定" back="/" />
       <Page>
         <Group title="見た目" icon={I.paint}>
-          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
+          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-5">
             {THEME_OPTS.map((o) => {
               const on = settings.theme === o.v;
               return (
@@ -211,6 +221,10 @@ export default function SettingsPage() {
                   : "中断した続きは使わず、いつも最初から始めます（トップの「中断中の学習」も表示しません）。"}
             </p>
           </div>
+        </Group>
+
+        <Group title="目標と通知" icon={I.target}>
+          <GoalSettings />
         </Group>
 
         <Group title="クイズ" icon={I.quiz}>

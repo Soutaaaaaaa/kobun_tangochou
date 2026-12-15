@@ -12,6 +12,8 @@ const BAR: Record<string, string> = {
   sakura: "#ffffff",
   matcha: "#fbfcf7",
   sumi: "#000000",
+  yozakura: "#120d1d",
+  yuki: "#d4dfeb",
 };
 
 /**

@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { dueNotifications, taskLine, type Rows } from "./select.ts";
+import { dueNotifications, kgDueNotifications, taskLine, type KgPref, type Rows } from "./select.ts";
 
 const U = "user-1";
 // 2026-12-10 18:02 JST = 09:02 UTC
@@ -123,4 +123,31 @@ Deno.test("単語の締め切りが24:00なら23:55に送る", () => {
   r.blocks = [];
   r.wordQuests = [{ user_id: U, date: "2026-12-10", target: 20, deadline: 1440 }];
   assertEquals(dueNotifications(at("23:56"), r).map((o) => o.kind), ["words"]);
+});
+
+/* ---------- 古典学習帳の毎日の通知 ---------- */
+
+const kg = (p: Partial<KgPref> = {}): KgPref => ({ user_id: U, daily_goal: 30, remind_enabled: true, remind_min: 21 * 60, remind_only_if_needed: true, ...p });
+
+Deno.test("古典学習帳：時刻になったら目標までの残りを通知", () => {
+  const out = kgDueNotifications(at("21:01"), [kg()], { [U]: 12 }, new Set());
+  assertEquals(out, [{ userId: U, ref: `kg:${U}:2026-12-10`, kind: "kg-remind", title: "今日の目標まであと18問", body: "いま 12 / 30問。古典学習帳で続きをやろう" }]);
+});
+
+Deno.test("古典学習帳：時刻の前・5分後・オフ・送信済みは送らない", () => {
+  assertEquals(kgDueNotifications(at("20:59"), [kg()], {}, new Set()).length, 0);
+  assertEquals(kgDueNotifications(at("21:05"), [kg()], {}, new Set()).length, 0);
+  assertEquals(kgDueNotifications(at("21:01"), [kg({ remind_enabled: false })], {}, new Set()).length, 0);
+  assertEquals(kgDueNotifications(at("21:01"), [kg()], {}, new Set([`kg:${U}:2026-12-10|kg-remind`])).length, 0);
+});
+
+Deno.test("古典学習帳：目標達成ずみなら送らない（毎日送る設定なら達成の通知）", () => {
+  assertEquals(kgDueNotifications(at("21:00"), [kg()], { [U]: 30 }, new Set()).length, 0);
+  const out = kgDueNotifications(at("21:00"), [kg({ remind_only_if_needed: false })], { [U]: 31 }, new Set());
+  assertEquals(out[0].title, "今日の目標 30問 は達成ずみ！");
+});
+
+Deno.test("古典学習帳：目標なしは1問も解いていない日だけ", () => {
+  assertEquals(kgDueNotifications(at("21:00"), [kg({ daily_goal: 0 })], { [U]: 1 }, new Set()).length, 0);
+  assertEquals(kgDueNotifications(at("21:00"), [kg({ daily_goal: 0 })], {}, new Set())[0].title, "今日の古典、まだだよ");
 });

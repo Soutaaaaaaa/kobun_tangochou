@@ -2,7 +2,7 @@
 // アプリの「テスト通知を送る」からは { test: true } とログイン中の JWT で呼ばれる。
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { dueNotifications, jstNow, taskLine, type Rows } from "./select.ts";
+import { dueNotifications, jstNow, kgDueNotifications, taskLine, type KgPref, type Rows } from "./select.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -15,9 +15,13 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 const sb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 webpush.setVapidDetails(env("VAPID_SUBJECT") || "mailto:noreply@example.com", env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY"));
 const APP_URL = env("APP_URL") || "/";
+/** 古典学習帳の URL（通知を押したときに開く） */
+const KG_APP_URL = env("KG_APP_URL") || "/";
 
-async function sendToUser(userId: string, payload: { title: string; body: string; url: string }): Promise<number> {
-  const { data: subs } = await sb.from("bq_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
+type SubTable = "bq_push_subscriptions" | "kg_push_subscriptions";
+
+async function sendToUser(userId: string, payload: { title: string; body: string; url: string; tag?: string }, table: SubTable = "bq_push_subscriptions"): Promise<number> {
+  const { data: subs } = await sb.from(table).select("endpoint, p256dh, auth").eq("user_id", userId);
   let sent = 0;
   for (const s of subs ?? []) {
     try {
@@ -25,14 +29,14 @@ async function sendToUser(userId: string, payload: { title: string; body: string
       sent++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) await sb.from("bq_push_subscriptions").delete().eq("endpoint", s.endpoint);
+      if (code === 404 || code === 410) await sb.from(table).delete().eq("endpoint", s.endpoint);
       else console.error("push failed", code, (e as Error).message);
     }
   }
   return sent;
 }
 
-async function runCron(): Promise<{ due: number; sent: number }> {
+async function runCron(): Promise<{ due: number; sent: number; kgSent: number }> {
   const now = new Date();
   const { date } = jstNow(now);
   const dayStart = new Date(`${date}T00:00:00+09:00`).toISOString();
@@ -73,7 +77,28 @@ async function runCron(): Promise<{ due: number; sent: number }> {
     if (error || !ins?.length) continue;
     sent += await sendToUser(d.userId, { title: d.title, body: d.body, url: APP_URL });
   }
-  return { due: due.length, sent };
+  // 古典学習帳の毎日の通知（テーブルがまだ無くても、勉強クエストの通知は止めない）
+  let kgSent = 0;
+  try {
+    kgSent = await runKg(now, rows.wordCounts, rows.sent, !counts.error);
+  } catch (e) {
+    console.error("kg reminders", e);
+  }
+  return { due: due.length, sent, kgSent };
+}
+
+async function runKg(now: Date, wordCounts: Record<string, number>, sentSet: Set<string>, countsOk: boolean): Promise<number> {
+  const { data, error } = await sb.from("kg_prefs").select("user_id, daily_goal, remind_enabled, remind_min, remind_only_if_needed").eq("remind_enabled", true);
+  if (error) throw error;
+  // 解答数が読めないときは「まだ0問」と誤って送らないよう、何もしない
+  if (!countsOk) return 0;
+  let sent = 0;
+  for (const d of kgDueNotifications(now, (data ?? []) as KgPref[], wordCounts, sentSet)) {
+    const { data: ins, error: e } = await sb.from("bq_notification_log").upsert({ ref: d.ref, kind: d.kind }, { onConflict: "ref,kind", ignoreDuplicates: true }).select();
+    if (e || !ins?.length) continue;
+    sent += await sendToUser(d.userId, { title: d.title, body: d.body, url: KG_APP_URL, tag: "kg-remind" }, "kg_push_subscriptions");
+  }
+  return sent;
 }
 
 Deno.serve(async (req) => {
@@ -87,7 +112,12 @@ Deno.serve(async (req) => {
       const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
       const { data, error } = await sb.auth.getUser(jwt);
       if (error || !data.user) return json({ error: "unauthorized" }, 401);
-      const sent = await sendToUser(data.user.id, { title: "テスト通知です", body: "この通知が見えたら準備OK！", url: APP_URL });
+      const kgApp = body.app === "kg";
+      const sent = await sendToUser(
+        data.user.id,
+        { title: "テスト通知です", body: "この通知が見えたら準備OK！", url: kgApp ? KG_APP_URL : APP_URL },
+        kgApp ? "kg_push_subscriptions" : "bq_push_subscriptions",
+      );
       return json({ sent });
     }
     return json({ error: "forbidden" }, 403);

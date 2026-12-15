@@ -1,7 +1,8 @@
 // 古典学習帳 のサービスワーカー。
-// 役割はふたつ:
+// 役割はみっつ:
 //  (1) PWA としてインストール可能にするための fetch ハンドラを持つこと
 //  (2) 静的ファイル（アイコン・背景・/_next/static）だけをキャッシュして体感を軽くすること
+//  (3) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
 // ページ本体・API・認証・Supabase など外部通信はキャッシュせず必ずネットワークに通す。
 
 const CACHE = "kg-static-v1";
@@ -62,6 +63,47 @@ self.addEventListener("fetch", (event) => {
         if (fallback) return fallback;
         throw e;
       }
+    })()
+  );
+});
+
+// ---------- 毎日の通知 ----------
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "古典学習帳", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "古典学習帳";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: data.tag || "kg",
+      renotify: true,
+      data: { url: data.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  // 別のサイトの URL が来ても、このアプリのトップを開く
+  const url = target.origin === self.location.origin ? target.href : self.location.origin + "/";
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin) {
+          await w.focus();
+          if ("navigate" in w) await w.navigate(url).catch(() => {});
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
     })()
   );
 });

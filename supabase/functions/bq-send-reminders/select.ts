@@ -99,3 +99,54 @@ export function dueNotifications(nowUtc: Date, rows: Rows): Due[] {
   }
   return out;
 }
+
+/* ---------- 古典学習帳：毎日決まった時刻の通知 ---------- */
+
+export interface KgPref {
+  user_id: string;
+  daily_goal: number;
+  remind_enabled: boolean;
+  /** 日本時間、0時からの分 */
+  remind_min: number;
+  remind_only_if_needed: boolean;
+}
+export interface KgDue {
+  userId: string;
+  ref: string;
+  kind: "kg-remind";
+  title: string;
+  body: string;
+}
+
+/** 通知する時刻になった人に、今日の解答数と目標から文面を作る */
+export function kgDueNotifications(nowUtc: Date, prefs: KgPref[], wordCounts: Record<string, number>, sentSet: Set<string>): KgDue[] {
+  const { date, minute } = jstNow(nowUtc);
+  const out: KgDue[] = [];
+  for (const p of prefs) {
+    if (!p.remind_enabled) continue;
+    if (!(p.remind_min <= minute && minute < p.remind_min + WINDOW)) continue;
+    const ref = `kg:${p.user_id}:${date}`;
+    if (sentSet.has(`${ref}|kg-remind`)) continue;
+    const done = wordCounts[p.user_id] ?? 0;
+    const goal = Math.max(0, p.daily_goal);
+    const need = Math.max(goal, 1);
+    if (p.remind_only_if_needed && done >= need) continue;
+    let title: string;
+    let body: string;
+    if (goal > 0 && done >= goal) {
+      title = `今日の目標 ${goal}問 は達成ずみ！`;
+      body = `${done}問 解きました。この調子で続けよう`;
+    } else if (goal > 0) {
+      title = `今日の目標まであと${goal - done}問`;
+      body = done > 0 ? `いま ${done} / ${goal}問。古典学習帳で続きをやろう` : `今日はまだ0問。${goal}問 に挑戦しよう`;
+    } else if (done > 0) {
+      title = `今日は ${done}問 解きました`;
+      body = "あと少し、古典学習帳で復習しよう";
+    } else {
+      title = "今日の古典、まだだよ";
+      body = "1問解くと連続記録がつながります";
+    }
+    out.push({ userId: p.user_id, ref, kind: "kg-remind", title, body });
+  }
+  return out;
+}

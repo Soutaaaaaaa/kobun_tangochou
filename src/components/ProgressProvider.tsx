@@ -1,9 +1,20 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
+import { buzz } from "@/lib/settings";
 import { dayKey, type DayMap } from "@/lib/streak";
+
+/** 1日の目標と毎日の通知（Supabase の kg_prefs。アカウントごと） */
+export type KgPrefs = {
+  daily_goal: number;
+  remind_enabled: boolean;
+  /** 日本時間、0時からの分 */
+  remind_min: number;
+  remind_only_if_needed: boolean;
+};
+export const KG_DEFAULT: KgPrefs = { daily_goal: 0, remind_enabled: false, remind_min: 21 * 60, remind_only_if_needed: true };
 
 type Ctx = {
   userId: string;
@@ -18,6 +29,11 @@ type Ctx = {
   setWeak: (wordNo: number, weak: boolean) => void;
   /** 「覚えた」にする／外す（解答数・カレンダーには数えない） */
   setKnown: (wordNo: number, known: boolean) => void;
+  /** 目標と通知の設定。読み込み前は null */
+  prefs: KgPrefs | null;
+  savePrefs: (patch: Partial<KgPrefs>) => Promise<boolean>;
+  /** 今日（端末の日付）の解答数 */
+  todayAnswers: number;
 };
 
 const ProgressContext = createContext<Ctx | null>(null);
@@ -166,9 +182,55 @@ export default function ProgressProvider({
     [supabase, put],
   );
 
+  /* ---------- 目標と通知 ---------- */
+  const [prefs, setPrefs] = useState<KgPrefs | null>(null);
+  useEffect(() => {
+    supabase
+      .from("kg_prefs")
+      .select("daily_goal,remind_enabled,remind_min,remind_only_if_needed")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        // 0028 の SQL が未実行でも、ほかの機能は動くよう既定値にする
+        setPrefs(error ? KG_DEFAULT : { ...KG_DEFAULT, ...(data ?? {}) });
+      });
+  }, [supabase, userId]);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const savePrefs = useCallback(
+    async (patch: Partial<KgPrefs>) => {
+      const next = { ...(prefsRef.current ?? KG_DEFAULT), ...patch };
+      setPrefs(next);
+      const { error } = await supabase.from("kg_prefs").upsert({ user_id: userId, ...next, updated_at: new Date().toISOString() });
+      if (error) setError(`目標・通知の設定を保存できませんでした。（詳細: ${error.code ?? ""} ${error.message}）`);
+      return !error;
+    },
+    [supabase, userId],
+  );
+  const todayAnswers = days?.get(dayKey())?.answers ?? 0;
+
+  // 今日の目標に届いた瞬間にお祝いを出す（読み込み時にすでに届いていたら出さない）
+  const goal = prefs?.daily_goal ?? 0;
+  const [celebrate, setCelebrate] = useState(false);
+  const prevAnswers = useRef<number | null>(null);
+  useEffect(() => {
+    if (days === null || prefs === null) return;
+    const prev = prevAnswers.current;
+    prevAnswers.current = todayAnswers;
+    if (prev !== null && goal > 0 && prev < goal && todayAnswers >= goal) {
+      setCelebrate(true);
+      buzz([40, 60, 40, 60, 120]);
+    }
+  }, [todayAnswers, goal, days, prefs]);
+  useEffect(() => {
+    if (!celebrate) return;
+    const t = setTimeout(() => setCelebrate(false), 3600);
+    return () => clearTimeout(t);
+  }, [celebrate]);
+
   const value = useMemo(
-    () => ({ userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown }),
-    [userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown],
+    () => ({ userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers }),
+    [userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers],
   );
 
   return (
@@ -181,7 +243,30 @@ export default function ProgressProvider({
           </button>
         </div>
       )}
+      {celebrate && <GoalToast goal={goal} onClose={() => setCelebrate(false)} />}
       {children}
     </ProgressContext.Provider>
+  );
+}
+
+/** 今日の目標を達成したときに画面の上に出るお祝い */
+function GoalToast({ goal, onClose }: { goal: number; onClose: () => void }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-30 flex justify-center px-4">
+      <button
+        role="status"
+        onClick={onClose}
+        className="goal-toast pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-2xl border border-take bg-surface px-4 py-3 text-left shadow-card"
+      >
+        <span aria-hidden className="goal-burst text-3xl leading-none">
+          🎉
+        </span>
+        <span className="grid leading-tight">
+          <b className="text-[15px] text-take">今日の目標達成！</b>
+          <span className="text-xs text-muted">{goal}問 クリアしました。この調子！</span>
+        </span>
+        <span aria-hidden className="goal-confetti" />
+      </button>
+    </div>
   );
 }

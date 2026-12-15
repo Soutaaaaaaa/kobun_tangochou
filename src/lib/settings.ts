@@ -16,7 +16,7 @@ export type Settings = {
   currentBook: BookId;
   /** 古文単語315：関連語（関・同・反・類）もカードやクイズに出す */
   includeRelated: boolean;
-  /** 見た目：system＝端末に合わせる、light、dark、space＝宇宙、washi＝和紙、sakura＝桜、matcha＝抹茶、sumi＝墨 */
+  /** 見た目：system＝端末に合わせる、light、dark、space＝宇宙、washi＝和紙、sakura＝桜、matcha＝抹茶、sumi＝墨、yozakura＝夜桜、yuki＝雪 */
   theme: Theme;
   /** 文字の大きさ（画面全体の拡大率） */
   fontSize: FontSize;
@@ -27,8 +27,8 @@ export type Settings = {
   /** 正解・不正解で端末を振動させる（対応端末のみ） */
   haptics: boolean;
 };
-export type Theme = "system" | "light" | "dark" | "space" | "washi" | "sakura" | "matcha" | "sumi";
-export const THEMES: Theme[] = ["system", "light", "dark", "space", "washi", "sakura", "matcha", "sumi"];
+export type Theme = "system" | "light" | "dark" | "space" | "washi" | "sakura" | "matcha" | "sumi" | "yozakura" | "yuki";
+export const THEMES: Theme[] = ["system", "light", "dark", "space", "washi", "sakura", "matcha", "sumi", "yozakura", "yuki"];
 export type FontSize = "s" | "m" | "l" | "xl";
 export const FONT_SIZES: FontSize[] = ["s", "m", "l", "xl"];
 export type ResumeMode = "ask" | "resume" | "fresh";

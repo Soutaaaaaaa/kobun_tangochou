@@ -5,7 +5,7 @@ import ViewportFix from "@/components/ViewportFix";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 /** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
-const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("kobun-settings")||"{}"),d=document.documentElement.dataset;if(["light","dark","space","washi","sakura","matcha","sumi"].indexOf(s.theme)>=0)d.theme=s.theme;if(["s","l","xl"].indexOf(s.fontSize)>=0)d.fs=s.fontSize;if(s.reduceMotion)d.motion="reduce"}catch(e){}`;
+const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("kobun-settings")||"{}"),d=document.documentElement.dataset;if(["light","dark","space","washi","sakura","matcha","sumi","yozakura","yuki"].indexOf(s.theme)>=0)d.theme=s.theme;if(["s","l","xl"].indexOf(s.fontSize)>=0)d.fs=s.fontSize;if(s.reduceMotion)d.motion="reduce"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "古典学習帳",
@@ -60,6 +60,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <i className="sky-near" />
           <i className="sky-twinkle" />
           <i className="sky-shoot" />
+        </div>
+        {/* 夜桜・雪の見た目のときだけ表示される背景 */}
+        <div className="yozakura-sky" aria-hidden="true">
+          <i className="yz-moon" />
+          <i className="yz-far" />
+          <i className="yz-branch" />
+          <i className="yz-near" />
+        </div>
+        <div className="yuki-sky" aria-hidden="true">
+          <i className="yk-air" />
+          <i className="yk-far" />
+          <i className="yk-hills" />
+          <i className="yk-mid" />
+          <i className="yk-near" />
         </div>
         {children}
       </body>

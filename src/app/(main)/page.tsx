@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
+import GoalCard from "@/components/GoalCard";
 import StreakCard from "@/components/StreakCard";
 import WordSearch from "@/components/WordSearch";
 import { ago, isKnown } from "@/lib/progress";
@@ -67,6 +68,7 @@ export default function Home() {
       />
       <Page>
         <StreakCard />
+        <GoalCard />
         <WordSearch book={book} />
         {paused.length > 0 && resumeMode !== "fresh" && (
           <section className="grid gap-1.5">
@@ -274,14 +276,14 @@ function ProgressRing({ value }: { value: number }) {
 
 function Tile({ href, icon, label, sub, tone = "ai" }: { href: string; icon: React.ReactNode; label: string; sub: string; tone?: "ai" | "shu" }) {
   return (
-    <Link href={href} className="press flex min-h-[60px] items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 hover:bg-surface-2">
+    <Link href={href} className="press flex min-h-[60px] items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 hover:bg-surface-2">
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone === "shu" ? "bg-shu-soft text-shu" : "bg-ai-soft text-ai"}`}
       >
         {icon}
       </span>
       <span className="grid min-w-0 leading-tight">
-        <b className="text-[13.5px] tracking-tight">{label}</b>
+        <b className="whitespace-nowrap text-[13px] tracking-tight">{label}</b>
         <span className="truncate text-[11px] tabular-nums text-muted">{sub}</span>
       </span>
     </Link>
