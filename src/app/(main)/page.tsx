@@ -10,6 +10,7 @@ import WordSearch from "@/components/WordSearch";
 import { ago, isKnown } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { REVIEW_SIZE } from "@/lib/review";
+import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, listSessions } from "@/lib/session-store";
 import { useSettings } from "@/lib/settings";
 import { bookCats, bookSections, catWords, headwords, sectionGroups, sectionWords, type BookId } from "@/lib/words";
@@ -18,7 +19,13 @@ export default function Home() {
   const { username, isAdmin, progress, loading } = useProgress();
   const [paused, setPaused] = useState<ReturnType<typeof listSessions>>([]);
   const [{ resumeMode, currentBook: book }, setSettings] = useSettings();
-  useEffect(() => setPaused(listSessions()), []);
+  useEffect(() => {
+    setPaused(listSessions());
+    // ほかの端末の中断中の学習を読み込んだら（cloud-store）読み直す
+    const on = () => setPaused(listSessions());
+    window.addEventListener(CLOUD_SYNCED, on);
+    return () => window.removeEventListener(CLOUD_SYNCED, on);
+  }, []);
   // 覚えた数・苦手の数は、選んでいる単語帳の見出し語で数える（関連語は数えない）
   const knownOf = (b: BookId) => headwords(b).filter((w) => isKnown(progress.get(w.n))).length;
   const known = knownOf(book);

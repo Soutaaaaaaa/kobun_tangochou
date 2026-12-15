@@ -6,6 +6,7 @@ import { useProgress } from "@/components/ProgressProvider";
 import { judgeAnswer, normalize } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
+import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
 import { buzz, useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
 import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
@@ -45,6 +46,7 @@ const readBest = (b: BookId, l: Level) => {
 const writeBest = (b: BookId, l: Level, v: number) => {
   try {
     localStorage.setItem(bestKey(b, l), String(v));
+    cloudMirror(bestKey(b, l), v);
   } catch {
     /* 保存できなくても遊べる */
   }
@@ -66,6 +68,7 @@ const readSized = (b: BookId, l: Level, n: number): SizedBest | null => {
 const writeSized = (b: BookId, l: Level, n: number, v: SizedBest) => {
   try {
     localStorage.setItem(sizedKey(b, l, n), JSON.stringify(v));
+    cloudMirror(sizedKey(b, l, n), v);
   } catch {
     /* 保存できなくても遊べる */
   }
@@ -596,8 +599,15 @@ export default function TimeAttackPage() {
   useEffect(() => {
     if (isBookId(currentBook)) setBook(currentBook);
   }, [currentBook]);
-  useEffect(() => setBest(readBest(book, level)), [book, level]);
-  useEffect(() => setSizedBest(freeSize ? readSized(book, level, freeSize) : null), [book, level, freeSize]);
+  // ほかの端末の自己ベストを読み込んだら（cloud-store）読み直す
+  const [synced, setSynced] = useState(0);
+  useEffect(() => {
+    const on = () => setSynced((n) => n + 1);
+    window.addEventListener(CLOUD_SYNCED, on);
+    return () => window.removeEventListener(CLOUD_SYNCED, on);
+  }, []);
+  useEffect(() => setBest(readBest(book, level)), [book, level, synced]);
+  useEffect(() => setSizedBest(freeSize ? readSized(book, level, freeSize) : null), [book, level, freeSize, synced]);
 
   const CATS = bookCats(book);
   const pool = useMemo(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { CLOUD_SYNCED, mergeFromCloud, setCloudPusher, type CloudRow } from "@/lib/cloud-store";
 import { createClient } from "@/lib/supabase/client";
 import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, getSettings, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
@@ -247,6 +248,72 @@ export default function ProgressProvider({
       window.removeEventListener("pagehide", flush);
     };
   }, [supabase, userId]);
+
+  // ---------- 中断中の学習・タイムアタックの自己ベストをアカウントに保存する（kg_sync / cloud-store） ----------
+  useEffect(() => {
+    let alive = true;
+    const pending = new Map<string, unknown>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const send = (rows: CloudRow[]) => {
+      if (rows.length === 0) return;
+      const at = new Date().toISOString();
+      supabase
+        .from("kg_sync")
+        .upsert(rows.map((r) => ({ user_id: userId, key: r.key, value: r.value, updated_at: at })))
+        .then(({ error }) => {
+          if (error) console.error("kg_sync save", error);
+        });
+    };
+    const flush = () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      if (pending.size === 0) return;
+      const rows = [...pending].map(([key, value]) => ({ key, value }));
+      pending.clear();
+      send(rows);
+    };
+    const push = (row: CloudRow) => {
+      pending.set(row.key, row.value);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, 1200);
+    };
+
+    // 0030 の SQL が未実行（表がない）なら、この端末だけに保存する
+    const pull = async () => {
+      const { data, error } = await supabase.from("kg_sync").select("key,value").eq("user_id", userId);
+      if (!alive) return false;
+      if (error) {
+        if (error.code !== "42P01" && error.code !== "PGRST205") console.error("kg_sync load", error);
+        return false;
+      }
+      send(mergeFromCloud((data ?? []) as CloudRow[]));
+      window.dispatchEvent(new Event(CLOUD_SYNCED));
+      return true;
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        flush();
+        void pull();
+      } else flush();
+    };
+
+    void (async () => {
+      if (!(await pull()) || !alive) return;
+      setCloudPusher(push);
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("pagehide", flush);
+    })();
+
+    return () => {
+      alive = false;
+      flush();
+      setCloudPusher(null);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [supabase, userId]);
+
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const savePrefs = useCallback(

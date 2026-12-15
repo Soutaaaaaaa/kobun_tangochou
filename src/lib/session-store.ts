@@ -1,9 +1,10 @@
 "use client";
 
+import { cloudMirror } from "./cloud-store";
 import type { QuizDir } from "./distractors";
 
 /**
- * 中断した単語カード・クイズの続き（この端末の localStorage に保存）。
+ * 中断した単語カード・クイズの続き（この端末の localStorage に保存し、ログイン中はアカウントにも保存する：cloud-store）。
  * 1問答えるごとに自動で保存し、最後まで終わったら消す。
  */
 type Base = { title: string; href: string; at: number; i: number; total: number };
@@ -39,14 +40,22 @@ export function loadSession(key: string): Saved | null {
 
 export function saveSession(key: string, s: Omit<CardSave, "at"> | Omit<QuizSave, "at">) {
   try {
-    if (s.i >= s.total) localStorage.removeItem(PREFIX + key);
-    else localStorage.setItem(PREFIX + key, JSON.stringify({ ...s, at: Date.now() }));
+    if (s.i >= s.total) {
+      localStorage.removeItem(PREFIX + key);
+      cloudMirror(PREFIX + key);
+    } else {
+      const v = { ...s, at: Date.now() };
+      localStorage.setItem(PREFIX + key, JSON.stringify(v));
+      cloudMirror(PREFIX + key, v);
+    }
   } catch {}
 }
 
 export function clearSession(key: string) {
   try {
+    if (localStorage.getItem(PREFIX + key) === null) return;
     localStorage.removeItem(PREFIX + key);
+    cloudMirror(PREFIX + key);
   } catch {}
 }
 
