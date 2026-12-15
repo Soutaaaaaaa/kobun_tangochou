@@ -2,19 +2,7 @@
 
 import { useEffect } from "react";
 import { useSettings } from "@/lib/settings";
-
-/** ブラウザのバー（theme-color）の色。端末に合わせるときは layout の既定のまま */
-const BAR: Record<string, string> = {
-  light: "#ffffff",
-  dark: "#1a1f29",
-  space: "#0a0e1c",
-  washi: "#fbf7ef",
-  sakura: "#ffffff",
-  matcha: "#fbfcf7",
-  sumi: "#000000",
-  yozakura: "#120d1d",
-  yuki: "#d4dfeb",
-};
+import { BAR, BAR_META_ID } from "@/lib/theme-bar";
 
 /**
  * 設定の見た目を html に反映する（最初の表示は layout のスクリプトが先に設定する）
@@ -26,10 +14,17 @@ export default function ThemeSync() {
     const root = document.documentElement;
     if (theme === "system") delete root.dataset.theme;
     else root.dataset.theme = theme;
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
-      if (!m.dataset.orig) m.dataset.orig = m.content;
-      m.content = BAR[theme] ?? m.dataset.orig;
-    });
+    // 色を書き換えるだけだと iPhone が気づかないことがあるので、meta を作り直して先頭に置く。
+    // 端末に合わせるときは消して、既定（ライト／ダーク）の meta に任せる
+    document.getElementById(BAR_META_ID)?.remove();
+    const color = BAR[theme];
+    if (color) {
+      const m = document.createElement("meta");
+      m.name = "theme-color";
+      m.id = BAR_META_ID;
+      m.content = color;
+      document.head.prepend(m);
+    }
   }, [theme]);
   useEffect(() => {
     const root = document.documentElement;
