@@ -424,9 +424,14 @@ html[data-motion="reduce"] .skel {
 
 /* ---------- 画面上端（時計・電池が出る部分）の塗り ----------
    iPhone のホーム画面アプリでは、この部分の上に白い文字で時計が出る（statusBarStyle: black-translucent）。
-   明るい見た目では白い文字が読めるよう、その見た目の濃い色（--ai）で塗る */
+   明るい見た目では白い文字が読めるよう、その見た目の濃い色（--ai）から上のバーの色へのグラデーションで塗る */
 :root {
-  --bar: var(--ai);
+  /* 明るい見た目：時計の白い文字が読めるよう上は濃い色、下は上のバー（--surface）の色へなめらかにつなぐ */
+  --bar: linear-gradient(180deg,
+    color-mix(in srgb, var(--ai) 82%, var(--surface)) 0%,
+    color-mix(in srgb, var(--ai) 62%, var(--surface)) 45%,
+    color-mix(in srgb, var(--ai) 18%, var(--surface)) 80%,
+    var(--surface) 100%);
   /* 画面上端から中身までの高さ。時計の部分があるとき（iPhone のホーム画面アプリ）は、
      iPhone が時計の下にかけるぼかしを避けるため、さらに少し下げる（時計の部分がなければ 0） */
   --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 16px));
