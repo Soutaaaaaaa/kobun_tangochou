@@ -110,7 +110,9 @@ export default function WordSearch({ book }: { book: BookId }) {
                         </li>
                       ))}
                     </ol>
-                    {w.ex && <KanbunExample ex={w.ex} />}
+                    {(w.exs ?? (w.ex ? [w.ex] : [])).map((e, k) => (
+                <KanbunExample key={k} ex={e} label={w.exs ? CIRC[k] : undefined} />
+              ))}
                     <TipBox w={w} />
                     {/* 学習記録をその場で変える */}
                     <div className="grid grid-cols-2 gap-2">

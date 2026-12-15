@@ -36,6 +36,8 @@ export type Word = {
   note?: string;
   /** 例文（古文は覚える語を〈 〉で囲む。kudashi は漢文の書き下し） */
   ex?: { text: string; src: string; kudashi: string; yaku: string };
+  /** 例文が複数あるとき（語法編：用法ごと）。ex は先頭と同じ */
+  exs?: { text: string; src: string; kudashi: string; yaku: string }[];
   /** 漢文：本に載っていない、ほかの読み（送り仮名つき） */
   alt?: string[];
   /** 漢文：クイズで問うもの（読み／意味） */
@@ -195,34 +197,39 @@ export const TAIKEI: Word[] = TAIKEI_KUHOU_RAW.trim()
     } as Word;
   });
 
-/* ---------- 体系漢文 語法編（単字編 1〜。音読み50音順） ---------- */
-/** n は 50000 + 番号。親字＝整数、用法＝小数（6.1 など）。 */
+/* ---------- 体系漢文 語法編（単字編 1〜90・複合語編 91〜109。音読み50音順） ---------- */
+/** n は 50000 + 番号（50001〜50109）。1字＝1枚。
+ *  原本の行は 親字（整数）＋用法（小数 6.1 など）だが、用法はその字のカードにまとめ、
+ *  意味は「読み（意味）」を用法順に、例文も用法ごとに並べる。 */
 export const GOHO_BASE = 50000;
-export const GOHO: Word[] = GOHO_RAW.trim()
+type GohoRow = { head: number; no: string; ji: string; pos: string; yomi: string; imi: string; memo: string; ex?: NonNullable<Word["ex"]> };
+const GOHO_ROWS: GohoRow[] = GOHO_RAW.trim()
   .split("\n")
   .map((line) => {
     const [no, ji, pos, yomi, imi, text, src, kudashi, yaku, memo] = line.split("|");
-    const head = Number(no);
-    const isParent = Number.isInteger(head);
-    // 単字編の親字（整数 1〜90）だけが「全体像カード」。複合語（91〜109）は整数だが
-    // 熟語そのものを問う1枚なので、読みを見出しに出し yomi も残す。
-    const isOverview = isParent && head < 91;
-    return {
-      n: GOHO_BASE + Math.round(head * 100), // 6→50600、6.1→50610 で一意
-      no,
-      book: "goho",
-      head,
-      // 用法カード・複合語は「字〔読み〕」を表に出して区別する。単字編の親字は字だけ。
-      word: isOverview || !yomi ? ji : `${ji}〔${yomi}〕`,
-      kanji: "",
-      pos: pos || "重要字",
-      means: imi ? imi.split(";") : [],
-      yomi: isOverview ? undefined : yomi || undefined,
-      note: memo || undefined,
-      ex: text ? { text, src, kudashi, yaku } : undefined,
-      ask: "imi",
-    } as Word;
+    return { head: Number(no), no, ji, pos, yomi, imi, memo, ex: text ? { text, src, kudashi, yaku } : undefined };
   });
+export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).map((p) => {
+  const uses = GOHO_ROWS.filter((r) => Math.floor(r.head) === p.head && !Number.isInteger(r.head));
+  const compound = p.head >= 91; // 複合語は熟語そのものを問う1枚（読みを見出しに出す）
+  const exs = uses.length ? uses.map((u) => u.ex).filter((e): e is NonNullable<Word["ex"]> => !!e) : p.ex ? [p.ex] : [];
+  const memos = [p.memo, ...uses.map((u) => u.memo)].filter(Boolean);
+  return {
+    n: GOHO_BASE + p.head,
+    no: p.no,
+    book: "goho",
+    head: p.head,
+    word: compound && p.yomi ? `${p.ji}〔${p.yomi}〕` : p.ji,
+    kanji: "",
+    pos: compound ? p.pos || "熟語" : "重要字",
+    means: uses.length ? uses.map((u) => `${u.yomi}（${u.imi}）`) : p.imi ? p.imi.split(";") : [],
+    yomi: compound ? p.yomi || undefined : undefined,
+    note: [...new Set(memos)].join("／") || undefined,
+    ex: exs[0],
+    exs: exs.length > 1 ? exs : undefined,
+    ask: "imi",
+  } as Word;
+});
 
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);

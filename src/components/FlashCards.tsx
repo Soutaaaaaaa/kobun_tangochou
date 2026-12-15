@@ -50,12 +50,13 @@ function Marked({ text }: { text: string }) {
 }
 
 /** 例文（漢文は白文・書き下し・訳、古文は本文・訳） */
-export function KanbunExample({ ex }: { ex: NonNullable<Word["ex"]> }) {
+export function KanbunExample({ ex, label }: { ex: NonNullable<Word["ex"]>; label?: string }) {
   const kobun = !ex.kudashi;
   return (
     <div className="grid gap-1 rounded-lg border border-line px-3 py-2 text-left text-[13px] leading-relaxed">
       {kobun && <p className="text-[11px] font-bold text-muted">例文</p>}
       <p className={kobun ? "font-word text-[15px] leading-relaxed text-ink" : "font-word text-[17px] font-bold tracking-wider text-ink"}>
+        {label && <span className="mr-1 font-body text-[13px] font-normal text-muted">{label}</span>}
         <Marked text={ex.text} />
         {ex.src && <span className="ml-1.5 font-body text-[11px] font-normal tracking-normal text-muted">〔{ex.src}〕</span>}
       </p>
@@ -500,7 +501,9 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                   {w.note}
                 </p>
               )}
-              {w.ex && <KanbunExample ex={w.ex} />}
+              {(w.exs ?? (w.ex ? [w.ex] : [])).map((e, k) => (
+                <KanbunExample key={k} ex={e} label={w.exs ? CIRC[k] : undefined} />
+              ))}
               </div>
             </div>
           </div>
