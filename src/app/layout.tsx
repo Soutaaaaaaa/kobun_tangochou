@@ -80,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <i className="yk-mid" />
           <i className="yk-near" />
         </div>
-        {children}
+        <div className="app-clip">{children}</div>
       </body>
     </html>
   );

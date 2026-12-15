@@ -119,7 +119,7 @@
   color-scheme: light;
 }
 :root[data-theme="yozakura"] .yozakura-sky, :root[data-theme="yuki"] .yuki-sky { display: block; }
-.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0 0 auto 0; height: var(--sky-h); z-index: -1; pointer-events: none; overflow: hidden; }
+.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .yozakura-sky > i, .yuki-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 
 /* 夜桜 */
@@ -156,7 +156,7 @@
 /* 雪 */
 .yk-air { background: linear-gradient(#c3d1e1, #d9e3ee 55%, #e8eef5) !important; }
 .yk-hills {
-  inset: auto 0 0 0 !important; height: calc(26vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: 26vh;
   background: url(/sky/snow-hills.svg) bottom / 100% 100% no-repeat !important;
 }
 .yk-far {
@@ -184,7 +184,7 @@
   .yozakura-sky > i, .yuki-sky > i { animation: none !important; }
 }
 :root[data-theme="space"] .space-sky { display: block; }
-.space-sky { display: none; position: fixed; inset: 0 0 auto 0; height: var(--sky-h); z-index: -1; pointer-events: none; overflow: hidden; }
+.space-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .space-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 /*
  * 背景の絵は public/sky/ の SVG（図形で描いているので、高精細な画面でもぼやけない）。
@@ -249,9 +249,12 @@ html, body {
   min-height: 100%;
   /* 横スワイプ・トラックパッドの横スクロールで「前のページに戻る」が起きないようにする（Chrome / Edge / Firefox / Android） */
   overscroll-behavior-x: none;
-  /* カードを横にはらったときなど、画面の外にはみ出したものでページの幅が広がらないようにする（縮小・横ずれ防止） */
-  overflow-x: clip;
 }
+/* カードを横にはらったときなど、画面の外にはみ出したものでページの幅が広がらないようにする（縮小・横ずれ防止）。
+   body には付けない：iPhone では body の切り取りで動く背景（position: fixed）まで中身の高さで切られ、
+   中身が短い画面で背景の下の方が途切れるため。中身は .app-clip（layout.tsx）で包んで切る */
+html, .app-clip { overflow-x: clip; }
+
 /* clip が使えない古い端末向け（html だけなら縦のスクロールはそのまま） */
 @supports not (overflow-x: clip) { html { overflow-x: hidden; } }
 body {
@@ -435,13 +438,6 @@ html[data-motion="reduce"] .skel {
   /* 画面上端から中身までの高さ。時計の部分があるとき（iPhone のホーム画面アプリ）は、
      iPhone が時計の下にかけるぼかしを避けるため、さらに少し下げる（時計の部分がなければ 0） */
   --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 11px));
-  /* 動く背景の高さ。iPhone のホーム画面アプリでは画面いっぱい（inset: 0）にしても下の端まで届かず
-     途切れることがあるので、時計とホームバーの分だけ下へ余分に伸ばす（はみ出た分は見えない） */
-  --sky-extra: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
-  --sky-h: calc(100vh + var(--sky-extra));
-}
-@supports (height: 100lvh) {
-  :root { --sky-h: calc(100lvh + var(--sky-extra)); }
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) { --bar: var(--surface); }
