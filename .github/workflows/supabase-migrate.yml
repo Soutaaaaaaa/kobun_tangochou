@@ -37,6 +37,15 @@ jobs:
       - name: 手で実行済みの SQL を記録
         run: supabase migration repair --status applied 0001 0002 0003 0004 0005 --remote --yes
 
+      # 0027 は手で（別の番号 20261215062752 として）実行済み。中身は同じなので、
+      # その番号を履歴から外し、0027 を実行済みとして記録する（何度やっても同じ結果になる）。
+      - name: 手で実行した 0027 の記録を直す
+        run: |
+          if supabase migration list --remote | grep -q 20261215062752; then
+            supabase migration repair --status reverted 20261215062752 --remote --yes
+            supabase migration repair --status applied 0027 --remote --yes
+          fi
+
       - name: まだ実行していない SQL を一覧
         run: supabase migration list --remote
 
