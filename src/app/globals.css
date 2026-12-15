@@ -119,7 +119,7 @@
   color-scheme: light;
 }
 :root[data-theme="yozakura"] .yozakura-sky, :root[data-theme="yuki"] .yuki-sky { display: block; }
-.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .yozakura-sky > i, .yuki-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 
 /* 夜桜 */
@@ -184,7 +184,7 @@
   .yozakura-sky > i, .yuki-sky > i { animation: none !important; }
 }
 :root[data-theme="space"] .space-sky { display: block; }
-.space-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.space-sky { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .space-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 /*
  * 背景の絵は public/sky/ の SVG（図形で描いているので、高精細な画面でもぼやけない）。
@@ -251,12 +251,13 @@ html, body {
   overscroll-behavior-x: none;
 }
 /* カードを横にはらったときなど、画面の外にはみ出したものでページの幅が広がらないようにする（縮小・横ずれ防止）。
-   body には付けない：iPhone では body の切り取りで動く背景（position: fixed）まで中身の高さで切られ、
-   中身が短い画面で背景の下の方が途切れるため。中身は .app-clip（layout.tsx）で包んで切る */
-html, .app-clip { overflow-x: clip; }
+   html・body には付けない：iPhone ではその切り取りで動く背景（position: fixed）まで中身の高さで切られ、
+   中身が短い画面で背景の下の方が途切れるため。中身だけを .app-clip（layout.tsx）で包んで切る。
+   背景は z-index: 0、中身は z-index: 1 で重ねる（マイナスの z-index は iPhone で html の箱に切られることがある） */
+.app-clip { overflow-x: clip; position: relative; z-index: 1; }
 
 /* clip が使えない古い端末向け（html だけなら縦のスクロールはそのまま） */
-@supports not (overflow-x: clip) { html { overflow-x: hidden; } }
+@supports not (overflow-x: clip) { html, body { overflow-x: hidden; } }
 body {
   background: var(--bg);
   color: var(--ink);
