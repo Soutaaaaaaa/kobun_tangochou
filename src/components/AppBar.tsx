@@ -9,8 +9,6 @@ export default function AppBar({ title, back, right }: Props) {
   const router = useRouter();
   return (
     <>
-      {/* ステータスバー部分の塗り */}
-      <div className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-surface" />
       <header
         className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] backdrop-blur-md"
         style={{ background: "color-mix(in srgb, var(--surface) 86%, transparent)" }}

@@ -21,7 +21,9 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "古典学習帳",
-    statusBarStyle: "default",
+    // 時計の部分までアプリの画面を広げ、色はアプリ（.status-strip）が塗る。
+    // iPhone は開いたあとに theme-color を変えても、この部分の色を変えないため
+    statusBarStyle: "black-translucent",
   },
 };
 
@@ -52,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-body text-[15px] leading-relaxed">
+        <div className="status-strip" aria-hidden />
         <ThemeSync />
         <ViewportFix />
         <ServiceWorkerRegister />
