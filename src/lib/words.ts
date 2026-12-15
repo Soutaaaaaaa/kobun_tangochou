@@ -204,17 +204,20 @@ export const GOHO: Word[] = GOHO_RAW.trim()
     const [no, ji, pos, yomi, imi, text, src, kudashi, yaku, memo] = line.split("|");
     const head = Number(no);
     const isParent = Number.isInteger(head);
+    // 単字編の親字（整数 1〜90）だけが「全体像カード」。複合語（91〜109）は整数だが
+    // 熟語そのものを問う1枚なので、読みを見出しに出し yomi も残す。
+    const isOverview = isParent && head < 91;
     return {
       n: GOHO_BASE + Math.round(head * 100), // 6→50600、6.1→50610 で一意
       no,
       book: "goho",
       head,
-      // 用法カードは「字〔読み〕」を表に出して区別する。親字カードは字だけ。
-      word: isParent || !yomi ? ji : `${ji}〔${yomi}〕`,
+      // 用法カード・複合語は「字〔読み〕」を表に出して区別する。単字編の親字は字だけ。
+      word: isOverview || !yomi ? ji : `${ji}〔${yomi}〕`,
       kanji: "",
       pos: pos || "重要字",
       means: imi ? imi.split(";") : [],
-      yomi: isParent ? undefined : yomi || undefined,
+      yomi: isOverview ? undefined : yomi || undefined,
       note: memo || undefined,
       ex: text ? { text, src, kudashi, yaku } : undefined,
       ask: "imi",
@@ -280,8 +283,21 @@ export const CATS: Category[] = [
   { id: 31, name: "累加", from: 91, to: 94, color: "var(--c3)", book: "taikei" },
   { id: 32, name: "抑揚", from: 95, to: 96, color: "var(--c4)", book: "taikei" },
   { id: 33, name: "願望", from: 97, to: 100, color: "var(--c5)", book: "taikei" },
-  // 体系漢文 語法編（単字編）：音読みの行ごと。ア行＝番号1〜12。
+  // 体系漢文 語法編（単字編）：音読みの行ごと（番号1〜90）。
   { id: 40, name: "ア行", from: 1, to: 12, color: "var(--c1)", book: "goho" },
+  { id: 41, name: "カ行", from: 13, to: 34, color: "var(--c2)", book: "goho" },
+  { id: 42, name: "サ行", from: 35, to: 65, color: "var(--c3)", book: "goho" },
+  { id: 43, name: "タ行", from: 66, to: 72, color: "var(--c4)", book: "goho" },
+  { id: 44, name: "ナ行", from: 73, to: 74, color: "var(--c5)", book: "goho" },
+  { id: 45, name: "ハ行", from: 75, to: 79, color: "var(--c1)", book: "goho" },
+  { id: 46, name: "マ行", from: 80, to: 80, color: "var(--c2)", book: "goho" },
+  { id: 47, name: "ヤ行", from: 81, to: 89, color: "var(--c3)", book: "goho" },
+  { id: 48, name: "ワ行", from: 90, to: 90, color: "var(--c4)", book: "goho" },
+  // 複合語編（番号91〜109）：接続語・「為」・「所」・その他。
+  { id: 49, name: "複合・接続", from: 91, to: 98, color: "var(--c5)", book: "goho" },
+  { id: 50, name: "複合・為", from: 99, to: 100, color: "var(--c1)", book: "goho" },
+  { id: 51, name: "複合・所", from: 101, to: 102, color: "var(--c2)", book: "goho" },
+  { id: 52, name: "複合・その他", from: 103, to: 109, color: "var(--c3)", book: "goho" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
