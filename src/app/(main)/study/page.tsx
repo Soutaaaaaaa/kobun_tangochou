@@ -68,7 +68,7 @@ function Study() {
   const rel = params.get("rel") === "1";
   return (
     <>
-      <AppBar title={`${title}：${mode === "quiz" ? "クイズ" : "カード"}`} back="/" />
+      <AppBar title={`${title}：${mode === "quiz" ? "クイズ" : "カード"}`} back="/" compact />
       <Page>
         {words === null || saved === undefined ? (
           <p className="py-16 text-center text-muted">読み込み中…</p>

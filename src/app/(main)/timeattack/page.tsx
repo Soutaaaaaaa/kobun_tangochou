@@ -699,7 +699,7 @@ export default function TimeAttackPage() {
 
   return (
     <>
-      <AppBar title="タイムアタック" back="/" />
+      <AppBar title="タイムアタック" back="/" compact />
       <Page>
         {phase === "play" &&
           (mode === "challenge" ? (

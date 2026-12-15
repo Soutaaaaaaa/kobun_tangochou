@@ -292,7 +292,7 @@ function RandomForm() {
 export default function RandomPage() {
   return (
     <>
-      <AppBar title="ランダム出題" back="/" />
+      <AppBar title="ランダム出題" back="/" compact />
       <Suspense>
         <RandomForm />
       </Suspense>

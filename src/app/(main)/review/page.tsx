@@ -89,7 +89,7 @@ export default function ReviewPage() {
 
   return (
     <>
-      <AppBar title={title} back="/" />
+      <AppBar title={title} back="/" compact />
       <Page>
         {!items ? (
           <p className="py-16 text-center text-muted">問題を用意しています…</p>

@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-type Props = { title: string; back?: string; right?: React.ReactNode };
+/** compact：クイズ・単語カード・タイムアタックなど学習中の画面。上の帯を低くして、問題を広く見せる */
+type Props = { title: string; back?: string; right?: React.ReactNode; compact?: boolean };
 
-export default function AppBar({ title, back, right }: Props) {
+export default function AppBar({ title, back, right, compact }: Props) {
   const router = useRouter();
   return (
     <>
       <header
         className="sticky top-[var(--top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] bg-surface"
       >
-        <div className="mx-auto flex h-[52px] max-w-[640px] items-center gap-2">
+        <div className={`mx-auto flex max-w-[640px] items-center gap-2 ${compact ? "h-10" : "h-[52px]"}`}>
           {back && (
             <Link
               href={back}
@@ -22,15 +23,15 @@ export default function AppBar({ title, back, right }: Props) {
                   router.back();
                 }
               }}
-              className="press -ml-1 flex h-10 shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 text-[15px] font-bold text-ai hover:bg-ai-soft"
+              className={`press -ml-1 flex shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 font-bold text-ai hover:bg-ai-soft ${compact ? "h-9 text-sm" : "h-10 text-[15px]"}`}
             >
-              <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg viewBox="0 0 24 24" className={compact ? "h-5 w-5" : "h-[22px] w-[22px]"} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M15 18l-6-6 6-6" />
               </svg>
               戻る
             </Link>
           )}
-          <h1 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h1>
+          <h1 className={`min-w-0 flex-1 truncate font-bold ${compact ? "text-sm" : "text-base"}`}>{title}</h1>
           {right}
         </div>
       </header>
