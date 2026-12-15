@@ -5,8 +5,9 @@ import { KANBUN_ADD_RAW } from "./kanbun-add-raw";
 import { EXAMPLES_RAW } from "./examples-raw";
 import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw";
 import { TAIKEI_KUHOU_RAW } from "./taikei-kuhou-raw";
+import { GOHO_RAW } from "./goho-raw";
 
-export type BookId = "kobun400" | "kobun315" | "kanbun" | "taikei";
+export type BookId = "kobun400" | "kobun315" | "kanbun" | "taikei" | "goho";
 /** 関連語の種類（索引のマーク）：関＝関連語・同＝同義語・反＝反対語・類＝類義語 */
 export type RelKind = "関" | "同" | "反" | "類";
 
@@ -194,10 +195,36 @@ export const TAIKEI: Word[] = TAIKEI_KUHOU_RAW.trim()
     } as Word;
   });
 
+/* ---------- 体系漢文 語法編（単字編 1〜。音読み50音順） ---------- */
+/** n は 50000 + 番号。親字＝整数、用法＝小数（6.1 など）。 */
+export const GOHO_BASE = 50000;
+export const GOHO: Word[] = GOHO_RAW.trim()
+  .split("\n")
+  .map((line) => {
+    const [no, ji, pos, yomi, imi, text, src, kudashi, yaku, memo] = line.split("|");
+    const head = Number(no);
+    const isParent = Number.isInteger(head);
+    return {
+      n: GOHO_BASE + Math.round(head * 100), // 6→50600、6.1→50610 で一意
+      no,
+      book: "goho",
+      head,
+      // 用法カードは「字〔読み〕」を表に出して区別する。親字カードは字だけ。
+      word: isParent || !yomi ? ji : `${ji}〔${yomi}〕`,
+      kanji: "",
+      pos: pos || "重要字",
+      means: imi ? imi.split(";") : [],
+      yomi: isParent ? undefined : yomi || undefined,
+      note: memo || undefined,
+      ex: text ? { text, src, kudashi, yaku } : undefined,
+      ask: "imi",
+    } as Word;
+  });
+
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
 /** 漢文系（漢文ヤマのヤマ・体系漢文）：白文から読み・意味を答える、通用字や例文を出す表示 */
-export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "taikei";
+export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "taikei" || b === "goho";
 
 /* ---------- 古文の例文（2冊・おまけ共通。「見出し@漢字」は同じ見出しで意味が違う語） ---------- */
 {
@@ -222,10 +249,10 @@ export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "tai
 export const WORDS = WORDS400;
 /** 古文の単語（似た意味・誤答の候補に使う。漢文は含めない） */
 export const ALL_WORDS: Word[] = [...WORDS400, ...WORDS315, ...EXTRA315];
-export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN, taikei: TAIKEI };
-export const BYNUM = new Map([...ALL_WORDS, ...KANBUN, ...TAIKEI].map((w) => [w.n, w]));
-export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun" || s === "taikei";
-export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length, taikei: TAIKEI.length };
+export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN, taikei: TAIKEI, goho: GOHO };
+export const BYNUM = new Map([...ALL_WORDS, ...KANBUN, ...TAIKEI, ...GOHO].map((w) => [w.n, w]));
+export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun" || s === "taikei" || s === "goho";
+export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length, taikei: TAIKEI.length, goho: GOHO.length };
 /** URL の範囲で使える最大の head（古文単語315 はおまけのグループ番号まで） */
 export const rangeMax = (b: BookId) => (b === "kobun315" ? GROUP_BASE + GROUPS315.length : BOOK_SIZE[b]);
 
@@ -253,13 +280,15 @@ export const CATS: Category[] = [
   { id: 31, name: "累加", from: 91, to: 94, color: "var(--c3)", book: "taikei" },
   { id: 32, name: "抑揚", from: 95, to: 96, color: "var(--c4)", book: "taikei" },
   { id: 33, name: "願望", from: 97, to: 100, color: "var(--c5)", book: "taikei" },
+  // 体系漢文 語法編（単字編）：音読みの行ごと。ア行＝番号1〜12。
+  { id: 40, name: "ア行", from: 1, to: 12, color: "var(--c1)", book: "goho" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
 /** 約20語ずつ（関連語は数えない）。端数はカテゴリ最後のセクションに含め、カテゴリをまたがない。 */
 export const SECTIONS: Section[] = (() => {
   const out: Section[] = [];
-  for (const b of ["kobun400", "kobun315", "kanbun", "taikei"] as BookId[]) {
+  for (const b of ["kobun400", "kobun315", "kanbun", "taikei", "goho"] as BookId[]) {
     let num = 0;
     for (const c of bookCats(b)) {
       if (c.extra) {
@@ -284,7 +313,7 @@ export const SECTIONS: Section[] = (() => {
       for (const sz of sizes) {
         num++;
         // 古文単語400 は従来どおり "1"〜"20"、古文単語315 は "315-1"〜
-        const id = b === "kobun400" ? String(num) : b === "kanbun" ? `kb-${num}` : b === "taikei" ? `tk-${num}` : `315-${num}`;
+        const id = b === "kobun400" ? String(num) : b === "kanbun" ? `kb-${num}` : b === "taikei" ? `tk-${num}` : b === "goho" ? `gh-${num}` : `315-${num}`;
         out.push({ id, num, book: b, cat: c, from: start, to: start + sz - 1 });
         start += sz;
       }
@@ -300,6 +329,7 @@ export const catOf = (n: number): Category => {
   if (w?.extra) return CATS[5];
   if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
   if (w?.book === "taikei") return CATS.find((c) => c.book === "taikei" && Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to)!;
+  if (w?.book === "goho") return CATS.find((c) => c.book === "goho" && Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to)!;
   if (w?.book === "kobun315") return CATS[4];
   return CATS.find((c) => c.book === "kobun400" && n >= c.from && n <= c.to) ?? CATS[0];
 };

@@ -49,6 +49,7 @@ const fromSave = (r: QuizSave): QuizItem[] =>
 /** 問題文（漢文は読み・意味・句法で変える） */
 function promptOf(t: Word) {
   if (t.book === "taikei") return "この句型の意味は？";
+  if (t.book === "goho") return "この語の意味は？";
   if (t.book !== "kanbun") return "この古語の意味は？";
   if (t.ask === "yomi") return "この語の読みは？";
   return catOf(t.n).id === 9 ? "この句法の意味は？" : "この語の意味は？";
