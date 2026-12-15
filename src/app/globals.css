@@ -119,7 +119,7 @@
   color-scheme: light;
 }
 :root[data-theme="yozakura"] .yozakura-sky, :root[data-theme="yuki"] .yuki-sky { display: block; }
-.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.yozakura-sky, .yuki-sky { display: none; position: fixed; inset: 0 0 auto 0; height: var(--sky-h); z-index: 0; pointer-events: none; overflow: hidden; }
 .yozakura-sky > i, .yuki-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 
 /* 夜桜 */
@@ -156,7 +156,7 @@
 /* 雪 */
 .yk-air { background: linear-gradient(#c3d1e1, #d9e3ee 55%, #e8eef5) !important; }
 .yk-hills {
-  inset: auto 0 0 0 !important; height: 26vh;
+  inset: auto 0 0 0 !important; height: calc(26vh + var(--sky-extra));
   background: url(/sky/snow-hills.svg) bottom / 100% 100% no-repeat !important;
 }
 .yk-far {
@@ -184,7 +184,7 @@
   .yozakura-sky > i, .yuki-sky > i { animation: none !important; }
 }
 :root[data-theme="space"] .space-sky { display: block; }
-.space-sky { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.space-sky { display: none; position: fixed; inset: 0 0 auto 0; height: var(--sky-h); z-index: 0; pointer-events: none; overflow: hidden; }
 .space-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
 /*
  * 背景の絵は public/sky/ の SVG（図形で描いているので、高精細な画面でもぼやけない）。
@@ -439,6 +439,14 @@ html[data-motion="reduce"] .skel {
   /* 画面上端から中身までの高さ。時計の部分があるとき（iPhone のホーム画面アプリ）は、
      iPhone が時計の下にかけるぼかしを避けるため、さらに少し下げる（時計の部分がなければ 0） */
   --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 11px));
+  /* 動く背景の高さ。iPhone のホーム画面アプリ（時計の部分まで使う設定）では、画面いっぱい（inset: 0）の
+     高さが実際の画面より 50px ほど短く、下の方が途切れる。時計とホームバーの分だけ下へ伸ばしておく
+     （はみ出た分は見えない。ふつうのブラウザでは伸ばす分は 0） */
+  --sky-extra: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  --sky-h: calc(100vh + var(--sky-extra));
+}
+@supports (height: 100lvh) {
+  :root { --sky-h: calc(100lvh + var(--sky-extra)); }
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) { --bar: var(--surface); }
