@@ -259,7 +259,7 @@ body {
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
   /* 時計の部分（.status-strip が塗る）の下から中身を始める */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--top);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* 「工事中」ステッカー（黄色と黒の標識。ライト・ダークとも同じ色） */
@@ -390,7 +390,7 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 }
 .route-loading-bar {
   position: fixed;
-  inset: env(safe-area-inset-top) 0 auto 0;
+  inset: var(--top) 0 auto 0;
   z-index: 30;
   height: 3px;
   background: var(--ai);
@@ -425,7 +425,12 @@ html[data-motion="reduce"] .skel {
 /* ---------- 画面上端（時計・電池が出る部分）の塗り ----------
    iPhone のホーム画面アプリでは、この部分の上に白い文字で時計が出る（statusBarStyle: black-translucent）。
    明るい見た目では白い文字が読めるよう、その見た目の濃い色（--ai）で塗る */
-:root { --bar: var(--ai); }
+:root {
+  --bar: var(--ai);
+  /* 画面上端から中身までの高さ。時計の部分があるとき（iPhone のホーム画面アプリ）は、
+     iPhone が時計の下にかけるぼかしを避けるため、さらに少し下げる（時計の部分がなければ 0） */
+  --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 16px));
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) { --bar: var(--surface); }
 }
@@ -437,7 +442,7 @@ html[data-motion="reduce"] .skel {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 40;
-  height: env(safe-area-inset-top);
+  height: var(--top);
   /* 透かし（backdrop-filter）は使わない：iPhone で上の方がぼやけて見えるため */
   background: var(--bar);
   pointer-events: none;

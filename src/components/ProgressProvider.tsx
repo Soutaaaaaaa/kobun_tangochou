@@ -304,7 +304,7 @@ export default function ProgressProvider({
 /** 今日の目標を達成したときに画面の上に出るお祝い */
 function GoalToast({ goal, onClose }: { goal: number; onClose: () => void }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-30 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--top)+64px)] z-30 flex justify-center px-4">
       <button
         role="status"
         onClick={onClose}

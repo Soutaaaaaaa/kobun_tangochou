@@ -10,7 +10,7 @@ export default function AppBar({ title, back, right }: Props) {
   return (
     <>
       <header
-        className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] bg-surface"
+        className="sticky top-[var(--top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] bg-surface"
       >
         <div className="mx-auto flex h-[52px] max-w-[640px] items-center gap-2">
           {back && (

@@ -13,7 +13,7 @@ export default function AuthForm({ mode, action }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const signup = mode === "signup";
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-sm flex-col justify-center gap-6 px-4 py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-var(--top))] max-w-sm flex-col justify-center gap-6 px-4 py-10">
       <div className="text-center">
         <p className="font-word text-4xl font-black tracking-wider">古典学習帳</p>
         <p className="mt-1 text-sm text-muted">{signup ? "アカウントを作成" : "ログイン"}</p>

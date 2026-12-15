@@ -7,7 +7,7 @@ export default function Loading() {
   return (
     <div className="route-loading" role="status" aria-label="読み込み中">
       <div className="route-loading-bar" />
-      <div className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-line bg-surface px-[max(16px,env(safe-area-inset-left))]">
+      <div className="sticky top-[var(--top)] z-10 border-b border-line bg-surface px-[max(16px,env(safe-area-inset-left))]">
         <div className="mx-auto flex h-[52px] max-w-[640px] items-center">
           <span className="skel h-4 w-28" />
         </div>
