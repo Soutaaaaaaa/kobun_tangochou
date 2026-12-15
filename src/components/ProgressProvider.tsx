@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
-import { buzz } from "@/lib/settings";
+import { applyRemoteSettings, buzz, getSettings, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { dayKey, type DayMap } from "@/lib/streak";
 
 /** 1日の目標と毎日の通知（Supabase の kg_prefs。アカウントごと） */
@@ -185,15 +185,67 @@ export default function ProgressProvider({
   /* ---------- 目標と通知 ---------- */
   const [prefs, setPrefs] = useState<KgPrefs | null>(null);
   useEffect(() => {
-    supabase
-      .from("kg_prefs")
-      .select("daily_goal,remind_enabled,remind_min,remind_only_if_needed")
-      .eq("user_id", userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        // 0028 の SQL が未実行でも、ほかの機能は動くよう既定値にする
-        setPrefs(error ? KG_DEFAULT : { ...KG_DEFAULT, ...(data ?? {}) });
-      });
+    let alive = true;
+    const PREF_COLS = "daily_goal,remind_enabled,remind_min,remind_only_if_needed";
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let pending: Settings | null = null;
+
+    const upload = (s: Settings) =>
+      supabase
+        .from("kg_prefs")
+        .upsert({ user_id: userId, settings: s, updated_at: new Date().toISOString() })
+        .then(({ error }) => {
+          if (error) console.error("settings save", error);
+        });
+    const flush = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (pending) upload(pending);
+      pending = null;
+    };
+    // 何度も続けて変えたときは、最後の値だけを少し待ってから保存する
+    const save = (s: Settings) => {
+      pending = s;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, 600);
+    };
+    // ほかの端末で変えた設定を、この画面に戻ってきたときに反映する
+    const pull = async () => {
+      if (document.visibilityState !== "visible" || pending) return;
+      const { data } = await supabase.from("kg_prefs").select("settings").eq("user_id", userId).maybeSingle();
+      if (alive && !pending && data?.settings) applyRemoteSettings(data.settings);
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+
+    (async () => {
+      let { data, error } = await supabase.from("kg_prefs").select(`${PREF_COLS},settings`).eq("user_id", userId).maybeSingle();
+      // 0029 の SQL が未実行（settings 列がない）なら、設定はこの端末だけに保存する
+      const synced = !(error && error.code === "42703");
+      if (!synced) ({ data, error } = await supabase.from("kg_prefs").select(PREF_COLS).eq("user_id", userId).maybeSingle());
+      if (!alive) return;
+      // 0028 の SQL が未実行でも、ほかの機能は動くよう既定値にする
+      const { settings: remote, ...rest } = (data ?? {}) as Partial<KgPrefs> & { settings?: unknown };
+      setPrefs(error ? KG_DEFAULT : { ...KG_DEFAULT, ...rest });
+      if (error || !synced) return;
+      // 読み込み前にこの端末で変えていた／アカウントにまだ無いときは、この端末の設定を保存する
+      if (remote && !settingsChangedBeforeSync()) applyRemoteSettings(remote);
+      else upload(getSettings());
+      setSettingsSaver(save);
+      document.addEventListener("visibilitychange", pull);
+      document.addEventListener("visibilitychange", onHide);
+      window.addEventListener("pagehide", flush);
+    })();
+
+    return () => {
+      alive = false;
+      flush();
+      setSettingsSaver(null);
+      document.removeEventListener("visibilitychange", pull);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [supabase, userId]);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;

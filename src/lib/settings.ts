@@ -4,8 +4,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import { isBookId, type BookId } from "./words";
 
 /**
- * 端末ごとの表示設定（このブラウザの localStorage に保存）。
- * 保存できない環境（プライベートモードなど）では既定値で動く。
+ * 表示・学習の設定。このブラウザの localStorage に置き、ログイン中はアカウント（kg_prefs.settings）にも保存して
+ * どの端末でも同じにする（つなぐのは ProgressProvider）。保存できない環境（プライベートモードなど）では既定値で動く。
  */
 export type Settings = {
   /** 覚え方のコツを表示する */
@@ -49,21 +49,54 @@ const KEY = SETTINGS_KEY;
 let cache: Settings | null = null;
 const listeners = new Set<() => void>();
 
+/** 保存された値（localStorage やアカウント）を、今の形に直す。知らない項目・おかしな値は捨てる */
+export function sanitize(input: unknown): Partial<Settings> {
+  const raw = (input && typeof input === "object" && !Array.isArray(input) ? { ...input } : {}) as Record<string, unknown>;
+  // 以前の「確認する オン／オフ」の設定を引き継ぐ
+  if (raw.resumeMode === undefined && raw.askResume === false) raw.resumeMode = "resume";
+  const out: Partial<Settings> = {};
+  const bools = ["showTips", "includeRelated", "reduceMotion", "autoNext", "haptics"] as const;
+  for (const k of bools) if (typeof raw[k] === "boolean") out[k] = raw[k] as boolean;
+  if (raw.resumeMode === "ask" || raw.resumeMode === "resume" || raw.resumeMode === "fresh") out.resumeMode = raw.resumeMode;
+  if (typeof raw.currentBook === "string" && isBookId(raw.currentBook)) out.currentBook = raw.currentBook;
+  if (THEMES.includes(raw.theme as Theme)) out.theme = raw.theme as Theme;
+  if (FONT_SIZES.includes(raw.fontSize as FontSize)) out.fontSize = raw.fontSize as FontSize;
+  return out;
+}
+
 function read(): Settings {
   if (cache) return cache;
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    // 以前の「確認する オン／オフ」の設定を引き継ぐ
-    if (raw.resumeMode === undefined && raw.askResume === false) raw.resumeMode = "resume";
-    delete raw.askResume;
-    if (!isBookId(raw.currentBook)) delete raw.currentBook;
-    if (!THEMES.includes(raw.theme)) delete raw.theme;
-    if (!FONT_SIZES.includes(raw.fontSize)) delete raw.fontSize;
-    cache = { ...DEFAULTS, ...raw };
+    cache = { ...DEFAULTS, ...sanitize(JSON.parse(localStorage.getItem(KEY) || "{}")) };
   } catch {
     cache = DEFAULTS;
   }
   return cache!;
+}
+
+function write(next: Settings) {
+  cache = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
+/* ---------- アカウントとの同期 ---------- */
+let saver: ((s: Settings) => void) | null = null;
+/** アカウントの設定を読み込む前に、この端末で変えたか */
+let changedBeforeSync = false;
+
+/** 設定が変わるたびに呼ぶ保存処理を登録する（null で外す） */
+export function setSettingsSaver(fn: ((s: Settings) => void) | null) {
+  saver = fn;
+  if (!fn) changedBeforeSync = false;
+}
+/** アカウントの設定を読み込む前に、この端末で設定を変えたか（変えていたら、こちらを優先して保存する） */
+export const settingsChangedBeforeSync = () => changedBeforeSync;
+/** アカウントに保存されていた設定をこの端末に反映する（保存し直しはしない） */
+export function applyRemoteSettings(remote: unknown) {
+  write({ ...DEFAULTS, ...sanitize(remote) });
 }
 
 function subscribe(fn: () => void) {
@@ -95,11 +128,10 @@ export const getSettings = (): Settings => read();
 export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
   const s = useSyncExternalStore(subscribe, read, () => DEFAULTS);
   const set = useCallback((patch: Partial<Settings>) => {
-    cache = { ...read(), ...patch };
-    try {
-      localStorage.setItem(KEY, JSON.stringify(cache));
-    } catch {}
-    listeners.forEach((l) => l());
+    const next = { ...read(), ...patch };
+    write(next);
+    if (saver) saver(next);
+    else changedBeforeSync = true;
   }, []);
   return [s, set];
 }

@@ -19,9 +19,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims はログインの証明（JWT）をこの場で検証する。getUser と違い、毎回 Supabase に問い合わせないので
+  // 画面の切り替えが速い（期限切れのときは getUser と同じく更新する）。
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));

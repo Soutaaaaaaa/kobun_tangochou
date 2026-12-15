@@ -27,10 +27,65 @@ const FONT_OPTS: [FontSize, string, number][] = [
   ["xl", "特大", 19],
 ];
 
+/** 背景が動く見た目 */
+const MOVING: Theme[] = ["yozakura", "yuki", "space"];
+
+/** 見た目の選択肢の一まとまり（「動かない」「動く」） */
+function ThemeGrid({ label, hint, moving, opts, cols, current, onPick }: { label: string; hint: string; moving?: boolean; opts: ThemeOpt[]; cols: string; current: Theme; onPick: (v: Theme) => void }) {
+  return (
+    <div className="grid gap-2">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
+        <span className="flex items-center gap-1.5 font-bold">
+          {moving ? (
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-ai" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" />
+              <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-ai" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+            </svg>
+          )}
+          {label}
+        </span>
+        <span className="text-xs text-muted">{hint}</span>
+      </p>
+      <div role="group" aria-label={label} className={`grid gap-2 ${cols}`}>
+        {opts.map((o) => {
+          const on = current === o.v;
+          return (
+            <button
+              key={o.v}
+              aria-pressed={on}
+              onClick={() => onPick(o.v)}
+              className={`press grid gap-1.5 rounded-xl border-[1.5px] p-1.5 pb-2 text-center text-[13px] ${
+                on ? "border-ai bg-ai-soft font-bold text-ai" : "border-line bg-surface font-medium"
+              }`}
+            >
+              <ThemeSwatch o={o} moving={moving} />
+              <span className="flex items-center justify-center gap-1">
+                {on && (
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 12l5 5L20 7" />
+                  </svg>
+                )}
+                {o.name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** 見た目の見本（小さな画面の絵） */
-function ThemeSwatch({ o }: { o: ThemeOpt }) {
+function ThemeSwatch({ o, moving }: { o: ThemeOpt; moving?: boolean }) {
   return (
     <span aria-hidden className="relative block h-[68px] w-full overflow-hidden rounded-lg border" style={{ background: o.bg, borderColor: o.line }}>
+      {moving && (
+        <span className="absolute right-1 top-1 z-10 rounded-full bg-black/45 px-1.5 py-px text-[9px] font-bold leading-4 text-white">動く</span>
+      )}
       <span className="absolute inset-x-2 top-2 grid gap-1 rounded-md p-1.5" style={{ background: o.surface, boxShadow: "0 1px 3px rgba(0,0,0,.12)" }}>
         <span className="block h-1.5 w-1/2 rounded-full" style={{ background: o.ink, opacity: 0.8 }} />
         <span className="block h-1 w-3/4 rounded-full" style={{ background: o.ink, opacity: 0.3 }} />
@@ -115,31 +170,32 @@ export default function SettingsPage() {
       <AppBar title="設定" back="/" />
       <Page>
         <Group title="見た目" icon={I.paint}>
-          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-5">
-            {THEME_OPTS.map((o) => {
-              const on = settings.theme === o.v;
-              return (
-                <button
-                  key={o.v}
-                  aria-pressed={on}
-                  onClick={() => setSettings({ theme: o.v })}
-                  className={`press grid gap-1.5 rounded-xl border-[1.5px] p-1.5 pb-2 text-center text-[13px] ${
-                    on ? "border-ai bg-ai-soft font-bold text-ai" : "border-line bg-surface font-medium"
-                  }`}
-                >
-                  <ThemeSwatch o={o} />
-                  <span className="flex items-center justify-center gap-1">
-                    {on && (
-                      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                        <path d="M5 12l5 5L20 7" />
-                      </svg>
-                    )}
-                    {o.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <ThemeGrid
+            label="動かない見た目"
+            hint="背景は止まったまま。落ち着いて集中したいときに。"
+            opts={THEME_OPTS.filter((o) => !MOVING.includes(o.v))}
+            cols="grid-cols-3 min-[420px]:grid-cols-4"
+            current={settings.theme}
+            onPick={(v) => setSettings({ theme: v })}
+          />
+          <Divider />
+          <ThemeGrid
+            label="動く見た目"
+            hint="背景がゆっくり動きます。"
+            moving
+            opts={THEME_OPTS.filter((o) => MOVING.includes(o.v))}
+            cols="grid-cols-3"
+            current={settings.theme}
+            onPick={(v) => setSettings({ theme: v })}
+          />
+          {MOVING.includes(settings.theme) && settings.reduceMotion && (
+            <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ai-soft px-3 py-2 text-xs leading-relaxed">
+              <span>「動きを減らす」がオンなので、背景は止まっています。</span>
+              <button onClick={() => setSettings({ reduceMotion: false })} className="press shrink-0 rounded-md bg-surface px-2.5 py-1 font-bold text-ai">
+                動かす
+              </button>
+            </p>
+          )}
           <p className="text-xs leading-relaxed text-muted">{cur.desc}</p>
         </Group>
 
@@ -269,7 +325,7 @@ export default function SettingsPage() {
               設定を初期状態に戻す
             </button>
           )}
-          <p className="px-0.5 text-center text-[11px] text-muted">設定は、この端末のブラウザに保存されます。</p>
+          <p className="px-0.5 text-center text-[11px] text-muted">設定はアカウントに保存され、ログインしたどの端末でも同じになります。</p>
         </section>
       </Page>
     </>
