@@ -256,9 +256,10 @@ html, body {
    背景は z-index: 0、中身は z-index: 1 で重ねる（マイナスの z-index は iPhone で html の箱に切られることがある） */
 .app-clip { overflow-x: clip; position: relative; z-index: 1; }
 /* body を少なくとも画面の高さにする。iPhone では動く背景（position: fixed）が body の箱の下の端までしか
-   描かれず、中身が短い画面（単語カードなど）で画面の下に黒いすき間ができるため */
-body { min-height: 100vh; }
-@supports (height: 100dvh) { body { min-height: 100dvh; } }
+   描かれず、中身が短い画面（単語カードなど）で画面の下に黒いすき間ができるため。
+   iPhone のホーム画面アプリ（時計の部分まで使う設定）では 100vh が時計の部分の高さだけ短いので、その分を足す */
+body { min-height: calc(100vh + env(safe-area-inset-top, 0px)); }
+@supports (height: 100dvh) { body { min-height: calc(100dvh + env(safe-area-inset-top, 0px)); } }
 
 /* clip が使えない古い端末向け（html だけなら縦のスクロールはそのまま） */
 @supports not (overflow-x: clip) { html, body { overflow-x: hidden; } }
