@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { distractors, type QuizDir } from "@/lib/distractors";
 import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type QuizSave } from "@/lib/session-store";
-import { useSettings } from "@/lib/settings";
+import { buzz, useSettings } from "@/lib/settings";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
@@ -31,6 +31,9 @@ type Props = {
 };
 
 type Question = { item: QuizItem; dir: QuizDir; choices: Word[] };
+
+/** 正解したとき自動で次へ進むまでの時間 */
+const AUTO_MS = 900;
 
 const makeQuestions = (items: QuizItem[], format: QuizFormat, dirs?: QuizDir[]): Question[] =>
   items.map((item, k) => {
@@ -63,7 +66,7 @@ function Answer({ w }: { w: Word }) {
 
 export default function Quiz({ items, format, title, recordMode, footer, saveKey, saveHref, resume }: Props) {
   const { record } = useProgress();
-  const [{ showTips, resumeMode }] = useSettings();
+  const [{ showTips, resumeMode, autoNext }] = useSettings();
   const [source, setSource] = useState(() => (resume ? fromSave(resume) : items).filter((x) => quizzable(x.word)));
   const [dirs, setDirs] = useState<QuizDir[] | undefined>(resume?.dirs);
   const questions = useMemo(() => makeQuestions(source, format, dirs), [source, format, dirs]);
@@ -77,8 +80,30 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
   const nextRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (picked !== null) nextRef.current?.focus();
+    if (picked !== null) nextRef.current?.focus({ preventScroll: true });
   }, [picked]);
+
+  // 正解したら少し待って自動で次へ（設定）。中断したときは進めない
+  const autoRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const curN = questions[i]?.item.word.n;
+  useEffect(() => {
+    clearTimeout(autoRef.current);
+    if (!autoNext || paused || picked === null || picked !== curN) return;
+    autoRef.current = setTimeout(() => {
+      setPicked(null);
+      setI((x) => x + 1);
+      window.scrollTo(0, 0);
+    }, AUTO_MS);
+    return () => clearTimeout(autoRef.current);
+  }, [autoNext, paused, picked, curN]);
+
+  // キーボード：1〜4（A〜D）で選ぶ、Enter・スペースで次へ
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 
   const restart = (list: QuizItem[]) => {
     setSource(shuffle(list.filter((x) => quizzable(x.word))));
@@ -91,6 +116,9 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
     setMissed([]);
     window.scrollTo(0, 0);
   };
+
+  // 中断中・結果画面ではキー操作を受け付けない（問題の画面で上書きする）
+  keyRef.current = () => {};
 
   /* ---------- 中断 ---------- */
   if (paused && i < questions.length) {
@@ -197,6 +225,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
     if (answered) return;
     setPicked(n);
     const ok = n === t.n;
+    buzz(ok ? 25 : [60, 50, 60]);
     record(t.n, ok, recordMode);
     const nextScore = score + (ok ? 1 : 0);
     const nextMissed = ok ? missed : [...missed, q.item];
@@ -216,9 +245,23 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       });
   };
   const next = () => {
+    clearTimeout(autoRef.current);
     setPicked(null);
     setI((x) => x + 1);
     window.scrollTo(0, 0);
+  };
+  keyRef.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const k = "1234".indexOf(e.key) >= 0 ? "1234".indexOf(e.key) : "abcd".indexOf(e.key.toLowerCase());
+    if (!answered && k >= 0 && k < q.choices.length) {
+      e.preventDefault();
+      choose(q.choices[k].n);
+    } else if (answered && (e.key === "Enter" || e.key === " ") && document.activeElement !== nextRef.current) {
+      e.preventDefault();
+      next();
+    }
   };
 
   return (
@@ -246,7 +289,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
         </div>
       </div>
 
-      <section className="panel relative grid gap-1.5 overflow-hidden p-5 text-center">
+      <section key={i} className="panel rise relative grid gap-1.5 overflow-hidden p-5 text-center">
         <span className="absolute inset-x-0 top-0 h-1" style={{ background: catOf(t.n).color }} />
         {q.item.reason && (
           <span
@@ -288,15 +331,21 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       <div className="grid gap-2">
         {q.choices.map((o, k) => {
           const isAns = o.n === t.n;
-          const state = answered ? (isAns ? "border-take bg-take-soft" : picked === o.n ? "border-shu bg-shu-soft" : "") : "";
+          const state = answered ? (isAns ? "border-take bg-take-soft pop" : picked === o.n ? "border-shu bg-shu-soft nudge" : "opacity-60") : "hover:border-ai";
           return (
             <button
               key={o.n}
               onClick={() => choose(o.n)}
               disabled={answered}
-              className={`grid min-h-[52px] grid-cols-[1.6em_1fr] items-start gap-2 rounded-xl border-[1.5px] border-line bg-surface px-3.5 py-3 text-left text-ink ${state}`}
+              className={`press grid min-h-[52px] grid-cols-[1.8em_1fr] items-start gap-2 rounded-xl border-[1.5px] border-line bg-surface px-3.5 py-3 text-left text-ink ${state}`}
             >
-              <span className="font-bold tabular-nums text-muted">{"ABCD"[k]}</span>
+              <span
+                className={`mt-px flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold tabular-nums ${
+                  answered && isAns ? "bg-take text-surface" : answered && picked === o.n ? "bg-shu text-surface" : "bg-surface-2 text-muted"
+                }`}
+              >
+                {answered && isAns ? "✓" : answered && picked === o.n ? "✕" : k + 1}
+              </span>
               <span className={q.dir === "m2w" ? "font-word text-xl font-black" : "text-[15px] leading-normal"}>
                 {q.dir === "w2m" ? <Answer w={o} /> : o.word}
                 {answered && (
@@ -326,8 +375,16 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       </p>
       {answered && !right && showTips && <TipBox w={t} className="-mt-2" />}
       {answered && (
-        <button ref={nextRef} className="btn btn-primary" onClick={next}>
+        <button ref={nextRef} className="btn btn-primary relative overflow-hidden" onClick={next}>
           {i + 1 < questions.length ? "次の問題" : "結果を見る"}
+          {autoNext && right && (
+            <span
+              key={i}
+              aria-hidden
+              className="absolute inset-x-0 bottom-0 h-1 origin-left"
+              style={{ animation: `drain ${AUTO_MS}ms linear forwards`, background: "color-mix(in srgb, var(--surface) 55%, transparent)" }}
+            />
+          )}
         </button>
       )}
       {/* 答えた後：意味が近い単語（下にスクロールすると見える） */}

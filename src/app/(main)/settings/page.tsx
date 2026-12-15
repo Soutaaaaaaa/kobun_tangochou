@@ -1,33 +1,47 @@
 "use client";
 
+import { useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
-import { useSettings, type ResumeMode, type Theme } from "@/lib/settings";
+import { DEFAULTS, buzz, useSettings, type FontSize, type ResumeMode, type Theme } from "@/lib/settings";
 
-/** 見た目の選択肢（小さな見本の色つき） */
-const THEME_OPTS: [Theme, string, string, string][] = [
-  ["system", "端末に合わせる", "linear-gradient(135deg,#eef1f6 50%,#11141b 50%)", "#264579"],
-  ["light", "ライト", "#eef1f6", "#264579"],
-  ["dark", "ダーク", "#11141b", "#86a5dc"],
-  ["space", "宇宙", "radial-gradient(1px 1px at 6px 7px,#fff,transparent),radial-gradient(1px 1px at 19px 15px,#cdd8ff,transparent),radial-gradient(1px 1px at 12px 22px,#fff,transparent),#0a0e1c", "#9fb6ff"],
+/** 見た目の選択肢：見本に使う色（地・面・主色・文字）と説明 */
+type ThemeOpt = { v: Theme; name: string; desc: string; bg: string; surface: string; ai: string; ink: string; line: string };
+const THEME_OPTS: ThemeOpt[] = [
+  { v: "system", name: "端末に合わせる", desc: "端末のライト／ダークの設定に合わせて切り替わります。", bg: "linear-gradient(135deg,#eef1f6 50%,#11141b 50%)", surface: "#ffffff", ai: "#264579", ink: "#1a2132", line: "#d8dde8" },
+  { v: "light", name: "ライト", desc: "藍・朱・若竹の、いちばん標準の見た目です。", bg: "#eef1f6", surface: "#ffffff", ai: "#264579", ink: "#1a2132", line: "#d8dde8" },
+  { v: "dark", name: "ダーク", desc: "暗い部屋でもまぶしくない、落ち着いた暗い見た目です。", bg: "#11141b", surface: "#1a1f29", ai: "#86a5dc", ink: "#e5e8ef", line: "#2b3240" },
+  { v: "washi", name: "和紙", desc: "生成りの紙に墨と紺。あたたかく、長時間でも目が疲れにくい見た目です。", bg: "#f1e9da", surface: "#fbf7ef", ai: "#2f4a6d", ink: "#2b2418", line: "#e0d4bd" },
+  { v: "sakura", name: "桜", desc: "うす紅の地に紅梅色。背景に花びらがうっすら散ります。", bg: "#fbeff2", surface: "#ffffff", ai: "#c0437a", ink: "#3a2229", line: "#f0d5dc" },
+  { v: "matcha", name: "抹茶", desc: "若草色の地に深い緑。すっきりと落ち着いた見た目です。", bg: "#ecf0e3", surface: "#fbfcf7", ai: "#4a7a2c", ink: "#1f2a1c", line: "#d4ddc5" },
+  { v: "sumi", name: "墨", desc: "真っ黒の地に金色。有機ELの画面では電池の持ちがよくなります。", bg: "#000000", surface: "#111113", ai: "#d8b46a", ink: "#efede8", line: "#2a2a2d" },
+  { v: "space", name: "宇宙", desc: "夜空の紺色に、星雲と星がゆっくり動きます（「動きを減らす」で止まります）。", bg: "radial-gradient(1px 1px at 8px 9px,#fff,transparent),radial-gradient(1px 1px at 40px 22px,#cdd8ff,transparent),radial-gradient(1px 1px at 22px 34px,#fff,transparent),radial-gradient(60% 70% at 80% 20%,#3a2a6a,transparent),#0a0e1c", surface: "#131a2e", ai: "#9fb6ff", ink: "#e4e8f6", line: "#253050" },
 ];
 
-function Toggle({
-  id,
-  label,
-  desc,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  desc: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
+const FONT_OPTS: [FontSize, string, number][] = [
+  ["s", "小", 13],
+  ["m", "標準", 15],
+  ["l", "大", 17],
+  ["xl", "特大", 19],
+];
+
+/** 見た目の見本（小さな画面の絵） */
+function ThemeSwatch({ o }: { o: ThemeOpt }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4">
+    <span aria-hidden className="relative block h-[68px] w-full overflow-hidden rounded-lg border" style={{ background: o.bg, borderColor: o.line }}>
+      <span className="absolute inset-x-2 top-2 grid gap-1 rounded-md p-1.5" style={{ background: o.surface, boxShadow: "0 1px 3px rgba(0,0,0,.12)" }}>
+        <span className="block h-1.5 w-1/2 rounded-full" style={{ background: o.ink, opacity: 0.8 }} />
+        <span className="block h-1 w-3/4 rounded-full" style={{ background: o.ink, opacity: 0.3 }} />
+      </span>
+      <span className="absolute bottom-2 left-2 right-2 h-3 rounded" style={{ background: o.ai }} />
+    </span>
+  );
+}
+
+function Toggle({ id, label, desc, checked, onChange }: { id: string; label: string; desc: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-start justify-between gap-4 py-1">
       <span className="grid gap-0.5 text-sm">
-        <span className="font-medium">{label}</span>
+        <span className="font-bold">{label}</span>
         <span className="text-xs leading-relaxed text-muted">{desc}</span>
       </span>
       <input type="checkbox" role="switch" id={id} className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -39,45 +53,130 @@ function Toggle({
   );
 }
 
+function Group({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-2">
+      <h2 className="section-label flex items-center gap-1.5">
+        <span className="text-ai">{icon}</span>
+        {title}
+      </h2>
+      <div className="panel grid gap-3 p-4">{children}</div>
+    </section>
+  );
+}
+
+const Divider = () => <hr className="border-line" />;
+
+const I = {
+  paint: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="13.5" cy="6.5" r="1.5" />
+      <circle cx="17.5" cy="10.5" r="1.5" />
+      <circle cx="8.5" cy="7.5" r="1.5" />
+      <circle cx="6.5" cy="12.5" r="1.5" />
+      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.1 0 5.6-2.5 5.6-5.6C21.6 6 17.3 2 12 2z" />
+    </svg>
+  ),
+  text: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7V4h16v3M9 20h6M12 4v16" />
+    </svg>
+  ),
+  book: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+    </svg>
+  ),
+  quiz: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 11l3 3L22 4" />
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+    </svg>
+  ),
+};
+
 export default function SettingsPage() {
   const [settings, setSettings] = useSettings();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const cur = THEME_OPTS.find((o) => o.v === settings.theme) ?? THEME_OPTS[0];
+
   return (
     <>
       <AppBar title="設定" back="/" />
       <Page>
-        <p className="flex items-center gap-2 rounded-lg border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
-          <span className="rounded bg-shu-soft px-1.5 py-0.5 text-[11px] font-bold text-shu">WIP</span>
-          設定画面は作成中です。項目はこれから増えます。
-        </p>
-
-        <section className="panel grid gap-3 p-4">
-          <h2 className="font-bold">見た目</h2>
-          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2">
-            {THEME_OPTS.map(([v, l, bg, dot]) => (
-              <button
-                key={v}
-                aria-pressed={settings.theme === v}
-                onClick={() => setSettings({ theme: v })}
-                className="seg-btn flex min-h-[48px] items-center gap-2.5 rounded-xl px-3 text-left"
-              >
-                <span aria-hidden className="relative h-7 w-7 shrink-0 rounded-full border border-line" style={{ background: bg }}>
-                  <span className="absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full" style={{ background: dot }} />
-                </span>
-                {l}
-              </button>
-            ))}
+        <Group title="見た目" icon={I.paint}>
+          <div role="group" aria-label="見た目" className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
+            {THEME_OPTS.map((o) => {
+              const on = settings.theme === o.v;
+              return (
+                <button
+                  key={o.v}
+                  aria-pressed={on}
+                  onClick={() => setSettings({ theme: o.v })}
+                  className={`press grid gap-1.5 rounded-xl border-[1.5px] p-1.5 pb-2 text-center text-[13px] ${
+                    on ? "border-ai bg-ai-soft font-bold text-ai" : "border-line bg-surface font-medium"
+                  }`}
+                >
+                  <ThemeSwatch o={o} />
+                  <span className="flex items-center justify-center gap-1">
+                    {on && (
+                      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M5 12l5 5L20 7" />
+                      </svg>
+                    )}
+                    {o.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <p className="text-xs leading-relaxed text-muted">
-            {settings.theme === "space"
-              ? "夜空の紺色に、星雲と星がゆっくり動く見た目です（端末で「視差効果を減らす」をオンにすると止まります）。"
-              : settings.theme === "system"
-                ? "端末のライト／ダークの設定に合わせて切り替わります。"
-                : "端末の設定にかかわらず、いつもこの見た目で表示します。"}
-          </p>
-        </section>
+          <p className="text-xs leading-relaxed text-muted">{cur.desc}</p>
+        </Group>
 
-        <section className="panel grid gap-3 p-4">
-          <h2 className="font-bold">学習</h2>
+        <Group title="表示" icon={I.text}>
+          <div className="grid gap-2">
+            <span className="grid gap-0.5 text-sm">
+              <span className="font-bold">文字の大きさ</span>
+              <span className="text-xs leading-relaxed text-muted">画面全体の文字やボタンの大きさを変えます。</span>
+            </span>
+            <div role="group" aria-label="文字の大きさ" className="grid grid-cols-4 gap-1.5">
+              {FONT_OPTS.map(([v, l, px]) => (
+                <button
+                  key={v}
+                  aria-pressed={settings.fontSize === v}
+                  className="seg-btn flex min-h-[52px] flex-col items-center justify-center rounded-xl px-1 leading-tight"
+                  onClick={() => setSettings({ fontSize: v })}
+                >
+                  <span className="font-word font-black" style={{ fontSize: px + 3 }}>
+                    あ
+                  </span>
+                  <span className="text-[11px]">{l}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <Divider />
+          <Toggle
+            id="reduce-motion"
+            label="動きを減らす"
+            desc="画面の切り替えや背景のアニメーションを止めます。端末の「視差効果を減らす」がオンなら、こちらがオフでも止まります。"
+            checked={settings.reduceMotion}
+            onChange={(v) => setSettings({ reduceMotion: v })}
+          />
+          <Divider />
+          <Toggle
+            id="haptics"
+            label="振動"
+            desc="クイズやタイムアタックで、正解・不正解のときに端末を短く振動させます（対応している端末だけ。iPhone のブラウザは非対応）。"
+            checked={settings.haptics}
+            onChange={(v) => {
+              setSettings({ haptics: v });
+              if (v) setTimeout(() => buzz(30), 0);
+            }}
+          />
+        </Group>
+
+        <Group title="学習" icon={I.book}>
           <Toggle
             id="show-tips"
             label="覚え方のコツを表示"
@@ -85,10 +184,10 @@ export default function SettingsPage() {
             checked={settings.showTips}
             onChange={(v) => setSettings({ showTips: v })}
           />
-          <hr className="border-line" />
+          <Divider />
           <div className="grid gap-2">
             <span className="grid gap-0.5 text-sm">
-              <span className="font-medium">中断した学習を開いたとき</span>
+              <span className="font-bold">中断した学習を開いたとき</span>
               <span className="text-xs leading-relaxed text-muted">中断した単語カード・クイズ・今日の復習を、もう一度開いたときの動きを選びます。</span>
             </span>
             <div role="group" aria-label="中断した学習を開いたとき" className="grid grid-cols-3 gap-1.5">
@@ -99,12 +198,7 @@ export default function SettingsPage() {
                   ["fresh", "最初から"],
                 ] as [ResumeMode, string][]
               ).map(([v, l]) => (
-                <button
-                  key={v}
-                  aria-pressed={settings.resumeMode === v}
-                  className="seg-btn flex min-h-[44px] items-center justify-center px-2"
-                  onClick={() => setSettings({ resumeMode: v })}
-                >
+                <button key={v} aria-pressed={settings.resumeMode === v} className="seg-btn flex min-h-[44px] items-center justify-center px-2" onClick={() => setSettings({ resumeMode: v })}>
                   {l}
                 </button>
               ))}
@@ -117,9 +211,52 @@ export default function SettingsPage() {
                   : "中断した続きは使わず、いつも最初から始めます（トップの「中断中の学習」も表示しません）。"}
             </p>
           </div>
-        </section>
+        </Group>
 
-        <p className="px-0.5 text-[11px] text-muted">設定は、この端末のブラウザに保存されます。</p>
+        <Group title="クイズ" icon={I.quiz}>
+          <Toggle
+            id="auto-next"
+            label="正解したら自動で次へ"
+            desc="正解のときは少し待ってから次の問題へ進みます。間違えたときは、解説を読めるように止まります。"
+            checked={settings.autoNext}
+            onChange={(v) => setSettings({ autoNext: v })}
+          />
+          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
+            キーボードがあるときは、<kbd className="rounded border border-line bg-surface px-1 font-bold">1</kbd>〜<kbd className="rounded border border-line bg-surface px-1 font-bold">4</kbd> で選択肢を選び、
+            <kbd className="rounded border border-line bg-surface px-1 font-bold">Enter</kbd> で次の問題へ進めます。
+          </p>
+        </Group>
+
+        <section className="grid gap-2 pt-2">
+          {confirmReset ? (
+            <div className="panel grid gap-2 p-4 text-center">
+              <p className="text-sm font-bold">見た目・表示・学習・クイズの設定を初期状態に戻しますか？</p>
+              <p className="text-xs text-muted">学習記録と、選んでいる単語帳はそのままです。</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn" onClick={() => setConfirmReset(false)}>
+                  やめる
+                </button>
+                <button
+                  className="btn border-shu bg-shu-soft text-shu hover:bg-shu-soft"
+                  onClick={() => {
+                    const { currentBook, includeRelated, ...rest } = DEFAULTS;
+                    void currentBook;
+                    void includeRelated;
+                    setSettings(rest);
+                    setConfirmReset(false);
+                  }}
+                >
+                  初期状態に戻す
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn text-muted" onClick={() => setConfirmReset(true)}>
+              設定を初期状態に戻す
+            </button>
+          )}
+          <p className="px-0.5 text-center text-[11px] text-muted">設定は、この端末のブラウザに保存されます。</p>
+        </section>
       </Page>
     </>
   );

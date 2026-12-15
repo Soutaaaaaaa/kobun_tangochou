@@ -6,7 +6,7 @@ import { useProgress } from "@/components/ProgressProvider";
 import { judgeAnswer, normalize } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
-import { useSettings } from "@/lib/settings";
+import { buzz, useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
 import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
 import { createClient } from "@/lib/supabase/client";
@@ -345,7 +345,7 @@ function Game({
     if (exploded || ended.current) return;
     ended.current = true;
     setExploded(true);
-    if (typeof navigator !== "undefined") navigator.vibrate?.([80, 40, 200]);
+    buzz([80, 40, 200]);
     const missed = w.means.filter((_, i) => !found.has(i));
     const timeMs = Date.now() - startedAt.current;
     endTimer.current = setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()], timeMs }), 1400);
@@ -381,7 +381,7 @@ function Game({
     wrongs.current.set(w.n, rec);
     setDeadline((d) => d - L.penalty * 1000);
     setShake((s) => s + 1);
-    navigator.vibrate?.(60);
+    buzz(60);
   };
 
   const submit = (input: string) => {

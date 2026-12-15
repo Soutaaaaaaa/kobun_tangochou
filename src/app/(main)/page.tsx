@@ -70,7 +70,7 @@ export default function Home() {
         <WordSearch book={book} />
         {paused.length > 0 && resumeMode !== "fresh" && (
           <section className="grid gap-1.5">
-            <h2 className="px-0.5 text-[13px] font-bold text-muted">中断中の学習</h2>
+            <h2 className="section-label">中断中の学習</h2>
             <div className="panel overflow-hidden">
               {paused.map((s) => (
                 <div key={s.key} className="flex items-center gap-2 border-t border-line px-3.5 py-2.5 first:border-t-0">
@@ -100,37 +100,41 @@ export default function Home() {
             </div>
           </section>
         )}
-        <section className="panel grid gap-3 p-4">
-          <span className="text-xs font-bold text-muted">{bookName}</span>
-          <div className="-mt-1 flex flex-wrap items-baseline justify-between gap-3">
-            <div className="font-word text-[34px] font-black leading-none tabular-nums">
-              {loading ? "–" : known}
-              <small className="ml-1 font-body text-sm font-medium text-muted">/ {total} 語 覚えた</small>
+        <section className="panel grid gap-4 p-4">
+          <div className="flex items-center gap-4">
+            <ProgressRing value={loading ? 0 : known / total} />
+            <div className="grid min-w-0 flex-1 gap-1">
+              <span className="truncate text-xs font-bold text-muted">{bookName}</span>
+              <div className="font-word text-[32px] font-black leading-none tabular-nums">
+                {loading ? "–" : known}
+                <small className="ml-1 font-body text-sm font-medium text-muted">/ {total} 語</small>
+              </div>
+              <span className="text-xs text-muted">
+                覚えた語<span className="mx-1.5 text-line">|</span>最終学習 {ago(lastStudied)}
+              </span>
             </div>
-            <span className="text-[13px] text-muted">最終学習 {ago(lastStudied)}</span>
           </div>
-          <div className="meter">
-            <i style={{ width: `${(known / total) * 100}%` }} />
-          </div>
-          <Link href="/review" className="btn btn-primary min-h-[52px] text-[15px]">
-            今日の復習（{REVIEW_SIZE}問）
+          <Link href="/review" className="btn btn-primary min-h-[54px] justify-between rounded-2xl px-4 text-[15px]">
+            <span className="flex items-center gap-2.5">
+              <Icon.refresh />
+              今日の復習
+            </span>
+            <span className="flex items-center gap-1 text-[13px] font-medium opacity-85">
+              {REVIEW_SIZE}問
+              <Icon.chev />
+            </span>
           </Link>
-          <div className="grid grid-cols-2 gap-2">
-            <Link href="/random" className="btn">
-              範囲を選んでランダム出題
-            </Link>
-            <Link href="/weak" className="btn">
-              苦手リスト（{weak}語）
-            </Link>
+          <div className="home-tiles grid grid-cols-2 gap-2">
+            <Tile href="/random" icon={<Icon.dice />} label="ランダム出題" sub="範囲を選んで" />
+            <Tile href="/weak" icon={<Icon.flag />} label="苦手リスト" sub={loading ? "–" : `${weak}語`} tone="shu" />
+            <Tile href="/timeattack" icon={<span aria-hidden className="text-lg leading-none">💣</span>} label="タイムアタック" sub="時間内に答える" />
+            <Tile href="/calendar" icon={<Icon.cal />} label="カレンダー" sub="学習の記録" />
           </div>
-          <Link href="/timeattack" className="btn gap-1.5">
-            <span aria-hidden>💣</span>タイムアタック
-          </Link>
         </section>
 
         {/* 単語帳（ready: false のものは工事中） */}
         <section className="grid gap-1.5">
-          <h2 className="px-0.5 text-[13px] font-bold text-muted">単語帳</h2>
+          <h2 className="section-label">単語帳</h2>
           <div className="grid grid-cols-2 gap-2">
             {BOOKS.map((b) =>
               b.ready ? (
@@ -141,14 +145,14 @@ export default function Home() {
                     setSettings({ currentBook: b.id as BookId });
                     document.getElementById("sections")?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className={`panel relative grid content-between gap-2 p-3 text-left ${
-                    book === b.id ? "border-[1.5px] border-ai" : ""
+                  className={`panel press relative grid content-between gap-2 p-3 text-left ${
+                    book === b.id ? "border-[1.5px] border-ai bg-ai-soft" : "hover:bg-surface-2"
                   }`}
                   aria-pressed={book === b.id}
                 >
                   <span className="grid gap-0.5">
                     <b className="font-word text-[15px] font-black leading-tight">{b.name}</b>
-                    <span className="text-[11px] text-muted">{book === b.id ? "学習中" : b.sub}</span>
+                    <span className={`text-[11px] ${book === b.id ? "font-bold text-ai" : "text-muted"}`}>{book === b.id ? "● 学習中" : b.sub}</span>
                   </span>
                   <span className="grid gap-1">
                     <span className="text-[11px] tabular-nums text-muted">
@@ -238,3 +242,87 @@ export default function Home() {
     </>
   );
 }
+
+function ProgressRing({ value }: { value: number }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const pct = Math.round(value * 100);
+  return (
+    <div className="relative h-[68px] w-[68px] shrink-0" role="img" aria-label={`達成率 ${pct}%`}>
+      <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--line)" strokeOpacity=".6" strokeWidth="7" />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke="var(--take)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - value)}
+          style={{ transition: "stroke-dashoffset .6s ease" }}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[13px] font-bold tabular-nums">
+        {pct}
+        <small className="text-[9px] text-muted">%</small>
+      </span>
+    </div>
+  );
+}
+
+function Tile({ href, icon, label, sub, tone = "ai" }: { href: string; icon: React.ReactNode; label: string; sub: string; tone?: "ai" | "shu" }) {
+  return (
+    <Link href={href} className="press flex min-h-[60px] items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 hover:bg-surface-2">
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone === "shu" ? "bg-shu-soft text-shu" : "bg-ai-soft text-ai"}`}
+      >
+        {icon}
+      </span>
+      <span className="grid min-w-0 leading-tight">
+        <b className="text-[13.5px] tracking-tight">{label}</b>
+        <span className="truncate text-[11px] tabular-nums text-muted">{sub}</span>
+      </span>
+    </Link>
+  );
+}
+
+const svg = (d: React.ReactNode, cls = "h-5 w-5") => {
+  const C = () => (
+    <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {d}
+    </svg>
+  );
+  return C;
+};
+const Icon = {
+  refresh: svg(
+    <>
+      <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+      <path d="M21 3v5h-5" />
+    </>,
+  ),
+  chev: svg(<path d="M9 18l6-6-6-6" />, "h-4 w-4"),
+  dice: svg(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" />
+      <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" />
+      <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" />
+      <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" />
+    </>,
+  ),
+  flag: svg(
+    <>
+      <path d="M4 22V4" />
+      <path d="M4 4h12l-2 4 2 4H4" />
+    </>,
+  ),
+  cal: svg(
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </>,
+  ),
+};

@@ -48,7 +48,7 @@ export default function StreakCard() {
           })}
         </div>
         <p className="text-[11px] text-muted">
-          最長 {s.best}日・学習した日 {s.totalDays}日　<span className="font-bold text-ai">カレンダー →</span>
+          最長 {s.best}日・学習した日 {s.totalDays}日　<span className="whitespace-nowrap font-bold text-ai">カレンダー →</span>
         </p>
       </div>
     </Link>

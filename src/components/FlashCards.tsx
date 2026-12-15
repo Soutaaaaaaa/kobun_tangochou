@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type CardSave } from "@/lib/session-store";
-import { useSettings } from "@/lib/settings";
+import { buzz, useSettings } from "@/lib/settings";
 import { similarWords } from "@/lib/similar";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
@@ -189,6 +189,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
           ng: nextNg.map((x) => x.n),
           badges,
         });
+      buzz(isOk ? 15 : 30);
       const el = cardRef.current;
       if (el) {
         const dir = isOk ? -1 : 1;

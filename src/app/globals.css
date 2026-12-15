@@ -48,6 +48,56 @@
   --heat-1: #2c2a52; --heat-2: #4b3f86; --heat-3: #7b63c8; --heat-4: #b49bff;
   color-scheme: dark;
 }
+/* 和紙：生成りの紙に墨と紺。あたたかく目にやさしい */
+:root[data-theme="washi"] {
+  --bg: #f1e9da; --surface: #fbf7ef; --surface-2: #f5eee1; --ink: #2b2418; --muted: #6e6350; --line: #e0d4bd;
+  --ai: #2f4a6d; --ai-soft: #e4e4dc; --shu: #b5432a; --shu-soft: #f5e0d4; --take: #4c7a36; --take-soft: #e3ecd4;
+  --c1: #2f4a6d; --c2: #7a4f7f; --c3: #9a6a1c; --c4: #3c6f62; --c5: #94433f;
+  --shadow: 0 1px 2px rgba(70,50,20,.08), 0 8px 24px rgba(70,50,20,.08);
+  --flame-off-1: #cfc4ae; --flame-off-2: #ddd3bf; --flame-off-3: #ebe3d2;
+  color-scheme: light;
+}
+/* 桜：うす紅の地に紅梅色。花びらをうっすら散らす */
+:root[data-theme="sakura"] {
+  --bg: #fbeff2; --surface: #ffffff; --surface-2: #fdf5f7; --ink: #3a2229; --muted: #87646e; --line: #f0d5dc;
+  --ai: #c0437a; --ai-soft: #fbe2ec; --shu: #d6542a; --shu-soft: #fbe4da; --take: #3b8a5c; --take-soft: #e0f1e6;
+  --c1: #c0437a; --c2: #8a55b0; --c3: #b07a20; --c4: #2f8a80; --c5: #d0506a;
+  --shadow: 0 1px 2px rgba(120,40,70,.06), 0 8px 24px rgba(120,40,70,.08);
+  --flame-off-1: #e6cbd3; --flame-off-2: #efdbe1; --flame-off-3: #f7ecef;
+  --heat-1: #fbdbe5; --heat-2: #f4a9c0; --heat-3: #e0709a; --heat-4: #c0437a;
+  color-scheme: light;
+}
+/* 抹茶：若草の地に深い緑。正解は青緑にして主色と見分ける */
+:root[data-theme="matcha"] {
+  --bg: #ecf0e3; --surface: #fbfcf7; --surface-2: #f2f5ea; --ink: #1f2a1c; --muted: #5c6956; --line: #d4ddc5;
+  --ai: #4a7a2c; --ai-soft: #e2ecd3; --shu: #c0462e; --shu-soft: #f6e1d9; --take: #237a72; --take-soft: #d9eeea;
+  --c1: #4a7a2c; --c2: #6c5a96; --c3: #a0741c; --c4: #237a72; --c5: #a14a52;
+  --shadow: 0 1px 2px rgba(40,60,20,.07), 0 8px 24px rgba(40,60,20,.08);
+  --flame-off-1: #c8d1bb; --flame-off-2: #d8dfcc; --flame-off-3: #e8eddf;
+  --heat-1: #dfeccb; --heat-2: #b4d28a; --heat-3: #7fae4a; --heat-4: #4a7a2c;
+  color-scheme: light;
+}
+/* 墨：真っ黒の地に金。有機ELの画面で電池にやさしい */
+:root[data-theme="sumi"] {
+  --bg: #000000; --surface: #111113; --surface-2: #0a0a0b; --ink: #efede8; --muted: #9c9a94; --line: #2a2a2d;
+  --ai: #d8b46a; --ai-soft: #2a2417; --shu: #ff7a66; --shu-soft: #35181399; --take: #7fcf95; --take-soft: #13291b;
+  --c1: #d8b46a; --c2: #b79cdb; --c3: #e3a65a; --c4: #6cc4b9; --c5: #e98aa2;
+  --shadow: 0 0 0 1px rgba(255,255,255,.04), 0 8px 24px rgba(0,0,0,.6);
+  --flame-off-1: #34342f; --flame-off-2: #45443e; --flame-off-3: #57554d;
+  --heat-1: #3a2e16; --heat-2: #6b5222; --heat-3: #a8802f; --heat-4: #e8c272;
+  color-scheme: dark;
+}
+:root[data-theme="washi"] body {
+  background-image:
+    radial-gradient(rgba(120,90,40,.05) 1px, transparent 1.2px),
+    radial-gradient(rgba(120,90,40,.035) 1px, transparent 1.2px);
+  background-size: 7px 7px, 11px 11px;
+  background-position: 0 0, 3px 5px;
+}
+:root[data-theme="sakura"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23f2b8c9' fill-opacity='.35'%3E%3Cpath d='M40 30c6-10 18-6 16 4-2 8-12 10-16 4-4 6-14 4-16-4-2-10 10-14 16-4z'/%3E%3Cpath transform='rotate(40 160 120)' d='M160 116c5-8 15-5 13 3-2 7-10 8-13 3-3 5-11 4-13-3-2-8 8-11 13-3z'/%3E%3Cpath transform='rotate(-25 80 180)' d='M80 177c4-6 11-4 10 2-1 5-8 6-10 2-2 4-9 3-10-2-1-6 6-8 10-2z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
 :root[data-theme="space"] .space-sky { display: block; }
 .space-sky { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .space-sky > i { position: absolute; inset: 0; display: block; background-repeat: repeat; will-change: transform, opacity; }
@@ -143,19 +193,41 @@ button:disabled { cursor: default; }
 
 @layer components {
   .btn {
-    @apply flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 py-2.5 text-sm font-bold text-ink disabled:opacity-45;
+    @apply flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-bold text-ink transition-[transform,background-color,border-color] duration-150 hover:bg-surface-2 active:scale-[.97] disabled:opacity-45 disabled:active:scale-100;
   }
-  .btn-primary { @apply border-ai bg-ai text-surface; }
-  .panel { @apply rounded-[14px] bg-surface shadow-card; }
+  .btn-primary { @apply border-ai bg-ai text-surface hover:bg-ai hover:brightness-110; }
+  .panel { @apply rounded-2xl border bg-surface shadow-card; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
+  .section-label { @apply px-1 text-[12px] font-bold tracking-wider text-muted; }
   .meter { @apply h-2 overflow-hidden rounded-full border border-line bg-surface-2; }
   .meter > i { @apply block h-full rounded-full bg-take transition-[width] duration-300; }
   .chip-dot::before { content: ""; @apply mr-1.5 inline-block h-2 w-2 rounded-[2px] align-[1px]; background: var(--cc); }
   .input {
     @apply w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base text-ink outline-none focus:border-ai;
   }
-  .seg-btn { @apply rounded-full border-[1.5px] border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium; }
+  .seg-btn { @apply rounded-full border-[1.5px] border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium transition-[transform,background-color,border-color] duration-150 active:scale-[.97]; }
   .seg-btn[aria-pressed="true"] { @apply border-ai bg-ai-soft font-bold text-ai; }
 }
+
+/* 文字の大きさ（設定）：画面全体をまとめて拡大・縮小する */
+html[data-fs="s"] body { zoom: .92; }
+html[data-fs="l"] body { zoom: 1.1; }
+html[data-fs="xl"] body { zoom: 1.22; }
+/* 大きい文字では、トップの4つのボタンを1列にする（文字が折り返さないように） */
+html[data-fs="l"] .home-tiles, html[data-fs="xl"] .home-tiles { grid-template-columns: 1fr; }
+
+/* 押したときに少し沈む（動きを減らす設定では止まる） */
+.press { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
+.press:active:not(:disabled) { transform: scale(.97); }
+
+/* 出てくるときにふわっと */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .28s ease both; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+.pop { animation: pop .3s ease; }
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+.nudge { animation: nudge .3s ease; }
+/* 自動で次へ：残り時間のバー */
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 @keyframes flame-flicker {
   0%, 100% { transform: scale(1, 1) skewX(0deg); }
@@ -167,6 +239,12 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+/* 設定の「動きを減らす」 */
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
+  transition-duration: 0s !important; animation-duration: 0s !important;
+}
+html[data-motion="reduce"] .space-sky > i { animation: none !important; }
+html[data-motion="reduce"] .sky-shoot { display: none !important; }
 
 /* タイムアタック（爆弾） */
 @keyframes ta-spark { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .75; } }

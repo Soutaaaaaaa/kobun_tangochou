@@ -5,7 +5,7 @@ import ViewportFix from "@/components/ViewportFix";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 /** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
-const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("kobun-settings")||"{}").theme;if(t==="light"||t==="dark"||t==="space")document.documentElement.dataset.theme=t}catch(e){}`;
+const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("kobun-settings")||"{}"),d=document.documentElement.dataset;if(["light","dark","space","washi","sakura","matcha","sumi"].indexOf(s.theme)>=0)d.theme=s.theme;if(["s","l","xl"].indexOf(s.fontSize)>=0)d.fs=s.fontSize;if(s.reduceMotion)d.motion="reduce"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "古典学習帳",

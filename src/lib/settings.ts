@@ -16,13 +16,33 @@ export type Settings = {
   currentBook: BookId;
   /** 古文単語315：関連語（関・同・反・類）もカードやクイズに出す */
   includeRelated: boolean;
-  /** 見た目：system＝端末に合わせる、light、dark、space＝宇宙 */
+  /** 見た目：system＝端末に合わせる、light、dark、space＝宇宙、washi＝和紙、sakura＝桜、matcha＝抹茶、sumi＝墨 */
   theme: Theme;
+  /** 文字の大きさ（画面全体の拡大率） */
+  fontSize: FontSize;
+  /** アニメーションを減らす（端末の設定とは別に、このアプリだけ止める） */
+  reduceMotion: boolean;
+  /** クイズ：正解したら少し待って自動で次の問題へ */
+  autoNext: boolean;
+  /** 正解・不正解で端末を振動させる（対応端末のみ） */
+  haptics: boolean;
 };
-export type Theme = "system" | "light" | "dark" | "space";
-export const THEMES: Theme[] = ["system", "light", "dark", "space"];
+export type Theme = "system" | "light" | "dark" | "space" | "washi" | "sakura" | "matcha" | "sumi";
+export const THEMES: Theme[] = ["system", "light", "dark", "space", "washi", "sakura", "matcha", "sumi"];
+export type FontSize = "s" | "m" | "l" | "xl";
+export const FONT_SIZES: FontSize[] = ["s", "m", "l", "xl"];
 export type ResumeMode = "ask" | "resume" | "fresh";
-const DEFAULTS: Settings = { showTips: true, resumeMode: "ask", currentBook: "kobun400", includeRelated: false, theme: "system" };
+export const DEFAULTS: Settings = {
+  showTips: true,
+  resumeMode: "ask",
+  currentBook: "kobun400",
+  includeRelated: false,
+  theme: "system",
+  fontSize: "m",
+  reduceMotion: false,
+  autoNext: false,
+  haptics: true,
+};
 export const SETTINGS_KEY = "kobun-settings";
 const KEY = SETTINGS_KEY;
 
@@ -38,6 +58,7 @@ function read(): Settings {
     delete raw.askResume;
     if (!isBookId(raw.currentBook)) delete raw.currentBook;
     if (!THEMES.includes(raw.theme)) delete raw.theme;
+    if (!FONT_SIZES.includes(raw.fontSize)) delete raw.fontSize;
     cache = { ...DEFAULTS, ...raw };
   } catch {
     cache = DEFAULTS;
@@ -58,6 +79,14 @@ function subscribe(fn: () => void) {
     listeners.delete(fn);
     window.removeEventListener("storage", onStorage);
   };
+}
+
+/** 振動（設定でオフのとき・対応していない端末では何もしない） */
+export function buzz(pattern: number | number[]) {
+  if (!read().haptics) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {}
 }
 
 /** フックの外（useEffect の中など）で今の設定を読む */
