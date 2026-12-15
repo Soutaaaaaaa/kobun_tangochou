@@ -427,19 +427,18 @@ html[data-motion="reduce"] .skel {
    明るい見た目では白い文字が読めるよう、その見た目の濃い色（--ai）で塗る */
 :root { --bar: var(--ai); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { --bar: color-mix(in srgb, var(--surface) 86%, transparent); }
+  :root:not([data-theme]) { --bar: var(--surface); }
 }
 :root[data-theme="dark"],
 :root[data-theme="space"],
-:root[data-theme="yozakura"] { --bar: color-mix(in srgb, var(--surface) 86%, transparent); }
+:root[data-theme="yozakura"] { --bar: var(--surface); }
 :root[data-theme="sumi"] { --bar: #000; }
 .status-strip {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 40;
   height: env(safe-area-inset-top);
+  /* 透かし（backdrop-filter）は使わない：iPhone で上の方がぼやけて見えるため */
   background: var(--bar);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   pointer-events: none;
 }
