@@ -134,19 +134,19 @@
   inset: auto !important; top: -8px; left: -30px; width: min(420px, 95vw); aspect-ratio: 420 / 360;
   background: url(/sky/sakura-branch.svg) top left / contain no-repeat !important;
   transform-origin: 0 10%;
-  animation: yz-sway 14s ease-in-out infinite alternate;
+  animation: yz-sway 10s ease-in-out infinite alternate;
   opacity: .9;
 }
 .yz-far {
   top: -600px !important; right: -400px !important;
   background-image: url(/sky/petals-far.svg); background-size: 400px 600px;
   filter: blur(.6px); opacity: .7;
-  animation: yz-fall-far 240s linear infinite;
+  animation: yz-fall-far 120s linear infinite;
 }
 .yz-near {
   top: -900px !important; right: -600px !important;
   background-image: url(/sky/petals-near.svg); background-size: 600px 900px;
-  animation: yz-fall-near 200s linear infinite;
+  animation: yz-fall-near 90s linear infinite;
 }
 @keyframes yz-glow { from { opacity: .85; } to { opacity: 1; } }
 @keyframes yz-sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.4deg); } }
@@ -154,7 +154,7 @@
 @keyframes yz-fall-near { from { transform: translate3d(0,0,0); } to { transform: translate3d(-600px,900px,0); } }
 
 /* 雪：冬の朝。淡い日ざし、雪をかぶった山並みと針葉樹の森、きらめくダイヤモンドダスト、
-   ゆらゆら揺れながらゆっくり降る雪（降る速さは宇宙の星と同じくらい） */
+   ゆらゆら揺れながらゆっくり降る雪 */
 .yk-air {
   background:
     radial-gradient(circle at 18% 14%, rgba(255,255,255,.95) 0 26px, rgba(255,250,235,.55) 34px, rgba(255,244,225,.22) 110px, transparent 260px),
@@ -179,18 +179,18 @@
   top: -300px !important; left: -300px !important; right: -30px !important;
   background-image: url(/sky/snow-far.svg); background-size: 300px 300px;
   filter: blur(.5px); opacity: .9;
-  animation: yk-fall-far 150s linear infinite, yk-sway-s 11s ease-in-out infinite alternate;
+  animation: yk-fall-far 75s linear infinite, yk-sway-s 11s ease-in-out infinite alternate;
 }
 .yk-mid {
   top: -420px !important; left: -420px !important; right: -30px !important;
   background-image: url(/sky/snow-mid.svg); background-size: 420px 420px;
-  animation: yk-fall-mid 130s linear infinite, yk-sway-m 9s ease-in-out -4s infinite alternate;
+  animation: yk-fall-mid 60s linear infinite, yk-sway-m 9s ease-in-out -4s infinite alternate;
 }
 .yk-near {
   top: -600px !important; left: -600px !important; right: -30px !important;
   background-image: url(/sky/snow-near.svg); background-size: 600px 600px;
   filter: blur(1px);
-  animation: yk-fall-near 110s linear infinite, yk-sway-l 7.5s ease-in-out -2s infinite alternate;
+  animation: yk-fall-near 45s linear infinite, yk-sway-l 7.5s ease-in-out -2s infinite alternate;
 }
 /* 真下へ降りながら、左右にゆらゆら揺れる（揺れは translate、降る動きは transform で別々に動かす） */
 @keyframes yk-fall-far { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,300px,0); } }
