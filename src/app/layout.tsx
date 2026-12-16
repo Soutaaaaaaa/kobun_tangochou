@@ -79,7 +79,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <i className="yz-scene" />
           <i className="yz-lanterns" />
           <i className="yz-branch" />
-          <i className="yz-near" />
+          {/* 手前の花びら：1枚ずつ別々に舞う（数と動きは globals.css の .yz-petals） */}
+          <div className="yz-petals">
+            {Array.from({ length: 14 }, (_, k) => (
+              <span key={k}>
+                <i>
+                  <em>
+                    <b />
+                  </em>
+                </i>
+              </span>
+            ))}
+          </div>
         </div>
         <div className="yuki-sky" aria-hidden="true">
           <i className="yk-air" />
