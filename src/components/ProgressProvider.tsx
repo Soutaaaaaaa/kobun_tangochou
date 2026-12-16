@@ -249,7 +249,7 @@ export default function ProgressProvider({
     };
   }, [supabase, userId]);
 
-  // ---------- 中断中の学習・タイムアタックの自己ベストをアカウントに保存する（kg_sync / cloud-store） ----------
+  // ---------- 中断中の学習・タイムアタックの自己ベストをアカウントに保存する（kg_saves / cloud-store） ----------
   useEffect(() => {
     let alive = true;
     const pending = new Map<string, unknown>();
@@ -259,10 +259,10 @@ export default function ProgressProvider({
       if (rows.length === 0) return;
       const at = new Date().toISOString();
       supabase
-        .from("kg_sync")
+        .from("kg_saves")
         .upsert(rows.map((r) => ({ user_id: userId, key: r.key, value: r.value, updated_at: at })))
         .then(({ error }) => {
-          if (error) console.error("kg_sync save", error);
+          if (error) console.error("kg_saves save", error);
         });
     };
     const flush = () => {
@@ -279,12 +279,12 @@ export default function ProgressProvider({
       timer = setTimeout(flush, 1200);
     };
 
-    // 0030 の SQL が未実行（表がない）なら、この端末だけに保存する
+    // 0031 の SQL が未実行（表がない）なら、この端末だけに保存する
     const pull = async () => {
-      const { data, error } = await supabase.from("kg_sync").select("key,value").eq("user_id", userId);
+      const { data, error } = await supabase.from("kg_saves").select("key,value").eq("user_id", userId);
       if (!alive) return false;
       if (error) {
-        if (error.code !== "42P01" && error.code !== "PGRST205") console.error("kg_sync load", error);
+        if (error.code !== "42P01" && error.code !== "PGRST205") console.error("kg_saves load", error);
         return false;
       }
       send(mergeFromCloud((data ?? []) as CloudRow[]));

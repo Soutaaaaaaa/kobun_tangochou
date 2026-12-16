@@ -32,5 +32,6 @@ for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
 "${PSQL[@]}" -f supabase/migrations/0028_kg_goal_reminder.sql >/dev/null
 "${PSQL[@]}" -f supabase/migrations/0029_kg_settings_sync.sql >/dev/null
 "${PSQL[@]}" -f supabase/migrations/0030_kg_sync.sql >/dev/null
+"${PSQL[@]}" -f supabase/migrations/0031_kg_saves.sql >/dev/null
 for t in supabase/tests/*_test.sql; do "${PSQL[@]}" -f "$t"; done
 echo "ALL OK"

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 端末（localStorage）に置いている記録のうち、アカウント（Supabase の kg_sync）にも保存するもの：
+ * 端末（localStorage）に置いている記録のうち、アカウント（Supabase の kg_saves）にも保存するもの：
  *   kobun-session:…  中断中の学習（新しく保存した方を残す。終えた・やめたものは「消した印」で、ほかの端末からも消す）
  *   kobun-ta-best:…  タイムアタックの自己ベスト（良い方を残す）
  * アカウント側の名前は「kobun-」を取ったもの。通信するのは ProgressProvider。
