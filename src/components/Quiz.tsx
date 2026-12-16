@@ -9,6 +9,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
+import { prewarmSimilar } from "@/lib/similar";
 import { BYNUM, REL_LABEL, catOf, homographHint, isKanbunLike, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
 import { InlineMeans, QuizMean, ShortMean } from "./Mean";
 import { useProgress } from "./ProgressProvider";
@@ -86,6 +87,9 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
   // 正解したら少し待って自動で次へ（設定）。中断したときは進めない
   const autoRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const curN = questions[i]?.item.word.n;
+  // 答えたあとに出す「意味が近い単語」を、問題を読んでいるあいだに用意しておく（答えた瞬間に計算すると待たせる）
+  const curWord = questions[i]?.item.word;
+  useEffect(() => prewarmSimilar(curWord), [curWord]);
   useEffect(() => {
     clearTimeout(autoRef.current);
     if (!autoNext || paused || picked === null || picked !== curN) return;
@@ -151,7 +155,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
         >
           続きから再開（{done + 1}問目から）
         </button>
-        <Link className="btn" href="/">
+        <Link prefetch className="btn" href="/">
           トップへ
         </Link>
       </div>
@@ -180,7 +184,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
             間違えた {missed.length} 問を解き直す
           </button>
           {missed.length > 0 ? (
-            <Link className="btn" href={`/study?mode=cards&ids=${cardsFor}&order=seq&t=${encodeURIComponent("間違えた単語")}`}>
+            <Link prefetch className="btn" href={`/study?mode=cards&ids=${cardsFor}&order=seq&t=${encodeURIComponent("間違えた単語")}`}>
               間違えた語をカードで
             </Link>
           ) : (
@@ -190,7 +194,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
           )}
         </div>
         {footer}
-        <Link className="btn" href="/">
+        <Link prefetch className="btn" href="/">
           トップへ
         </Link>
         {missed.length > 0 && (

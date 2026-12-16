@@ -142,10 +142,19 @@ function Study() {
   );
 }
 
+/**
+ * 条件（URL の ? 以降）が変わったら画面を作り直す。同じ /study のまま条件だけ変わったとき
+ * （クイズの結果から「間違えた語をカードで」など）に、前の出題リストが残らないようにする
+ */
+function StudyKeyed() {
+  const params = useSearchParams();
+  return <Study key={params.toString()} />;
+}
+
 export default function StudyPage() {
   return (
     <Suspense>
-      <Study />
+      <StudyKeyed />
     </Suspense>
   );
 }

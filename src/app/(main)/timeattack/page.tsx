@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
-import { judgeAnswer, normalize } from "@/lib/answer-match";
+import { judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -595,6 +595,16 @@ export default function TimeAttackPage() {
   const [sizedBest, setSizedBest] = useState<SizedBest | null>(null);
   const [sent, setSent] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [boardReload, setBoardReload] = useState(0);
+  /** 結果を送るたびに増やす番号。どの回の返事かを見分ける */
+  const sendSeq = useRef(0);
+
+  // 答えの判定に使う表を、設定の画面を見ているあいだに作っておく（開いた瞬間に作ると画面が止まる）
+  useEffect(() => {
+    const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
+    const cic = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = ric(() => warmAnswerTables());
+    return () => cic(id);
+  }, []);
 
   useEffect(() => {
     if (isBookId(currentBook)) setBook(currentBook);
@@ -642,6 +652,7 @@ export default function TimeAttackPage() {
       );
     setResult(null);
     setNewBest(false);
+    sendSeq.current++; // 前の回の記録がまだ送り終わっていなくても、その結果はこの回の表示に使わない
     setSent("idle");
     if (mode === "challenge") setChallenge(challengeWords(challengePool, tokyoDay(), book, size, level));
     else if (freeSize) setFreeWords(pickFresh(book, pool, freeSize));
@@ -657,6 +668,7 @@ export default function TimeAttackPage() {
       if (mode === "challenge") {
         // 結果を送る（その日のいちばん良い記録だけがリーダーボードに残る）
         setSent("sending");
+        const seq = ++sendSeq.current;
         const sb = createClient();
         const score = { p_cleared: r.cleared, p_time_ms: Math.round(r.timeMs), p_misses: r.misses };
         (run.current ?? Promise.resolve(null))
@@ -668,10 +680,13 @@ export default function TimeAttackPage() {
           )
           .then(
             ({ error }) => {
-              setSent(error ? "error" : "done");
+              // 送っているあいだに次の回を始めていたら、記録できたかどうかは出さない（リーダーボードは読み直す）
+              if (seq === sendSeq.current) setSent(error ? "error" : "done");
               setBoardReload((x) => x + 1);
             },
-            () => setSent("error"),
+            () => {
+              if (seq === sendSeq.current) setSent("error");
+            },
           );
         run.current = null;
         return;

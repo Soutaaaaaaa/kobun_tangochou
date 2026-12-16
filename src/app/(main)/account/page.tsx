@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { useFormStatus } from "react-dom";
+import { submitKeepingFields } from "@/lib/form-submit";
 import { changePassword, changeUsername, logout, type AuthState } from "../../auth-actions";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
@@ -25,6 +27,11 @@ export default function AccountPage() {
   const { username, isAdmin } = useProgress();
   const [nameState, nameAction, namePending] = useActionState(changeUsername, {});
   const [pwState, pwAction, pwPending] = useActionState(changePassword, {});
+  // パスワードを変えられたら入力欄を空にする（エラーのときは打ち直さなくていいように残す）
+  const pwForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (pwState.ok) pwForm.current?.reset();
+  }, [pwState]);
 
   return (
     <>
@@ -38,7 +45,7 @@ export default function AccountPage() {
           </p>
         </section>
 
-        <form action={nameAction} className="panel grid gap-3 p-4">
+        <form onSubmit={submitKeepingFields(nameAction)} className="panel grid gap-3 p-4">
           <h2 className="font-bold">アカウント名を変更</h2>
           <label className="grid gap-1.5 text-sm">
             <span className="text-muted">新しいアカウント名</span>
@@ -65,7 +72,7 @@ export default function AccountPage() {
           </button>
         </form>
 
-        <form action={pwAction} className="panel grid gap-3 p-4">
+        <form ref={pwForm} onSubmit={submitKeepingFields(pwAction)} className="panel grid gap-3 p-4">
           <h2 className="font-bold">パスワードを変更</h2>
           <label className="grid gap-1.5 text-sm">
             <span className="text-muted">今のパスワード</span>
@@ -86,9 +93,19 @@ export default function AccountPage() {
         </form>
 
         <form action={logout}>
-          <button className="btn w-full border-shu text-shu">ログアウト</button>
+          <LogoutButton />
         </form>
       </Page>
     </>
+  );
+}
+
+/** 押したら、ログアウトが終わるまで押せなくする（2回押しても1回だけ送る） */
+function LogoutButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button className="btn w-full border-shu text-shu" disabled={pending}>
+      {pending ? "ログアウト中…" : "ログアウト"}
+    </button>
   );
 }

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CLOUD_SYNCED, mergeFromCloud, setCloudPusher, type CloudRow } from "@/lib/cloud-store";
 import { createClient } from "@/lib/supabase/client";
 import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
-import { applyRemoteSettings, buzz, getSettings, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
+import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { dayKey, type DayMap } from "@/lib/streak";
 
 /** 1日の目標と毎日の通知（Supabase の kg_prefs。アカウントごと） */
@@ -191,13 +191,16 @@ export default function ProgressProvider({
     let timer: ReturnType<typeof setTimeout> | null = null;
     let pending: Settings | null = null;
 
-    const upload = (s: Settings) =>
-      supabase
+    const upload = (s: Settings) => {
+      const mark = settingsUnsavedMark();
+      return supabase
         .from("kg_prefs")
         .upsert({ user_id: userId, settings: s, updated_at: new Date().toISOString() })
         .then(({ error }) => {
           if (error) console.error("settings save", error);
+          else clearSettingsUnsaved(mark);
         });
+    };
     const flush = () => {
       if (timer) clearTimeout(timer);
       timer = null;
@@ -213,8 +216,10 @@ export default function ProgressProvider({
     // ほかの端末で変えた設定を、この画面に戻ってきたときに反映する
     const pull = async () => {
       if (document.visibilityState !== "visible" || pending) return;
+      // まだ保存できていない変更があれば、アカウントの古い設定で上書きせずに保存し直す
+      if (settingsUnsavedMark() !== null) return void upload(getSettings());
       const { data } = await supabase.from("kg_prefs").select("settings").eq("user_id", userId).maybeSingle();
-      if (alive && !pending && data?.settings) applyRemoteSettings(data.settings);
+      if (alive && !pending && settingsUnsavedMark() === null && data?.settings) applyRemoteSettings(data.settings);
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") flush();

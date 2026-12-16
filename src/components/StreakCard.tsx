@@ -10,14 +10,14 @@ const WD = ["日", "月", "火", "水", "木", "金", "土"];
 /** トップに出す連続日数（ほのお）と直近1週間 */
 export default function StreakCard() {
   const { days } = useProgress();
-  if (!days) return <section className="panel h-[132px] animate-pulse" aria-label="連続日数を読み込み中" />;
+  if (!days) return <section className="panel h-[146px] animate-pulse" aria-label="連続日数を読み込み中" />;
 
   const today = new Date();
   const s = computeStreak(days, today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   return (
-    <Link href="/calendar" className="panel flex items-center gap-4 p-4 hover:bg-surface-2" aria-label="学習カレンダーを開く">
+    <Link prefetch href="/calendar" className="panel flex items-center gap-4 p-4 hover:bg-surface-2" aria-label="学習カレンダーを開く">
       <Flame streak={s.current} lit={s.studiedToday} base={60} max={120} />
       <div className="grid min-w-0 flex-1 gap-1.5">
         <p className="font-word text-[26px] font-black leading-none">

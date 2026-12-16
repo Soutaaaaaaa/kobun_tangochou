@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import GoalCard from "@/components/GoalCard";
@@ -27,15 +27,26 @@ export default function Home() {
     return () => window.removeEventListener(CLOUD_SYNCED, on);
   }, []);
   // 覚えた数・苦手の数は、選んでいる単語帳の見出し語で数える（関連語は数えない）
-  const knownOf = (b: BookId) => headwords(b).filter((w) => isKnown(progress.get(w.n))).length;
-  const known = knownOf(book);
-  const total = headwords(book).length;
-  const bookName = BOOKS.find((b) => b.id === book)?.name ?? "";
-  const weak = headwords(book).filter((w) => progress.get(w.n)?.is_weak).length;
-  const lastStudied = [...progress.values()].reduce<string | null>(
-    (acc, p) => (p.last_studied_at && (!acc || p.last_studied_at > acc) ? p.last_studied_at : acc),
-    null,
+  // 単語帳ごとの覚えた数。数えるのは学習記録が変わったときだけ（表示のたびに全語を数え直すと重い）
+  const knownCounts = useMemo(() => {
+    const m = new Map<BookId, number>();
+    for (const b of BOOKS) if (b.ready) m.set(b.id as BookId, headwords(b.id as BookId).filter((w) => isKnown(progress.get(w.n))).length);
+    return m;
+  }, [progress]);
+  const knownOf = useCallback((b: BookId) => knownCounts.get(b) ?? 0, [knownCounts]);
+  const { known, total, weak, lastStudied } = useMemo(
+    () => ({
+      known: knownOf(book),
+      total: headwords(book).length,
+      weak: headwords(book).filter((w) => progress.get(w.n)?.is_weak).length,
+      lastStudied: [...progress.values()].reduce<string | null>(
+        (acc, p) => (p.last_studied_at && (!acc || p.last_studied_at > acc) ? p.last_studied_at : acc),
+        null,
+      ),
+    }),
+    [knownOf, progress, book],
   );
+  const bookName = BOOKS.find((b) => b.id === book)?.name ?? "";
 
   return (
     <>
@@ -44,11 +55,11 @@ export default function Home() {
         right={
           <div className="flex items-center gap-2 text-sm">
             {isAdmin && (
-              <Link href="/admin" className="flex h-10 items-center rounded-lg bg-ai-soft px-3 text-sm font-bold text-ai">
+              <Link prefetch href="/admin" className="flex h-10 items-center rounded-lg bg-ai-soft px-3 text-sm font-bold text-ai">
                 管理
               </Link>
             )}
-            <Link
+            <Link prefetch
               href="/settings"
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-muted"
               title="設定"
@@ -59,7 +70,7 @@ export default function Home() {
                 <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
               </svg>
             </Link>
-            <Link
+            <Link prefetch
               href="/account"
               className="flex h-10 max-w-[10em] items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-bold"
               title="アカウント"
@@ -83,14 +94,14 @@ export default function Home() {
             <div className="panel overflow-hidden">
               {paused.map((s) => (
                 <div key={s.key} className="flex items-center gap-2 border-t border-line px-3.5 py-2.5 first:border-t-0">
-                  <Link href={s.href} className="grid min-w-0 flex-1 gap-0.5">
+                  <Link prefetch href={s.href} className="grid min-w-0 flex-1 gap-0.5">
                     <span className="truncate text-sm font-bold">{s.title}</span>
                     <span className="text-xs tabular-nums text-muted">
                       {s.kind === "cards" ? "単語カード" : "クイズ"}・{s.i} / {s.total}
                       {s.kind === "quiz" && `・正解 ${s.score}`}
                     </span>
                   </Link>
-                  <Link href={s.href} className="btn min-h-[40px] px-3.5 py-2 text-sm">
+                  <Link prefetch href={s.href} className="btn min-h-[40px] px-3.5 py-2 text-sm">
                     続きから
                   </Link>
                   <button
@@ -123,7 +134,7 @@ export default function Home() {
               </span>
             </div>
           </div>
-          <Link href="/review" className="btn btn-primary min-h-[54px] justify-between rounded-2xl px-4 text-[15px]">
+          <Link prefetch href="/review" className="btn btn-primary min-h-[54px] justify-between rounded-2xl px-4 text-[15px]">
             <span className="flex items-center gap-2.5">
               <Icon.refresh />
               今日の復習
@@ -212,7 +223,7 @@ export default function Home() {
                   const ws = sectionWords(s);
                   const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
                   return (
-                    <Link
+                    <Link prefetch
                       key={s.id}
                       href={`/section/${s.id}`}
                       className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-surface-2"
@@ -283,7 +294,7 @@ function ProgressRing({ value }: { value: number }) {
 
 function Tile({ href, icon, label, sub, tone = "ai" }: { href: string; icon: React.ReactNode; label: string; sub: string; tone?: "ai" | "shu" }) {
   return (
-    <Link href={href} className="press flex min-h-[60px] items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 hover:bg-surface-2">
+    <Link prefetch href={href} className="press flex min-h-[60px] items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 hover:bg-surface-2">
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone === "shu" ? "bg-shu-soft text-shu" : "bg-ai-soft text-ai"}`}
       >

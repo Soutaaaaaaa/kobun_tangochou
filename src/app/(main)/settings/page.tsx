@@ -327,7 +327,7 @@ export default function SettingsPage() {
             </button>
           )}
           <p className="px-0.5 text-center text-[11px] text-muted">設定はアカウントに保存され、ログインしたどの端末でも同じになります。</p>
-          <Link href="/settings/updates" className="mx-auto px-2 py-1 text-[11px] text-muted underline underline-offset-2">
+          <Link prefetch href="/settings/updates" className="mx-auto px-2 py-1 text-[11px] text-muted underline underline-offset-2">
             これまでのアップデート
           </Link>
         </section>

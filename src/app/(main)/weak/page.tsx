@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import WordList from "@/components/WordList";
@@ -28,6 +28,15 @@ export default function WeakPage() {
       ),
     [progress, book],
   );
+  // 一覧は、この画面を開いているあいだに一度でも苦手だった語を出し続ける。
+  // 「苦手」を外した行がその場で消えると、下の行が指の下に繰り上がり、2回目のタップで別の語まで外れてしまうため
+  const seen = useRef(new Set<number>());
+  const shown = useMemo(() => {
+    for (const w of weak) seen.current.add(w.n);
+    return BOOK_WORDS[book].filter((w) => seen.current.has(w.n)).sort((a, b) =>
+      (progress.get(b.n)?.last_wrong_at ?? "").localeCompare(progress.get(a.n)?.last_wrong_at ?? ""),
+    );
+  }, [weak, progress, book]);
 
   useEffect(() => {
     createClient()
@@ -58,13 +67,13 @@ export default function WeakPage() {
             間違えた単語は自動で入ります。2回続けて正解すると外れます（カードの「覚えた」も正解に数えます）。各単語の「苦手」ボタンでも出し入れできます。
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <Link
+            <Link prefetch
               className={`btn btn-primary ${ids.length ? "" : "pointer-events-none opacity-45"}`}
               href={studyHref({ mode: "cards", ids, order: "random", weighted: true, title: "苦手な単語" })}
             >
               カードで覚える
             </Link>
-            <Link
+            <Link prefetch
               className={`btn ${ids.length ? "" : "pointer-events-none opacity-45"}`}
               href={studyHref({ mode: "quiz", ids, order: "random", format: "mix", weighted: true, title: "苦手な単語" })}
             >
@@ -73,7 +82,7 @@ export default function WeakPage() {
           </div>
         </section>
 
-        {weak.length ? <WordList words={weak} /> : <p className="panel p-6 text-center text-muted">苦手な単語はありません。</p>}
+        {shown.length ? <WordList words={shown} /> : <p className="panel p-6 text-center text-muted">苦手な単語はありません。</p>}
 
         <h2 className="-mb-2 px-0.5 text-[13px] text-muted">最近間違えた記録</h2>
         <div className="panel overflow-hidden">

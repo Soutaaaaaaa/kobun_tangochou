@@ -20,21 +20,28 @@ const NEAR = NEAR_RAW.trim()
     const [title, list] = line.split("|");
     return { title, keys: list.split(" ") };
   });
+/** 読み → その読みが入っているまとまりの番号と条件（敬語だけ・品詞など） */
+const NEAR_BY_READING = new Map<string, { i: number; cond?: string }[]>();
+NEAR.forEach((g, i) => {
+  for (const k of g.keys) {
+    const [r, cond] = k.split("@");
+    const arr = NEAR_BY_READING.get(r);
+    if (arr) arr.push({ i, cond });
+    else NEAR_BY_READING.set(r, [{ i, cond }]);
+  }
+});
 /** 単語ごとに、入っているまとまりの番号 */
 const NEAR_OF = new Map<number, Set<number>>();
 for (const w of ALL_WORDS) {
   if (w.extra) continue;
   const set = new Set<number>();
-  NEAR.forEach((g, i) => {
-    for (const k of g.keys) {
-      const [r, cond] = k.split("@");
-      if (!keys(w).includes(r)) continue;
+  for (const r of new Set(keys(w)))
+    for (const { i, cond } of NEAR_BY_READING.get(r) ?? []) {
       if (cond === "敬" && !isKeigo(w)) continue;
       if (cond === "-敬" && isKeigo(w)) continue;
       if (cond && cond !== "敬" && cond !== "-敬" && !w.pos.startsWith(cond)) continue;
       set.add(i);
     }
-  });
   NEAR_OF.set(w.n, set);
 }
 
@@ -106,4 +113,19 @@ export function similarWords(w: Word, max = 6): Similar[] {
   const out = picked.map(({ word, shared, near }) => ({ word, shared, near }));
   CACHE.set(w.n, out);
   return out;
+}
+
+/**
+ * 手が空いているときに、先に計算しておく（答えたとき・めくったときに待たせない）。
+ * 計算は少し重いので、問題やカードが出たら次に使う語のぶんを用意しておく
+ */
+export function prewarmSimilar(w: Word | undefined) {
+  if (!w || CACHE.has(w.n) || typeof window === "undefined") return () => {};
+  const run = () => void similarWords(w);
+  if ("requestIdleCallback" in window) {
+    const id = window.requestIdleCallback(run, { timeout: 1500 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = setTimeout(run, 200);
+  return () => clearTimeout(id);
 }

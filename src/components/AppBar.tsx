@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { canGoBackInApp } from "@/lib/nav-history";
 
 /** compact：クイズ・単語カード・タイムアタックなど学習中の画面。上の帯を低くして、問題を広く見せる */
 type Props = { title: string; back?: string; right?: React.ReactNode; compact?: boolean };
@@ -17,10 +18,10 @@ export default function AppBar({ title, back, right, compact }: Props) {
       >
         <div className={`mx-auto flex max-w-[640px] items-center gap-2 ${compact ? "h-10" : "h-[52px]"}`}>
           {back && (
-            <Link
+            <Link prefetch
               href={back}
               onClick={(e) => {
-                if (window.history.length > 1) {
+                if (canGoBackInApp()) {
                   e.preventDefault();
                   router.back();
                 }

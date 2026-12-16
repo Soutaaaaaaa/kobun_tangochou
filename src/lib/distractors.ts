@@ -21,17 +21,30 @@ function meanTokens(w: Word): Set<string> {
  */
 const EVERY = [...BYNUM.values()];
 export const OWN = new Map(EVERY.map((w) => [w.n, meanTokens(w)]));
-const TOK = new Map(
-  EVERY.map((w) => {
-    const set = new Set<string>();
-    for (const o of BOOK_WORDS[w.book])
-      if (o.word.split("・").some((k) => w.word.split("・").includes(k))) OWN.get(o.n)!.forEach((t) => set.add(t));
-    return [w.n, set];
-  }),
-);
+/** 単語帳ごとに、読み → その読みを持つ語。同じ読みの語を探すたびに単語帳全体を見直さずに済むようにする */
+const BY_READING = new Map<string, Word[]>();
+for (const [book, list] of Object.entries(BOOK_WORDS))
+  for (const o of list)
+    for (const k of new Set(o.word.split("・"))) {
+      const key = book + "\u0000" + k;
+      const arr = BY_READING.get(key);
+      if (arr) arr.push(o);
+      else BY_READING.set(key, [o]);
+    }
+/** 同じ読みの語の意味をまとめたもの。使うときに語ごとに作って覚えておく（画面を開いたときに全語ぶん作ると重い） */
+const TOK = new Map<number, Set<string>>();
+function tokOf(w: Word): Set<string> {
+  let set = TOK.get(w.n);
+  if (set) return set;
+  set = new Set<string>();
+  for (const k of new Set(w.word.split("・")))
+    for (const o of BY_READING.get(w.book + "\u0000" + k) ?? []) OWN.get(o.n)!.forEach((t) => set!.add(t));
+  TOK.set(w.n, set);
+  return set;
+}
 export function conflicts(a: Word, b: Word): boolean {
-  const A = TOK.get(a.n)!;
-  for (const t of TOK.get(b.n)!) if (A.has(t)) return true;
+  const A = tokOf(a);
+  for (const t of tokOf(b)) if (A.has(t)) return true;
   return false;
 }
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { submitKeepingFields } from "@/lib/form-submit";
 import type { AuthState } from "./auth-actions";
 
 type Props = {
@@ -18,7 +19,7 @@ export default function AuthForm({ mode, action }: Props) {
         <p className="font-word text-4xl font-black tracking-wider">古典学習帳</p>
         <p className="mt-1 text-sm text-muted">{signup ? "アカウントを作成" : "ログイン"}</p>
       </div>
-      <form action={formAction} className="panel grid gap-4 p-5">
+      <form onSubmit={submitKeepingFields(formAction)} className="panel grid gap-4 p-5">
         <label className="grid gap-1.5 text-sm">
           <span className="text-muted">アカウント名</span>
           <input
@@ -65,7 +66,7 @@ export default function AuthForm({ mode, action }: Props) {
       </form>
       <p className="text-center text-sm text-muted">
         {signup ? "アカウントをお持ちの方は " : "はじめての方は "}
-        <Link className="font-bold text-ai underline-offset-2 hover:underline" href={signup ? "/login" : "/signup"}>
+        <Link prefetch className="font-bold text-ai underline-offset-2 hover:underline" href={signup ? "/login" : "/signup"}>
           {signup ? "ログイン" : "アカウントを作成"}
         </Link>
       </p>

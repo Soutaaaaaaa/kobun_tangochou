@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type CardSave } from "@/lib/session-store";
 import { buzz, useSettings } from "@/lib/settings";
-import { similarWords } from "@/lib/similar";
+import { prewarmSimilar, similarWords } from "@/lib/similar";
 import { TIPS } from "@/lib/tips";
 import TipBox from "./TipBox";
 import SimilarList from "./SimilarList";
@@ -89,11 +89,16 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
   const { record } = useProgress();
   const [{ showTips, resumeMode }] = useSettings();
   const [deck, setDeck] = useState(() => (resume ? toWords(resume.words) : words));
+  // 「最初からもう一度」で使う、はじめの束。続きから再開したときは words が空で渡されるので、保存していた束を使う
+  const [initialDeck] = useState(deck);
   const [i, setI] = useState(resume?.i ?? 0);
   const [flipped, setFlipped] = useState(false);
   const [ok, setOk] = useState<Word[]>(() => (resume ? toWords(resume.ok) : []));
   const [ng, setNg] = useState<Word[]>(() => (resume ? toWords(resume.ng) : []));
   const [paused, setPaused] = useState(false);
+  // 次のカードの「意味が近い単語」を、今のカードを見ているあいだに用意しておく（次へ進んだときに待たせない）
+  const nextWord = deck[i + 1];
+  useEffect(() => prewarmSimilar(nextWord), [nextWord]);
   /** めくった直後は、勢いあまったフリックで次へ進まないよう少し待つ */
   const flippedAt = useRef(0);
   const busy = useRef(false);
@@ -321,7 +326,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
         <button className="btn btn-primary" onClick={() => setPaused(false)}>
           続きから再開（{i + 1}語目から）
         </button>
-        <Link className="btn" href="/">
+        <Link prefetch className="btn" href="/">
           トップへ
         </Link>
       </div>
@@ -346,13 +351,13 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
           <button className="btn btn-primary" disabled={!ng.length} onClick={() => restart(ng)}>
             「まだ」の {ng.length} 語をもう一度
           </button>
-          <button className="btn" onClick={() => restart(words)}>
+          <button className="btn" onClick={() => restart(initialDeck)}>
             最初からもう一度
           </button>
         </div>
         {footer}
         {quizHref && (
-          <Link className="btn" href={quizHref}>
+          <Link prefetch className="btn" href={quizHref}>
             この範囲の四択クイズへ
           </Link>
         )}

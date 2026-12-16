@@ -77,7 +77,7 @@ export default function SectionPage() {
             <i style={{ width: `${(k / ws.length) * 100}%` }} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Link
+            <Link prefetch
               className="btn btn-primary"
               href={studyHref({
                 mode: "cards",
@@ -91,7 +91,7 @@ export default function SectionPage() {
             >
               単語カード
             </Link>
-            <Link className="btn" href={studyHref({ mode: "quiz", ranges, order: "random", format: "mix", title, book: s.book, includeRelated: rel })}>
+            <Link prefetch className="btn" href={studyHref({ mode: "quiz", ranges, order: "random", format: "mix", title, book: s.book, includeRelated: rel })}>
               四択クイズ
             </Link>
           </div>
@@ -122,7 +122,7 @@ export default function SectionPage() {
             </label>
           </div>
           {is315 && !s.extra && <RelatedToggle />}
-          <Link href={`/random?sec=${s.id}${s.book !== "kobun400" ? `&b=${s.book}` : ""}`} className="text-center text-[13px] font-bold text-ai">
+          <Link prefetch href={`/random?sec=${s.id}${s.book !== "kobun400" ? `&b=${s.book}` : ""}`} className="text-center text-[13px] font-bold text-ai">
             このセクションを含めて範囲を選び、ランダム出題する →
           </Link>
         </section>

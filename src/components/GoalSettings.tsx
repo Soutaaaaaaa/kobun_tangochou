@@ -29,6 +29,7 @@ export default function GoalSettings() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [custom, setCustom] = useState("");
+  const [customErr, setCustomErr] = useState(false);
 
   useEffect(() => {
     setSupport(pushSupport());
@@ -81,7 +82,8 @@ export default function GoalSettings() {
             if (n >= 1 && n <= 1000) {
               savePrefs({ daily_goal: n });
               setCustom("");
-            }
+              setCustomErr(false);
+            } else setCustomErr(true);
           }}
         >
           <label htmlFor="goal-custom" className="shrink-0 text-xs text-muted">
@@ -93,7 +95,10 @@ export default function GoalSettings() {
             pattern="[0-9]*"
             placeholder={isCustom ? String(goal) : "例：40"}
             value={custom}
-            onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
+            onChange={(e) => {
+              setCustom(e.target.value.replace(/[^0-9]/g, "").slice(0, 4));
+              setCustomErr(false);
+            }}
             className={`input w-24 py-1.5 text-sm ${isCustom ? "border-ai" : ""}`}
           />
           <span className="text-xs text-muted">問</span>
@@ -101,6 +106,11 @@ export default function GoalSettings() {
             決める
           </button>
         </form>
+        {customErr && (
+          <p role="alert" className="text-xs font-bold text-shu">
+            1〜1000問のあいだで入れてください。
+          </p>
+        )}
         {goal > 0 && (
           <p className="text-xs text-muted">
             今日は <b className="tabular-nums text-ink">{todayAnswers}</b> / {goal}問{todayAnswers >= goal ? "（達成！）" : ""}

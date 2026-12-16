@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, isKanbunLike, noLabel, type BookId, type Word } from "@/lib/words";
 import { MeanText, ShortMean } from "./Mean";
@@ -14,20 +14,29 @@ const MAX = 30;
 const norm = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, "");
 const plainMeans = (w: Word) => w.means.map((m) => m.replace(/^\[[^\]]+\]/, "").replace(/《[^》]+》/g, "")).join("／");
 
+/** 探すときに比べる形（読み・意味）。1文字打つたびに全語ぶん作り直すと重いので、最初に探したときに一度だけ作る */
+type Entry = { w: Word; keys: string[]; means: string };
+let ENTRIES: Entry[] | null = null;
+const entries = () =>
+  (ENTRIES ??= [...ALL_WORDS, ...KANBUN].map((w) => ({
+    w,
+    // 漢文は漢字と読みの両方で探せるようにする
+    keys: [...w.word.split("・"), ...(w.yomi ? w.yomi.split(/[・／;]/) : [])].map((k) => norm(k.replace(/〜|…|（[^）]*）/g, ""))),
+    means: plainMeans(w),
+  })));
+
 /** 読み・漢字・意味のどれかで探す。読みが近いものほど上に出す */
 function search(q: string, book: BookId): Word[] {
   const s = norm(q);
   if (!s) return [];
   const scored: [number, Word][] = [];
-  for (const w of [...ALL_WORDS, ...KANBUN]) {
-    // 漢文は漢字と読みの両方で探せるようにする
-    const keys = [...w.word.split("・"), ...(w.yomi ? w.yomi.split(/[・／;]/) : [])].map((k) => norm(k.replace(/〜|…|（[^）]*）/g, "")));
+  for (const { w, keys, means } of entries()) {
     let sc = -1;
     if (keys.some((k) => k === s)) sc = 0;
     else if (keys.some((k) => k.startsWith(s))) sc = 1;
     else if (keys.some((k) => k.includes(s))) sc = 2;
     else if (w.kanji.includes(q.trim())) sc = 2;
-    else if (plainMeans(w).includes(s)) sc = 3;
+    else if (means.includes(s)) sc = 3;
     if (sc >= 0) scored.push([sc + (w.book === book ? 0 : 0.5) + (w.rel || w.extra ? 0.2 : 0), w]);
   }
   return scored.sort((a, b) => a[0] - b[0] || a[1].n - b[1].n).map((x) => x[1]);
@@ -37,7 +46,9 @@ function search(q: string, book: BookId): Word[] {
 export default function WordSearch({ book }: { book: BookId }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
-  const hits = useMemo(() => search(q, book), [q, book]);
+  // 打った文字はすぐ欄に出し、結果の一覧はそのあとで出す（打つたびに引っかからないように）
+  const dq = useDeferredValue(q);
+  const hits = useMemo(() => search(dq, book), [dq, book]);
   const { progress, setKnown, setWeak } = useProgress();
 
   return (

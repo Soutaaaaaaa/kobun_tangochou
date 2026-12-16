@@ -87,13 +87,39 @@ let saver: ((s: Settings) => void) | null = null;
 /** アカウントの設定を読み込む前に、この端末で変えたか */
 let changedBeforeSync = false;
 
+/**
+ * この端末で変えたのに、まだアカウントに保存できていない印（変えた時刻）。localStorage に置くので、
+ * 変えてすぐ閉じた・読み込み直したときにも残る。次に開いたときは、アカウントの古い設定で上書きせず、
+ * この端末の設定を保存し直す
+ */
+const UNSAVED_KEY = "kobun-settings-unsaved";
+function markUnsaved() {
+  try {
+    localStorage.setItem(UNSAVED_KEY, String(Date.now()));
+  } catch {}
+}
+/** まだ保存できていない変更があれば、その印（保存が終わったら clearSettingsUnsaved に渡す） */
+export function settingsUnsavedMark(): string | null {
+  try {
+    return localStorage.getItem(UNSAVED_KEY);
+  } catch {
+    return null;
+  }
+}
+/** 保存が終わったら印を消す。保存しているあいだにまた変えていたら（印が新しくなっていたら）残す */
+export function clearSettingsUnsaved(mark: string | null) {
+  try {
+    if (mark !== null && localStorage.getItem(UNSAVED_KEY) === mark) localStorage.removeItem(UNSAVED_KEY);
+  } catch {}
+}
+
 /** 設定が変わるたびに呼ぶ保存処理を登録する（null で外す） */
 export function setSettingsSaver(fn: ((s: Settings) => void) | null) {
   saver = fn;
   if (!fn) changedBeforeSync = false;
 }
 /** アカウントの設定を読み込む前に、この端末で設定を変えたか（変えていたら、こちらを優先して保存する） */
-export const settingsChangedBeforeSync = () => changedBeforeSync;
+export const settingsChangedBeforeSync = () => changedBeforeSync || settingsUnsavedMark() !== null;
 /** アカウントに保存されていた設定をこの端末に反映する（保存し直しはしない） */
 export function applyRemoteSettings(remote: unknown) {
   write({ ...DEFAULTS, ...sanitize(remote) });
@@ -130,6 +156,7 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
   const set = useCallback((patch: Partial<Settings>) => {
     const next = { ...read(), ...patch };
     write(next);
+    markUnsaved();
     if (saver) saver(next);
     else changedBeforeSync = true;
   }, []);

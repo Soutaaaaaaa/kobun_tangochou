@@ -69,7 +69,7 @@ export default function AdminPage() {
             <p className="p-6 text-center text-sm text-muted">該当するアカウントがありません。</p>
           ) : (
             shown.map((r) => (
-              <Link
+              <Link prefetch
                 key={r.id}
                 href={`/admin/users/${r.id}`}
                 className="grid gap-1.5 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-surface-2"

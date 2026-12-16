@@ -37,13 +37,20 @@ export function stem(s: string): string {
 }
 
 /* ---------- 読み（ひらがなで答えても正解にする） ---------- */
+// 下の表（読み・漢字の読み・類義語）は大きいので、ファイルを読み込んだときではなく、初めて使うとき
+// （または warmAnswerTables で手が空いたとき）に作る。読み込みと同時に作ると、タイムアタックを開いた瞬間に画面が止まる
 const YOMI = new Map<string, string[]>();
-for (const line of MEAN_YOMI_RAW.trim().split("\n")) {
-  const [k, ...rs] = line.split("|");
-  YOMI.set(k, rs.map(normalize));
+let yomiReady = false;
+function ensureYomi() {
+  if (yomiReady) return;
+  yomiReady = true;
+  for (const line of MEAN_YOMI_RAW.trim().split("\n")) {
+    const [k, ...rs] = line.split("|");
+    YOMI.set(k, rs.map(normalize));
+  }
 }
 /** 漢字を含む語・意味の、ひらがなの読み（なければ空） */
-const readingsOf = (s: string) => YOMI.get(s) ?? [];
+const readingsOf = (s: string) => (ensureYomi(), YOMI.get(s) ?? []);
 
 /* ---------- 漢字まじりの答えを、ひらがなに直して比べる ---------- */
 const KANJI = /[一-鿿々〆]/;
@@ -67,11 +74,18 @@ function learn(k: string, r: string) {
     KMAX = Math.max(KMAX, x.length);
   }
 }
-for (const [k, rs] of YOMI) for (const r of rs) learn(k, r);
+let kreadReady = false;
+function ensureKread() {
+  if (kreadReady) return;
+  kreadReady = true;
+  ensureYomi();
+  for (const [k, rs] of YOMI) for (const r of rs) learn(k, r);
+}
 
 /** 漢字まじりの文字列 → ひらがなにした形（いくつか読みがあれば数通り。分からない漢字はそのまま） */
 function toKana(s: string): string[] {
   if (!KANJI.test(s)) return [];
+  ensureKread();
   let outs = [""];
   for (let i = 0; i < s.length; ) {
     let len = 0;
@@ -109,26 +123,37 @@ const GROUPS: string[][] = [];
 /** グループの語（語幹にしていない形）。候補全体を言い換えるときに使う */
 const GROUP_WORDS: string[][] = [];
 const SYNS: Syn[] = [];
-for (const line of SYNONYMS_RAW.trim().split("\n")) {
-  const words = [
-    ...new Set(
-      line
-        .split(/\s+/)
-        .map(normalize)
-        .flatMap((m) => [m, ...readingsOf(m)])
-        .filter(Boolean),
-    ),
-  ];
-  // 打ち消し（おもしろくない）は「ない」を落とさない
-  const stems = words.map((m) => (NEG.test(m) ? m : stem(m)));
-  const members = [...new Set(stems)];
-  if (members.length < 2) continue;
-  const g = GROUPS.push(members) - 1;
-  GROUP_WORDS.push(words);
-  words.forEach((w, i) => SYNS.push({ stem: stems[i], group: g, word: w }));
+let synsReady = false;
+function ensureSyns() {
+  if (synsReady) return;
+  synsReady = true;
+  for (const line of SYNONYMS_RAW.trim().split("\n")) {
+    const words = [
+      ...new Set(
+        line
+          .split(/\s+/)
+          .map(normalize)
+          .flatMap((m) => [m, ...readingsOf(m)])
+          .filter(Boolean),
+      ),
+    ];
+    // 打ち消し（おもしろくない）は「ない」を落とさない
+    const stems = words.map((m) => (NEG.test(m) ? m : stem(m)));
+    const members = [...new Set(stems)];
+    if (members.length < 2) continue;
+    const g = GROUPS.push(members) - 1;
+    GROUP_WORDS.push(words);
+    words.forEach((w, i) => SYNS.push({ stem: stems[i], group: g, word: w }));
+  }
+  // 長い語から先に探す
+  SYNS.sort((a, b) => b.stem.length - a.stem.length);
 }
-// 長い語から先に探す
-SYNS.sort((a, b) => b.stem.length - a.stem.length);
+
+/** 答えの判定に使う表を先に作っておく（タイムアタックの画面が出たあと、手が空いたときに呼ぶ） */
+export function warmAnswerTables() {
+  ensureKread();
+  ensureSyns();
+}
 
 /**
  * 候補の中の語を類義語に 1 つ置き換えたもの。
@@ -139,6 +164,7 @@ SYNS.sort((a, b) => b.stem.length - a.stem.length);
 function synonymsOf(alt: string): { whole: string[]; part: string[] } {
   const whole = new Set<string>();
   const part = new Set<string>();
+  ensureSyns();
   const st = stem(alt);
   for (const { stem: m, group, word } of SYNS) {
     // 語幹が同じでも、かな 2 文字の語幹は 3 文字めも同じときだけ（ようす と ようい は別）
@@ -364,8 +390,13 @@ export function judgeAnswer(
     if (i >= 0) {
       got.add(i);
       fresh.push(i);
-    } else if (answered.size && pick(p, new Set()) >= 0) already = true;
-    else wrong.push(p.trim());
+    } else {
+      // もう当てた意味に合う部分は、まちがいにしない。前に答えた意味なら「答え済み」、
+      // 同じ答えの中で同じ意味を言い換えただけ（かわいい、いとしい）なら何もしない
+      const j = pick(p, new Set());
+      if (j < 0) wrong.push(p.trim());
+      else if (answered.has(j)) already = true;
+    }
   }
   return { fresh, already, wrong };
 }
