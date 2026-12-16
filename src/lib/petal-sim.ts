@@ -36,16 +36,16 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
   const dt = 1 / 120;
 
   // 花びらごとの性質
-  const fall = (opts.speed ?? 24) * (0.8 + 0.4 * rand()); // 平均の落ちる速さ（px/s）
+  const fall = (opts.speed ?? 16) * (0.8 + 0.4 * rand()); // 平均の落ちる速さ（px/s）
   const amp0 = 22 + 16 * rand(); // ふだんの揺れの幅（px）
-  const w0 = (2 * Math.PI) / (2.9 + 1.2 * rand()); // ふだんの揺れの速さ（1往復 2.9〜4.1 秒）
+  const w0 = (2 * Math.PI) / (3.8 + 1.4 * rand()); // ふだんの揺れの速さ（1往復 3.8〜5.2 秒）
   const depth = 0.5 + 0.15 * rand(); // 弧の深さ（揺れの幅に対する割合）
   const tilt0 = 0.45 + 0.35 * rand(); // 揺れの端での傾き（ラジアン）
   const spinDir = rand() < 0.5 ? -1 : 1;
 
   const amp = drift(amp0 * (0.8 + 0.4 * rand()), amp0, 9, amp0 * 0.2);
   const freq = drift(w0, w0, 10, w0 * 0.07);
-  const wind = drift(-6 + 8 * rand(), -4, 14, 4);
+  const wind = drift(-4 + 6 * rand(), -2.5, 14, 3);
   const vfall = drift(fall, fall, 10, fall * 0.1);
 
   let phase = rand() * Math.PI * 2;
@@ -56,7 +56,7 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
   let extraSpin = 0; // ときどきの1回転
   let spinLeft = 0;
   let flip = rand() * Math.PI * 2; // 奥行き方向の回転（裏返りかけて細く見える）
-  const flipRate = (0.6 + 0.9 * rand()) * (rand() < 0.5 ? -1 : 1);
+  const flipRate = (0.4 + 0.6 * rand()) * (rand() < 0.5 ? -1 : 1);
 
   const out: PetalFrame[] = [];
   let t = 0;
@@ -91,7 +91,7 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
     // ときどき、くるっと1回転
     if (spinLeft <= 0 && rand() < dt / 30) spinLeft = Math.PI * 2;
     if (spinLeft > 0) {
-      const d = Math.min(spinLeft, 4.5 * dt);
+      const d = Math.min(spinLeft, 3 * dt);
       extraSpin += d * spinDir;
       spinLeft -= d;
     }

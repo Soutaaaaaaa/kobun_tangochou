@@ -37,7 +37,7 @@ export default function YozakuraPetals() {
       const W = area.clientWidth || window.innerWidth;
       const H = area.clientHeight || window.innerHeight;
       // 風で少し左へ流されるので、右へはみ出したところからも落とす
-      const frames = simulatePetal({ x0: -20 + Math.random() * (W + 120), y0: -30, yEnd: H + 30 });
+      const frames = simulatePetal({ x0: -20 + Math.random() * (W + 80), y0: -30, yEnd: H + 30 });
       const T = frames[frames.length - 1].t || 1;
       const kf = frames.map((f) => ({
         offset: f.t / T,
