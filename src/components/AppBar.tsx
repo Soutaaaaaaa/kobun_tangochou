@@ -10,8 +10,10 @@ export default function AppBar({ title, back, right, compact }: Props) {
   const router = useRouter();
   return (
     <>
+      {/* 上の帯は sticky ではなく fixed で止める。iPhone では sticky の帯がスクロールに1〜2px 遅れてついてきて、
+          上の時計の部分（.status-strip、fixed）との間で震えて見えるため。帯の高さの分は下の空きで確保する */}
       <header
-        className="sticky top-[var(--top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] bg-surface"
+        className="fixed inset-x-0 top-[var(--top)] z-10 border-b border-line px-[max(16px,env(safe-area-inset-left))] bg-surface"
       >
         <div className={`mx-auto flex max-w-[640px] items-center gap-2 ${compact ? "h-10" : "h-[52px]"}`}>
           {back && (
@@ -35,6 +37,7 @@ export default function AppBar({ title, back, right, compact }: Props) {
           {right}
         </div>
       </header>
+      <div aria-hidden className={compact ? "h-[41px]" : "h-[53px]"} />
     </>
   );
 }
