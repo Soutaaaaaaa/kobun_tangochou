@@ -72,6 +72,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="yozakura-sky" aria-hidden="true">
           <i className="yz-moon" />
           <i className="yz-far" />
+          <i className="yz-scene" />
+          <i className="yz-lanterns" />
           <i className="yz-branch" />
           <i className="yz-near" />
         </div>

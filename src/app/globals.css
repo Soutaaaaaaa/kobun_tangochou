@@ -98,7 +98,7 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23f2b8c9' fill-opacity='.35'%3E%3Cpath d='M40 30c6-10 18-6 16 4-2 8-12 10-16 4-4 6-14 4-16-4-2-10 10-14 16-4z'/%3E%3Cpath transform='rotate(40 160 120)' d='M160 116c5-8 15-5 13 3-2 7-10 8-13 3-3 5-11 4-13-3-2-8 8-11 13-3z'/%3E%3Cpath transform='rotate(-25 80 180)' d='M80 177c4-6 11-4 10 2-1 5-8 6-10 2-2 4-9 3-10-2-1-6 6-8 10-2z'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 220px 220px;
 }
-/* 夜桜：月夜の藍紫に、桜色の主色。枝が揺れ、花びらが舞い落ちる */
+/* 夜桜：月夜の藍紫に、桜色の主色。提灯に照らされた桜並木、枝が揺れ、花びらがひらひら舞い落ちる */
 :root[data-theme="yozakura"] {
   --bg: #120d1d; --surface: #1d1629; --surface-2: #171222; --ink: #f1e8f0; --muted: #b0a0b6; --line: #352a44;
   --ai: #f3a6c4; --ai-soft: #3a2338; --shu: #ff8a78; --shu-soft: #3d2026; --take: #8fd3a8; --take-soft: #1b3126;
@@ -137,21 +137,36 @@
   animation: yz-sway 10s ease-in-out infinite alternate;
   opacity: .9;
 }
+/* 遠くの丘の桜並木と、手前の大きな桜（下から照らされている） */
+.yz-scene {
+  inset: auto 0 0 0 !important; height: calc(44vh + var(--sky-extra));
+  background: url(/sky/yozakura-scene.svg) bottom center / cover no-repeat !important;
+}
+/* 綱に下がった提灯。灯りがゆらめく */
+.yz-lanterns {
+  inset: auto 0 0 0 !important; height: calc(44vh + var(--sky-extra));
+  background: url(/sky/yozakura-lanterns.svg) bottom center / cover no-repeat !important;
+  animation: yz-flicker 3.7s ease-in-out infinite alternate;
+}
 .yz-far {
-  top: -600px !important; right: -400px !important;
+  top: -600px !important; right: -400px !important; left: -40px !important;
   background-image: url(/sky/petals-far.svg); background-size: 400px 600px;
   filter: blur(.6px); opacity: .7;
-  animation: yz-fall-far 120s linear infinite;
+  animation: yz-fall-far 120s linear infinite, yz-sway-s 8s ease-in-out -3s infinite alternate;
 }
 .yz-near {
-  top: -900px !important; right: -600px !important;
+  top: -900px !important; right: -600px !important; left: -40px !important;
   background-image: url(/sky/petals-near.svg); background-size: 600px 900px;
-  animation: yz-fall-near 90s linear infinite;
+  animation: yz-fall-near 90s linear infinite, yz-sway-l 6s ease-in-out infinite alternate;
 }
 @keyframes yz-glow { from { opacity: .85; } to { opacity: 1; } }
 @keyframes yz-sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.4deg); } }
 @keyframes yz-fall-far { from { transform: translate3d(0,0,0); } to { transform: translate3d(-400px,600px,0); } }
 @keyframes yz-fall-near { from { transform: translate3d(0,0,0); } to { transform: translate3d(-600px,900px,0); } }
+/* 舞い落ちながら左右にひらひら揺れる（揺れは translate、落ちる動きは transform で別々に動かす） */
+@keyframes yz-sway-s { from { translate: -12px 0; } to { translate: 12px 0; } }
+@keyframes yz-sway-l { from { translate: -26px 0; } to { translate: 26px 0; } }
+@keyframes yz-flicker { 0% { opacity: .82; } 40% { opacity: 1; } 70% { opacity: .9; } 100% { opacity: 1; } }
 
 /* 雪：冬の朝。淡い日ざし、雪をかぶった山並みと針葉樹の森、
    ゆらゆら揺れながらゆっくり降る雪 */
