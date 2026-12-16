@@ -2,6 +2,7 @@ import { BAR_CONTENT, BAR_META_ID } from "@/lib/theme-bar";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeSync from "@/components/ThemeSync";
+import YozakuraPetals from "@/components/YozakuraPetals";
 import NavTracker from "@/components/NavTracker";
 import VersionWatch from "@/components/VersionWatch";
 import ViewportFix from "@/components/ViewportFix";
@@ -79,18 +80,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <i className="yz-scene" />
           <i className="yz-lanterns" />
           <i className="yz-branch" />
-          {/* 手前の花びら：1枚ずつ別々に舞う（数と動きは globals.css の .yz-petals） */}
-          <div className="yz-petals">
-            {Array.from({ length: 14 }, (_, k) => (
-              <span key={k}>
-                <i>
-                  <em>
-                    <b />
-                  </em>
-                </i>
-              </span>
-            ))}
-          </div>
+          {/* 手前の花びら：1枚ずつ、毎回ちがう軌跡で舞い落ちる */}
+          <YozakuraPetals />
         </div>
         <div className="yuki-sky" aria-hidden="true">
           <i className="yk-air" />
