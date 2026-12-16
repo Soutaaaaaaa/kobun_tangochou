@@ -5,7 +5,7 @@
  * 同じ動きが二度と出ないようにする。速さはいつも途切れずにつながる。
  *
  * - 左右の揺れ：振り子の弧のように、真ん中で低く・横へ速く、端で持ち上がってゆっくり向きを変える
- *   幅は大きくなったり小さくなったりし、ほとんど揺れずにすっと落ちるときもある
+ *   幅と速さはゆっくり少しずつ変わる（急に変えたり小さくしすぎたりすると、小刻みに震えて見える）
  * - 傾き：揺れに少し先立って傾き（振り子の糸の向き）、ときどきくるっと1回転する
  * - 風：ゆっくり変わる横向きの流れ
  * 単位は px と秒。
@@ -37,16 +37,16 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
 
   // 花びらごとの性質
   const fall = (opts.speed ?? 24) * (0.8 + 0.4 * rand()); // 平均の落ちる速さ（px/s）
-  const amp0 = 14 + 22 * rand(); // ふだんの揺れの幅（px）
-  const w0 = (2 * Math.PI) / (2.6 + 1.4 * rand()); // ふだんの揺れの速さ（1往復 2.6〜4 秒）
-  const depth = 0.32 + 0.14 * rand(); // 弧の深さ（揺れの幅に対する割合）
+  const amp0 = 22 + 16 * rand(); // ふだんの揺れの幅（px）
+  const w0 = (2 * Math.PI) / (2.9 + 1.2 * rand()); // ふだんの揺れの速さ（1往復 2.9〜4.1 秒）
+  const depth = 0.5 + 0.15 * rand(); // 弧の深さ（揺れの幅に対する割合）
   const tilt0 = 0.45 + 0.35 * rand(); // 揺れの端での傾き（ラジアン）
   const spinDir = rand() < 0.5 ? -1 : 1;
 
-  const amp = drift(amp0 * (0.5 + rand()), amp0, 3.5, amp0 * 0.45);
-  const freq = drift(w0, w0, 4, w0 * 0.18);
-  const wind = drift(-6 + 12 * rand(), -5, 6, 8);
-  const vfall = drift(fall, fall, 5, fall * 0.15);
+  const amp = drift(amp0 * (0.8 + 0.4 * rand()), amp0, 9, amp0 * 0.2);
+  const freq = drift(w0, w0, 10, w0 * 0.07);
+  const wind = drift(-6 + 8 * rand(), -4, 14, 4);
+  const vfall = drift(fall, fall, 10, fall * 0.1);
 
   let phase = rand() * Math.PI * 2;
   let x = 0;
@@ -62,8 +62,8 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
   let t = 0;
   let next = 0;
   for (let guard = 0; guard < 120 * 600; guard++) {
-    const a = Math.max(2, amp(dt, rand));
-    const w = Math.max(1.2, freq(dt, rand));
+    const a = Math.min(amp0 * 1.35, Math.max(amp0 * 0.7, amp(dt, rand)));
+    const w = Math.min(w0 * 1.15, Math.max(w0 * 0.87, freq(dt, rand)));
     const wx = wind(dt, rand);
     const vf = Math.max(8, vfall(dt, rand));
 
@@ -89,9 +89,9 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
     prevArc = arc;
 
     // ときどき、くるっと1回転
-    if (spinLeft <= 0 && rand() < dt / 14) spinLeft = Math.PI * 2;
+    if (spinLeft <= 0 && rand() < dt / 30) spinLeft = Math.PI * 2;
     if (spinLeft > 0) {
-      const d = Math.min(spinLeft, 7 * dt);
+      const d = Math.min(spinLeft, 4.5 * dt);
       extraSpin += d * spinDir;
       spinLeft -= d;
     }
