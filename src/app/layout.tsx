@@ -2,6 +2,7 @@ import { BAR, BAR_META_ID } from "@/lib/theme-bar";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeSync from "@/components/ThemeSync";
+import VersionWatch from "@/components/VersionWatch";
 import ViewportFix from "@/components/ViewportFix";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="status-strip" aria-hidden />
         <ThemeSync />
         <ViewportFix />
+        <VersionWatch />
         <ServiceWorkerRegister />
         {/* 宇宙の見た目のときだけ表示される夜空（それ以外は CSS で非表示） */}
         <div className="space-sky" aria-hidden="true">

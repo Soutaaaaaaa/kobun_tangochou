@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import FlashCards from "@/components/FlashCards";
 import { useProgress } from "@/components/ProgressProvider";
 import Quiz, { type QuizFormat, type QuizItem } from "@/components/Quiz";
 import { REVIEW_SIZE, buildTodayReview } from "@/lib/review";
+import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, loadSession, type Saved } from "@/lib/session-store";
 import { getSettings, useSettings } from "@/lib/settings";
 import { BOOK_WORDS, isBookId, quizzable, type BookId } from "@/lib/words";
@@ -28,6 +29,9 @@ export default function ReviewPage() {
   const [items, setItems] = useState<QuizItem[] | null>(null);
   const [format, setFormat] = useState<QuizFormat | "cards">("mix");
   const [started, setStarted] = useState(false);
+  // この画面を開いた時刻と、続きの確認に出した記録の時刻（ほかの端末の続きを後から読み込んだときに使う）
+  const openedAt = useRef(0);
+  const shownAt = useRef(0);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [resume, setResume] = useState<Saved | null>(null);
   const [, setSettings] = useSettings();
@@ -52,10 +56,29 @@ export default function ReviewPage() {
       return;
     }
     setSaved(s);
+    shownAt.current = s?.at ?? 0;
     if (s && rm === "resume") {
       setResume(s);
       setStarted(true);
     }
+  }, [book]);
+
+  // ほかの端末で中断した続きを、この画面を開いたあとに読み込んだとき（cloud-store）は、続きの確認を出し直す。
+  // この画面で1問でも答えていたら（その記録の方が新しい）何もしない
+  useEffect(() => {
+    openedAt.current = Date.now();
+    const key = saveKeyOf(book);
+    const on = () => {
+      const s = loadSession(key);
+      const rm = getSettings().resumeMode;
+      if (!s || s.at >= openedAt.current || rm === "fresh" || s.at === shownAt.current) return;
+      shownAt.current = s.at;
+      setSaved(s);
+      setResume(rm === "resume" ? s : null);
+      setStarted(rm === "resume");
+    };
+    window.addEventListener(CLOUD_SYNCED, on);
+    return () => window.removeEventListener(CLOUD_SYNCED, on);
   }, [book]);
 
   // 学習記録が読み込まれたら一度だけ組み立てる

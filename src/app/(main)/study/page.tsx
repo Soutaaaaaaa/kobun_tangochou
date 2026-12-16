@@ -1,12 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import FlashCards from "@/components/FlashCards";
 import { useProgress } from "@/components/ProgressProvider";
 import Quiz, { type QuizFormat } from "@/components/Quiz";
 import { isKnown } from "@/lib/progress";
+import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, loadSession, type Saved } from "@/lib/session-store";
 import { getSettings } from "@/lib/settings";
 import { studyHref } from "@/lib/study-url";
@@ -23,6 +24,9 @@ function Study() {
   const [words, setWords] = useState<Word[] | null>(null);
   const saveKey = `study:${key}`;
   /** 前回中断した続き。undefined = まだ確認していない、null = なし／最初から */
+  // この画面を開いた時刻と、続きの確認に出した記録の時刻（ほかの端末の続きを後から読み込んだときに使う）
+  const openedAt = useRef(0);
+  const shownAt = useRef(0);
   const [saved, setSaved] = useState<Saved | null | undefined>(undefined);
   const [resume, setResume] = useState<Saved | null>(null);
 
@@ -58,9 +62,26 @@ function Study() {
     const rm = getSettings().resumeMode;
     if (ok && rm === "fresh") clearSession(`study:${key}`);
     setSaved(rm === "fresh" ? null : ok);
+    shownAt.current = ok?.at ?? 0;
     setResume(ok && rm === "resume" ? ok : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, loading]);
+
+  // ほかの端末で中断した続きを、この画面を開いたあとに読み込んだとき（cloud-store）は、続きの確認を出し直す。
+  // この画面で1問でも答えていたら（その記録の方が新しい）何もしない
+  useEffect(() => {
+    openedAt.current = Date.now();
+    const on = () => {
+      const s = loadSession(`study:${key}`);
+      const rm = getSettings().resumeMode;
+      if (!s || s.kind !== (mode === "quiz" ? "quiz" : "cards") || s.at >= openedAt.current || rm === "fresh" || s.at === shownAt.current) return;
+      shownAt.current = s.at;
+      setSaved(s);
+      setResume(rm === "resume" ? s : null);
+    };
+    window.addEventListener(CLOUD_SYNCED, on);
+    return () => window.removeEventListener(CLOUD_SYNCED, on);
+  }, [key, mode]);
 
   const b1 = params.get("b");
   const book: BookId = isBookId(b1) ? b1 : "kobun400";
