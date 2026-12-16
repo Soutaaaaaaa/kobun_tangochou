@@ -244,14 +244,18 @@
   background-image: url(/sky/twinkle.svg); background-size: 700px 900px;
   animation: sky-twinkle 4.5s ease-in-out infinite alternate;
 }
-/* 流れ星：ときどき右上から左下へ */
+/* 流れ星：ときどき右上から左下へ。高さ・間隔・長さの違う3本が、それぞれのペースで流れる
+   （inset: auto に !important を付けると top・right まで auto になり画面の外に出てしまうので、位置は個別に !important で決める） */
 .sky-shoot {
-  inset: auto !important; top: 12%; right: -10%; width: 140px; height: 1.5px;
-  background: linear-gradient(90deg, rgba(235,240,255,.95), rgba(255,255,255,0));
+  inset: auto !important; top: 16% !important; right: -12% !important; width: 170px; height: 2px;
+  background: linear-gradient(90deg, #fff 0, rgba(225,235,255,.9) 6%, rgba(160,185,255,.35) 45%, rgba(255,255,255,0));
   border-radius: 2px; opacity: 0;
+  filter: drop-shadow(0 0 3px rgba(200,215,255,.8));
   transform: rotate(-28deg);
-  animation: sky-shoot 13s ease-in 3s infinite;
+  animation: sky-shoot 14s ease-in 4s infinite;
 }
+.sky-shoot.b { top: 48% !important; right: -14% !important; width: 130px; animation-duration: 23s; animation-delay: 11s; }
+.sky-shoot.c { top: 74% !important; right: -10% !important; width: 110px; height: 1.5px; animation-duration: 31s; animation-delay: 19s; }
 @keyframes sky-breathe {
   from { opacity: .75; transform: translate3d(0,0,0) scale(1); }
   to   { opacity: 1;   transform: translate3d(-2%,1.5%,0) scale(1.05); }
@@ -260,10 +264,11 @@
 @keyframes sky-drift-near { from { transform: translate3d(0,0,0); } to { transform: translate3d(-800px,800px,0); } }
 @keyframes sky-twinkle { 0% { opacity: .25; } 60% { opacity: .9; } 100% { opacity: 1; } }
 @keyframes sky-shoot {
-  0%, 88%  { opacity: 0; transform: translate3d(0,0,0) rotate(-28deg); }
-  90%      { opacity: 1; }
-  97%      { opacity: 0; transform: translate3d(-70vw,38vw,0) rotate(-28deg); }
-  100%     { opacity: 0; transform: translate3d(-70vw,38vw,0) rotate(-28deg); }
+  0%, 91%  { opacity: 0; transform: translate3d(0,0,0) rotate(-28deg); }
+  92%      { opacity: 1; }
+  97%      { opacity: .9; }
+  99%      { opacity: 0; transform: translate3d(-80vw,43vw,0) rotate(-28deg); }
+  100%     { opacity: 0; transform: translate3d(-80vw,43vw,0) rotate(-28deg); }
 }
 /* 動きを減らす設定の端末では止める */
 @media (prefers-reduced-motion: reduce) {

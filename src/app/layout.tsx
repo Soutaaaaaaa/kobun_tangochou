@@ -67,6 +67,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <i className="sky-near" />
           <i className="sky-twinkle" />
           <i className="sky-shoot" />
+          <i className="sky-shoot b" />
+          <i className="sky-shoot c" />
         </div>
         {/* 夜桜・雪の見た目のときだけ表示される背景 */}
         <div className="yozakura-sky" aria-hidden="true">
