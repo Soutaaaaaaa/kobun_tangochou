@@ -77,8 +77,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <div className="yuki-sky" aria-hidden="true">
           <i className="yk-air" />
+          <i className="yk-range" />
           <i className="yk-far" />
           <i className="yk-hills" />
+          <i className="yk-glint" />
+          <i className="yk-glint b" />
           <i className="yk-mid" />
           <i className="yk-near" />
         </div>
