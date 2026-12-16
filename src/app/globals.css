@@ -139,12 +139,13 @@
 }
 /* 遠くの丘の桜並木と、手前の大きな桜（下から照らされている） */
 .yz-scene {
-  inset: auto 0 0 0 !important; height: calc(44vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: calc(34vh + var(--sky-extra));
   background: url(/sky/yozakura-scene.svg) bottom center / cover no-repeat !important;
+  opacity: .6;
 }
 /* 綱に下がった提灯。灯りがゆらめく */
 .yz-lanterns {
-  inset: auto 0 0 0 !important; height: calc(44vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: calc(34vh + var(--sky-extra));
   background: url(/sky/yozakura-lanterns.svg) bottom center / cover no-repeat !important;
   animation: yz-flicker 3.7s ease-in-out infinite alternate;
 }
@@ -166,7 +167,7 @@
 /* 舞い落ちながら左右にひらひら揺れる（揺れは translate、落ちる動きは transform で別々に動かす） */
 @keyframes yz-sway-s { from { translate: -12px 0; } to { translate: 12px 0; } }
 @keyframes yz-sway-l { from { translate: -26px 0; } to { translate: 26px 0; } }
-@keyframes yz-flicker { 0% { opacity: .82; } 40% { opacity: 1; } 70% { opacity: .9; } 100% { opacity: 1; } }
+@keyframes yz-flicker { 0% { opacity: .42; } 40% { opacity: .55; } 70% { opacity: .47; } 100% { opacity: .55; } }
 
 /* 雪：冬の朝。淡い日ざし、雪をかぶった山並みと針葉樹の森、
    ゆらゆら揺れながらゆっくり降る雪 */
