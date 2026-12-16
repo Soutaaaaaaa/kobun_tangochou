@@ -1,4 +1,4 @@
-import { BAR, BAR_META_ID } from "@/lib/theme-bar";
+import { BAR_CONTENT, BAR_META_ID } from "@/lib/theme-bar";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ThemeSync from "@/components/ThemeSync";
@@ -8,7 +8,7 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 /** 画面が出る前に見た目を決める（ちらつき防止）。保存先は lib/settings.ts と同じ */
 // 画面上端の色（theme-color）も、ここで先に決める。iPhone のホーム画面のアプリは、開いたときの色をそのまま使い続けることがあるため
-const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("kobun-settings")||"{}"),d=document.documentElement.dataset,b=${JSON.stringify(BAR)}[s.theme];if(["light","dark","space","washi","sakura","matcha","sumi","yozakura","yuki"].indexOf(s.theme)>=0)d.theme=s.theme;if(b){var m=document.createElement("meta");m.name="theme-color";m.id="${BAR_META_ID}";m.content=b;document.head.prepend(m)}if(["s","l","xl"].indexOf(s.fontSize)>=0)d.fs=s.fontSize;if(s.reduceMotion)d.motion="reduce"}catch(e){}`;
+const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("kobun-settings")||"{}"),d=document.documentElement.dataset,b=${JSON.stringify(BAR_CONTENT)}[s.theme];if(["light","dark","space","washi","sakura","matcha","sumi","yozakura","yuki"].indexOf(s.theme)>=0)d.theme=s.theme;if(b){var m=document.createElement("meta");m.name="theme-color";m.id="${BAR_META_ID}";m.content=b;document.head.prepend(m)}if(["s","l","xl"].indexOf(s.fontSize)>=0)d.fs=s.fontSize;if(s.reduceMotion)d.motion="reduce"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "古典学習帳",

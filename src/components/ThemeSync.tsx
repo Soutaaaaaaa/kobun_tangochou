@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useSettings } from "@/lib/settings";
-import { BAR, BAR_META_ID } from "@/lib/theme-bar";
+import { BAR_CONTENT, BAR_META_ID } from "@/lib/theme-bar";
 
 /**
  * 設定の見た目を html に反映する（最初の表示は layout のスクリプトが先に設定する）
@@ -17,7 +17,7 @@ export default function ThemeSync() {
     // 色を書き換えるだけだと iPhone が気づかないことがあるので、meta を作り直して先頭に置く。
     // 端末に合わせるときは消して、既定（ライト／ダーク）の meta に任せる
     document.getElementById(BAR_META_ID)?.remove();
-    const color = BAR[theme];
+    const color = BAR_CONTENT[theme];
     if (color) {
       const m = document.createElement("meta");
       m.name = "theme-color";
