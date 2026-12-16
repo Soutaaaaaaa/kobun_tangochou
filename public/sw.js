@@ -5,7 +5,8 @@
 //  (3) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
 // ページ本体・API・認証・Supabase など外部通信はキャッシュせず必ずネットワークに通す。
 
-const CACHE = "kg-static-v1";
+// 背景画像などを差し替えたときは数字を上げると、古いキャッシュがまるごと消える。
+const CACHE = "kg-static-v2";
 
 self.addEventListener("install", (event) => {
   // 新しい SW をすぐ有効化する
@@ -48,12 +49,24 @@ self.addEventListener("fetch", (event) => {
   }
   if (!isCacheableStatic(url)) return; // ページ・API・認証・外部はそのままネットワークへ
 
-  // キャッシュ優先（無ければ取得して保存）。失敗時はネットワークにフォールバック。
+  // /_next/static はファイル名に中身のハッシュが入るのでキャッシュ優先でよい。
+  // /sky/・アイコン・manifest は同じ名前のまま中身を差し替えるので、
+  // キャッシュを返しつつ裏で取り直す（次に開いたときには新しい版になる）。
+  const hashed = url.pathname.startsWith("/_next/static/");
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(req);
-      if (hit) return hit;
+      if (hit) {
+        if (!hashed) {
+          event.waitUntil(
+            fetch(req)
+              .then((res) => (res && res.ok ? cache.put(req, res.clone()) : undefined))
+              .catch(() => {})
+          );
+        }
+        return hit;
+      }
       try {
         const res = await fetch(req);
         if (res && res.ok) cache.put(req, res.clone());
