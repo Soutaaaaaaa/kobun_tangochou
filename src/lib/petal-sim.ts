@@ -5,7 +5,7 @@
  * 同じ動きが二度と出ないようにする。速さはいつも途切れずにつながる。
  *
  * - 左右の揺れ：振り子の弧のように、真ん中で低く・横へ速く、端で持ち上がってゆっくり向きを変える
- *   幅と速さはゆっくり少しずつ変わる（急に変えたり小さくしすぎたりすると、小刻みに震えて見える）
+ *   幅と速さはゆっくり少しずつ変わる（変わり方がギザギザだったり急だったりすると、小刻みに震えて見える）
  * - 傾き：揺れに少し先立って傾き（振り子の糸の向き）、ときどきくるっと1回転する
  * - 風：ゆっくり変わる横向きの流れ
  * 単位は px と秒。
@@ -21,12 +21,27 @@ function gauss(rand: Rand) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
 }
 
-/** 平均へ戻りながらランダムに揺らぐ量（ゆっくり変わる乱れ）。tau 秒くらいで平均へ戻る */
-function drift(v: number, mean: number, tau: number, sd: number) {
+/**
+ * 平均へ戻りながらランダムに揺らぐ量（ゆっくり変わる乱れ）。tau 秒くらいで平均へ戻る。
+ * 乱れそのものはギザギザ（毎瞬ランダムに増減する）なので、そのまま位置や傾きに使うと小刻みに震えて見える。
+ * なめらかにする処理を2回通して、値も変わる速さも途切れずにつながるようにしてから使う
+ */
+function drift(v: number, mean: number, tau: number, sd: number, smooth = 1.2) {
+  let s1 = v;
+  let s2 = v;
   return (dt: number, rand: Rand) => {
     v += ((mean - v) / tau) * dt + sd * Math.sqrt((2 * dt) / tau) * gauss(rand);
-    return v;
+    s1 += ((v - s1) / smooth) * dt;
+    s2 += ((s1 - s2) / smooth) * dt;
+    return s2;
   };
+}
+
+/** lo〜hi の外へ出ないように、端に近づくほどやわらかく押し戻す（角ができない） */
+function soft(v: number, lo: number, hi: number) {
+  const mid = (lo + hi) / 2;
+  const half = (hi - lo) / 2;
+  return mid + half * Math.tanh((v - mid) / half);
 }
 
 /** 1枚の花びらを、y0 から yEnd まで落とした軌跡を step 秒ごとに返す */
@@ -54,7 +69,9 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
   let prevSwing = Number.NaN;
   let prevArc = 0;
   let extraSpin = 0; // ときどきの1回転
-  let spinLeft = 0;
+  let spinT = -1; // 1回転の進み具合（0〜1、回っていないときは -1）
+  let spinBase = 0;
+  const SPIN_SEC = 2.4;
   let flip = rand() * Math.PI * 2; // 奥行き方向の回転（裏返りかけて細く見える）
   const flipRate = (0.4 + 0.6 * rand()) * (rand() < 0.5 ? -1 : 1);
 
@@ -62,8 +79,8 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
   let t = 0;
   let next = 0;
   for (let guard = 0; guard < 120 * 600; guard++) {
-    const a = Math.min(amp0 * 1.35, Math.max(amp0 * 0.7, amp(dt, rand)));
-    const w = Math.min(w0 * 1.15, Math.max(w0 * 0.87, freq(dt, rand)));
+    const a = soft(amp(dt, rand), amp0 * 0.7, amp0 * 1.35);
+    const w = soft(freq(dt, rand), w0 * 0.87, w0 * 1.15);
     const wx = wind(dt, rand);
     const vf = Math.max(8, vfall(dt, rand));
 
@@ -88,12 +105,16 @@ export function simulatePetal(opts: { x0: number; y0: number; yEnd: number; rand
     prevSwing = swing;
     prevArc = arc;
 
-    // ときどき、くるっと1回転
-    if (spinLeft <= 0 && rand() < dt / 30) spinLeft = Math.PI * 2;
-    if (spinLeft > 0) {
-      const d = Math.min(spinLeft, 3 * dt);
-      extraSpin += d * spinDir;
-      spinLeft -= d;
+    // ときどき、くるっと1回転（ゆっくり回り始めて、ゆっくり止まる）
+    if (spinT < 0 && rand() < dt / 30) spinT = 0;
+    if (spinT >= 0) {
+      spinT = Math.min(1, spinT + dt / SPIN_SEC);
+      const e = spinT * spinT * (3 - 2 * spinT);
+      extraSpin = spinBase + e * Math.PI * 2 * spinDir;
+      if (spinT >= 1) {
+        spinBase = extraSpin;
+        spinT = -1;
+      }
     }
     flip += flipRate * dt;
     t += dt;
