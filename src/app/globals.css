@@ -137,15 +137,17 @@
   animation: yz-sway 10s ease-in-out infinite alternate;
   opacity: .9;
 }
-/* 遠くの丘の桜並木と、手前の大きな桜（下から照らされている） */
+/* 遠くの丘の桜並木と、手前の大きな桜（下から照らされている）。
+   絵は横幅いっぱいに広げて下にそろえるので、横長の画面（PCなど）では絵が大きくなって上がはみ出す。
+   桜の木の上（絵の上から約4割）が切れないよう、高さは画面の幅の27%より低くしない */
 .yz-scene {
-  inset: auto 0 0 0 !important; height: calc(34vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: calc(max(34vh, 27vw) + var(--sky-extra));
   background: url(/sky/yozakura-scene.svg) bottom center / cover no-repeat !important;
   opacity: .6;
 }
 /* 綱に下がった提灯。灯りがゆらめく */
 .yz-lanterns {
-  inset: auto 0 0 0 !important; height: calc(34vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: calc(max(34vh, 27vw) + var(--sky-extra));
   background: url(/sky/yozakura-lanterns.svg) bottom center / cover no-repeat !important;
   animation: yz-flicker 3.7s ease-in-out infinite alternate;
 }
@@ -184,8 +186,9 @@
     linear-gradient(#b7c8dc, #cfdbe8 40%, #e6ecf3 75%, #eef2f7) !important;
   animation: yk-sun 18s ease-in-out infinite alternate;
 }
+/* 山並みも横長の画面で頂上が切れないよう、高さは画面の幅の36%より低くしない（夜桜の .yz-scene と同じ理由） */
 .yk-range {
-  inset: auto 0 0 0 !important; height: calc(46vh + var(--sky-extra));
+  inset: auto 0 0 0 !important; height: calc(max(46vh, 36vw) + var(--sky-extra));
   background: url(/sky/snow-range.svg) bottom center / cover no-repeat !important;
 }
 .yk-hills {

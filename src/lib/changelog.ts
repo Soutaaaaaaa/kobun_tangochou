@@ -7,7 +7,10 @@ export type ChangeEntry = { date: string; items: string[] };
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-17",
-    items: ["夜桜の花びらが小刻みに震えて見えるのを修正（揺れ方の変化をなめらかに）"],
+    items: [
+      "夜桜の花びらが小刻みに震えて見えるのを修正（揺れ方の変化をなめらかに）",
+      "PCなど横長の画面で、夜桜の桜並木と雪の山の上がまっすぐ切れて見えるのを修正",
+    ],
   },
   {
     date: "2026-12-16",
