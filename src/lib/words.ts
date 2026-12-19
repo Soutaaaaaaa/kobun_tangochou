@@ -200,7 +200,7 @@ export const TAIKEI: Word[] = TAIKEI_KUHOU_RAW.trim()
 /* ---------- 体系漢文 語法編（単字編 1〜90・複合語編 91〜109。音読み50音順） ---------- */
 /** n は 50000 + 番号（50001〜50109）。1字＝1枚。
  *  原本の行は 親字（整数）＋用法（小数 6.1 など）だが、用法はその字のカードにまとめ、
- *  意味は「読み（意味）」を用法順に、例文も用法ごとに並べる。 */
+ *  意味は「読み（意味）」を用法順に、例文も用法ごとに並べる。（意味）は原本の［ ］の中身そのまま。［ ］がない用法は読みだけ。 */
 export const GOHO_BASE = 50000;
 type GohoRow = { head: number; no: string; ji: string; pos: string; yomi: string; imi: string; memo: string; ex?: NonNullable<Word["ex"]> };
 const GOHO_ROWS: GohoRow[] = GOHO_RAW.trim()
@@ -222,7 +222,7 @@ export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).ma
     word: compound && p.yomi ? `${p.ji}〔${p.yomi}〕` : p.ji,
     kanji: "",
     pos: compound ? p.pos || "熟語" : "重要字",
-    means: uses.length ? uses.map((u) => `${u.yomi}（${u.imi}）`) : p.imi ? p.imi.split(";") : [],
+    means: uses.length ? uses.map((u) => (u.imi ? `${u.yomi}（${u.imi}）` : u.yomi)) : p.imi ? p.imi.split(";") : [],
     yomi: compound ? p.yomi || undefined : undefined,
     note: [...new Set(memos)].join("／") || undefined,
     ex: exs[0],

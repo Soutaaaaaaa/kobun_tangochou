@@ -6,6 +6,12 @@ export type ChangeEntry = { date: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-20",
+    items: [
+      "体系漢文 語法編：全109語の読みと意味を原本どおりに直した（亦②「また（いったい）」など。括弧の中は本の［ ］の中身そのまま）",
+    ],
+  },
+  {
     date: "2026-12-17",
     items: [
       "夜桜の花びらが小刻みに震えて見えるのを修正（揺れ方の変化をなめらかに）",
