@@ -49,7 +49,7 @@ export const WEAPON_ART2: Partial<Record<WeaponId, string>> = {
 };
 
 /* ---------- おみくじの宝物（120×120） ---------- */
-export const TREASURE_ART: Record<TreasureId, string> = {
+export const TREASURE_ART: Partial<Record<TreasureId, string>> = {
   hiogi: `<path d="M60 104L6 50A76 76 0 0 1 114 50Z" fill="#fff4e2"/><path d="M12 56A70 70 0 0 1 108 56L98 66A56 56 0 0 0 22 66Z" fill="#e0476c"/><path d="M60 104L20 38M60 104L38 28M60 104V25M60 104L82 28M60 104L100 38" stroke="#c9a06a" stroke-width="2"/><circle cx="60" cy="42" r="9" fill="#ffc94d"/><path d="M24 58C34 50 40 52 46 46M74 46C80 52 88 50 96 58" stroke="#ffc94d" stroke-width="3" fill="none"/><circle cx="60" cy="103" r="6" fill="#ffc94d"/>`,
   kai: `<path d="M60 100C28 98 10 74 14 50 20 28 42 20 60 24 78 20 100 28 106 50 110 74 92 98 60 100Z" fill="#fff0dc"/><path d="M60 92C36 90 24 72 26 54 32 38 46 34 60 36 74 34 88 38 94 54 96 72 84 90 60 92Z" fill="#ffc94d"/><path d="M34 70C46 58 58 72 70 60 78 54 86 58 90 64" stroke="#d2563f" stroke-width="4" fill="none"/><circle cx="50" cy="52" r="7" fill="#e0476c"/><circle cx="72" cy="78" r="6" fill="#2f7d5b"/><path d="M48 100H72L66 110H54Z" fill="#e8c9a4"/>`,
   misu: `<path d="M14 20H106V84H14Z" fill="#cfd98f"/><path d="M14 28H106M14 36H106M14 44H106M14 52H106M14 60H106M14 68H106M14 76H106" stroke="#8f9c4e" stroke-width="1.6"/><path d="M10 12H110V26H10ZM14 20H24V84H14ZM55 20H65V84H55ZM96 20H106V84H96Z" fill="#c4365a"/><rect x="10" y="80" width="100" height="9" rx="4" fill="#7a3b2a"/><path d="M34 88V104M86 88V104" stroke="#ffc94d" stroke-width="4"/><path d="M29 102H39L36 114H32ZM81 102H91L88 114H84Z" fill="#e0263f"/>`,

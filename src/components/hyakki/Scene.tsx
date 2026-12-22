@@ -1,10 +1,10 @@
 "use client";
 
 import { memo } from "react";
-import type { BossId, WeaponId, YokaiId } from "@/lib/hyakki-save";
+import type { BossId, YokaiId } from "@/lib/hyakki-save";
 import "./hyakki.css";
-import { CITY, DEFS, SKY, WEAPON_ART, YOKAI_ART } from "./art";
-import { BOSS_ART, DEFS2, WEAPON_ART2 } from "./art2";
+import { CITY, DEFS, SKY, YOKAI_ART } from "./art";
+import { BOSS_ART, DEFS2 } from "./art2";
 
 export type FoeId = YokaiId | BossId;
 const FOE_ART: Record<FoeId, string> = { ...YOKAI_ART, ...BOSS_ART };
@@ -41,8 +41,4 @@ export function Portrait({ yokai, dark, className = "" }: { yokai: FoeId; dark?:
       <g style={dark ? { filter: "brightness(0)", opacity: 0.8 } : undefined} dangerouslySetInnerHTML={html(FOE_ART[yokai])} />
     </svg>
   );
-}
-
-export function WeaponIcon({ id, dark, className = "" }: { id: WeaponId; dark?: boolean; className?: string }) {
-  return <svg className={className} viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={html(WEAPON_ART[id] ?? WEAPON_ART2[id] ?? "")} />;
 }

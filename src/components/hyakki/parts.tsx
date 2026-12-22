@@ -1,9 +1,9 @@
 "use client";
 
-import type { TreasureId } from "@/lib/hyakki-save";
-import { learnedTotal, rankOf } from "@/lib/hyakki";
+import { memo } from "react";
+import { VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
-import { TREASURE_ART } from "./art2";
+import { ITEM_ART, variantArt } from "./art3";
 
 /** 動きを減らす設定か */
 export const calm = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,6 +37,9 @@ export function Sheet({ title, right, onClose, children }: { title: string; righ
   );
 }
 
-export function TreasureIcon({ id, dark, className = "" }: { id: TreasureId; dark?: boolean; className?: string }) {
-  return <svg className={className} viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: TREASURE_ART[id] }} />;
-}
+/** 武器・宝物の絵。v＝1は金、2はダイヤの版 */
+export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark }: { id: ItemId; v?: Variant; dark?: boolean }) {
+  const art = v && !dark ? variantArt(ITEM_ART[id], v) : ITEM_ART[id];
+  return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
+});
+export const VBadge = ({ v }: { v: Variant }) => (v ? <em className={`hy-v hy-v${v}`}>{VARIANTS[v].name}</em> : null);

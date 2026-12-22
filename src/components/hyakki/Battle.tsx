@@ -10,9 +10,9 @@ import { TIPS } from "@/lib/tips";
 import { CIRC, homographHint, isKanbunLike, type Word } from "@/lib/words";
 import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
-import { BOSS_Y, Scene, WeaponIcon, sceneScale, type FoeId, type Pose } from "./Scene";
+import { BOSS_Y, Scene, sceneScale, type FoeId, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
-import { RankBar, calm } from "./parts";
+import { ItemIcon, RankBar, calm } from "./parts";
 
 /** 戦う相手。boss のときは、倒しきれないと体力が元に戻る。stage はふつうの妖怪の何体目か */
 type Foe = { id: FoeId; name: string; max: number; hp: number; heal: number; armor: boolean; boss?: BossId; stage: number; prize: WeaponId | null };
@@ -217,7 +217,7 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
       later(() => {
         const key = ref.current.poseKey + 1;
         if (hit) {
-          fx.current?.slash(p.x, p.y, Math.max(0.6, p.k), hit.big, weapon.color, weapon.id === "yumi");
+          fx.current?.slash(p.x, p.y, Math.max(0.6, p.k), hit.big, weapon.color, !!weapon.bow);
           fx.current?.burst(p.x, p.y, hit.big ? 46 : 18, ["#fff", weapon.color, "#ffd0a8"]);
           if (killed) {
             buzz([40, 60, 120]);
@@ -351,7 +351,7 @@ function Result({
       <div className="hy-sp" />
       {p ? (
         <div className="hy-prize">
-          <WeaponIcon id={p.id} />
+          <ItemIcon id={p.id} />
           <p>武器を手に入れた</p>
           <h2 className="hy-brush">
             {p.name}

@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DRAW_COST, LUCK, MAX_TR, PITY, REFUND, TREASURES, TREASURE_IDS, canDraw, drawOmikuji, freeDraw, gemsOf, powerText, trLv, useHyakki, type Drawn, type Luck } from "@/lib/hyakki";
+import {
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, itemOf, ownItem, powerText, trPower, useHyakki, vrOf, weaponAtk,
+  type Drawn, type Luck,
+} from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { BOX_ART } from "./art2";
 import { makeFx, type Fx } from "./fx";
-import { calm, Sheet, TreasureIcon } from "./parts";
+import { calm, ItemIcon, Sheet, VBadge } from "./parts";
 
-/** おみくじ：霊玉か、1日1回の無料で宝物を引く */
+/** おみくじ：霊玉か、1日1回の無料で、武器か宝物を引く */
 export default function Omikuji({ onClose }: { onClose: () => void }) {
-  const { s, wear } = useHyakki();
+  const { s, wear, equip } = useHyakki();
   const today = dayKey();
   const [shake, setShake] = useState(false);
   const [res, setRes] = useState<Drawn | null>(null);
@@ -42,17 +45,20 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
         setRes(d);
         const c = canvas.current;
         if (!c) return;
-        const big = d.luck === "大吉";
-        if (big) buzz([40, 60, 160]);
-        const cols = { 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
-        for (let i = 0; i < (big ? 5 : 1); i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, big ? 60 : 26, cols, big ? 9 : 5), i * 220);
+        // 超大吉・ダイヤほど派手にする
+        const n = Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
+        if (n > 1) buzz([40, 60, 160]);
+        const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
+        for (let i = 0; i < n; i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, n > 1 ? 60 : 26, cols, n > 1 ? 9 : 5), i * 200);
       },
       calm() ? 0 : 1150,
     );
   };
-  const t = res && TREASURES[res.id];
+  const t = res && itemOf(res.id);
   const left = Math.max(1, PITY - (s.draws - s.big));
-  const have = TREASURE_IDS.filter((id) => s.tr[id] > 0).length;
+  const leftTop = Math.max(1, PITY_TOP - (s.draws - s.top));
+  const have = ITEM_IDS.filter((id) => ownItem(s, id)).length;
+  const using = res && (s.eq === res.id || s.tq === res.id);
 
   return (
     <>
@@ -62,18 +68,21 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           {res && t ? (
             <div key={s.draws} className={`hy-got hy-luck-${luckNo(res.luck)}`}>
               <p className="hy-brush">{res.luck}</p>
-              <TreasureIcon id={res.id} />
+              <ItemIcon id={res.id} v={res.v} />
               <h2 className="hy-brush">
                 {t.name}
+                <VBadge v={res.v} />
                 <small>{t.yomi}</small>
               </h2>
-              <p>{res.refund ? `もう最高の段なので、霊玉${REFUND}になった` : res.fresh ? "新しい宝物" : `${res.lv}段に上がった`}</p>
               <p>
-                <b>{powerText(t.at(res.lv))}</b>
+                {isWeapon(res.id) ? "武器" : "宝物"}　{res.refund ? `もう最高の段なので、霊玉${REFUND}になった` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}
               </p>
-              {s.tq !== res.id && (
-                <button className="hy-line" onClick={() => wear(res.id)}>
-                  身につける
+              <p>
+                <b>{isWeapon(res.id) ? `攻撃${weaponAtk(s, res.id)}、${WEAPONS[res.id].power}` : powerText(trPower(s, res.id))}</b>
+              </p>
+              {!using && (
+                <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
+                  {isWeapon(res.id) ? "装備する" : "身につける"}
                 </button>
               )}
             </div>
@@ -86,58 +95,46 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           {!shake && <small>{free ? "今日は1回無料" : `霊玉 ${DRAW_COST}`}</small>}
         </button>
         <p className="hy-odds">
-          {(Object.keys(LUCK) as Luck[]).map((k) => (
-            <span key={k}>
-              {k} {LUCK[k]}%
-            </span>
-          ))}
-          <span>{left === 1 ? "次は必ず大吉" : `あと${left}回以内に必ず大吉`}</span>
+          <span>{left === 1 ? "次は必ず大吉以上" : `あと${left}回以内に必ず大吉以上`}</span>
+          <span>{leftTop === 1 ? "次は必ず超大吉" : `あと${leftTop}回以内に必ず超大吉`}</span>
         </p>
         <p className="hy-hint">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>
 
         <h2 className="hy-sub">
-          宝物<small>{have}/{TREASURE_IDS.length}　身につけられるのは1つ。同じ物が出ると段が上がる</small>
+          集めた物<small>{have}/{ITEM_IDS.length}</small>
         </h2>
-        <ul className="hy-arms hy-trs">
-          {[...TREASURE_IDS].reverse().map((id) => {
-            const x = TREASURES[id];
-            const lv = trLv(s, id);
-            if (!lv)
-              return (
-                <li key={id} className="hy-locked">
-                  <TreasureIcon id={id} dark />
-                  <div>
-                    <h2 className="hy-brush">？？？</h2>
-                    <p>{x.luck}で出る</p>
-                  </div>
-                </li>
-              );
-            const on = s.tq === id;
-            return (
-              <li key={id} className={on ? "hy-on" : ""}>
-                <TreasureIcon id={id} />
-                <div>
-                  <h2 className="hy-brush">
-                    {x.name}
-                    <small>{x.yomi}</small>
-                  </h2>
-                  <p>
-                    {x.luck}　{lv === MAX_TR ? "最高の段" : `${lv}段`}
-                  </p>
-                  <p>
-                    <b>{powerText(x.at(lv))}</b>
-                  </p>
-                  <p className="hy-src">{x.src}</p>
-                  <button className="hy-line" aria-pressed={on} disabled={on} onClick={() => wear(id)}>
-                    {on ? "身につけている" : "身につける"}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <p className="hy-hint">
+          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />（攻撃+{VARIANTS[1].atk}）、{VARIANTS[2].rate}%で<VBadge v={2} />（攻撃+{VARIANTS[2].atk}）の特別な版になります。
+        </p>
+        {LUCKS.map((k) => (
+          <section key={k} className="hy-tier">
+            <h3>
+              {k}
+              <small>{LUCK[k]}%で出る</small>
+            </h3>
+            <ul>
+              {ITEM_IDS.filter((id) => itemOf(id).luck === k).map((id) => {
+                const own = ownItem(s, id);
+                const name = isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name;
+                return (
+                  <li key={id} className={own ? "" : "hy-locked"}>
+                    <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
+                    <span>{own ? name : isWeapon(id) && !DRAW_WEAPONS.includes(id) ? "妖怪から" : "？？？"}</span>
+                    {own && s.vr[id] > 0 && (
+                      <i>
+                        {(s.vr[id] & 1) > 0 && <VBadge v={1} />}
+                        {(s.vr[id] & 2) > 0 && <VBadge v={2} />}
+                      </i>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        <p className="hy-hint">「妖怪から」の武器は、妖怪や強敵を倒して手に入れると、おみくじからも出るようになります。</p>
       </Sheet>
     </>
   );
 }
-const luckNo = (l: Luck) => ({ 大吉: 3, 吉: 2, 小吉: 1 })[l];
+const luckNo = (l: Luck) => ({ 超大吉: 4, 大吉: 3, 吉: 2, 小吉: 1 })[l];

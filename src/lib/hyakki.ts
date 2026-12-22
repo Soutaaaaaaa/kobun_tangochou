@@ -2,12 +2,12 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
-import { BOSS_IDS, BOSS_WEAPON, MAX_LV, STAGE_WEAPONS, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
+import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, ITEM_IDS, MAX_LV, STAGE_WEAPONS, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { isKnown, type ProgressMap } from "./progress";
 import { weightedByProgress } from "./weight";
 import { headwords, shuffle, type BookId, type Word } from "./words";
 
-export { BOSS_IDS, BOSS_WEAPON, MAX_LV, STAGE_WEAPONS, TREASURE_IDS, WEAPON_IDS, type BossId, type HyakkiSave, type TreasureId, type WeaponId, type YokaiId };
+export { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, ITEM_IDS, MAX_LV, STAGE_WEAPONS, TREASURE_IDS, WEAPON_IDS, type BossId, type HyakkiSave, type ItemId, type TreasureId, type WeaponId, type YokaiId };
 
 /* ---------- 妖怪 ---------- */
 export type Yokai = { id: YokaiId; name: string; yomi: string; hp: number; src: string };
@@ -57,34 +57,63 @@ export type Weapon = {
   /** 最初の何枚が必ず会心か */
   first: number;
   color: string;
+  luck: Luck;
+  /** 弓は、斬るのではなく矢を射る動きになる */
+  bow?: boolean;
 };
 // 奪い返しの倍率は低めにする（わざと「まだ」にしたほうが強い、とならないように）
 const base = { every: 3, crit: 2, back: 1.5, guard: 0, first: 0 };
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  yumi: { ...base, id: "yumi", name: "桃の弓", yomi: "もものゆみ", atk: 10, power: "3連ごとに会心", src: "大晦日の宮中行事「追儺」で、鬼を追いはらうのに使った弓", color: "#ff8ea6" },
-  higekiri: { ...base, id: "higekiri", name: "髭切", yomi: "ひげきり", atk: 12, every: 2, power: "2連ごとに会心", src: "渡辺綱が鬼の腕を斬った源氏の刀。『平家物語』剣巻", color: "#ff2f4e" },
-  kogitsune: { ...base, id: "kogitsune", name: "小狐丸", yomi: "こぎつねまる", atk: 14, back: 2, power: "奪い返すと2倍", src: "刀鍛冶の三条宗近が、稲荷の狐に手伝ってもらって打った刀。能『小鍛冶』", color: "#ff9a5c" },
-  onimaru: { ...base, id: "onimaru", name: "鬼丸", yomi: "おにまる", atk: 16, crit: 2.5, power: "会心が2.5倍", src: "北条時政の夢に出て苦しめた小鬼を斬った刀。『太平記』", color: "#b79cf0" },
-  kogarasu: { ...base, id: "kogarasu", name: "小烏丸", yomi: "こがらすまる", atk: 18, every: 2, power: "2連ごとに会心", src: "大きな烏が運んできたと伝わる、平家の宝の刀", color: "#8fa2d8" },
-  shishio: { ...base, id: "shishio", name: "獅子王", yomi: "ししおう", atk: 17, every: 2, guard: 1, power: "2連ごとに会心。「まだ」でも1回は連が切れない", src: "鵺を退治した源頼政が、ほうびにもらった刀。『平家物語』", color: "#ffc94d" },
-  hizamaru: { ...base, id: "hizamaru", name: "膝丸", yomi: "ひざまる", atk: 15, guard: 1, power: "「まだ」でも1回は連が切れない", src: "土蜘蛛を斬って「蜘蛛切」とよばれた源氏の刀。『平家物語』剣巻", color: "#46d8d0" },
-  dojigiri: { ...base, id: "dojigiri", name: "童子切", yomi: "どうじぎり", atk: 20, crit: 3, power: "会心が3倍", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
-  kusanagi: { ...base, id: "kusanagi", name: "草薙剣", yomi: "くさなぎのつるぎ", atk: 24, every: 2, first: 3, power: "最初の3枚と、2連ごとに会心", src: "ヤマタノオロチの尾から出た剣。三種の神器の一つ。『古事記』", color: "#8fe0b8" },
+  yumi: { ...base, id: "yumi", luck: "小吉", bow: true, name: "桃の弓", yomi: "もものゆみ", atk: 10, power: "3連ごとに会心", src: "大晦日の宮中行事「追儺」で、鬼を追いはらうのに使った弓", color: "#ff8ea6" },
+  higekiri: { ...base, id: "higekiri", luck: "吉", name: "髭切", yomi: "ひげきり", atk: 12, every: 2, power: "2連ごとに会心", src: "渡辺綱が鬼の腕を斬った源氏の刀。『平家物語』剣巻", color: "#ff2f4e" },
+  kogitsune: { ...base, id: "kogitsune", luck: "吉", name: "小狐丸", yomi: "こぎつねまる", atk: 14, back: 2, power: "奪い返すと2倍", src: "刀鍛冶の三条宗近が、稲荷の狐に手伝ってもらって打った刀。能『小鍛冶』", color: "#ff9a5c" },
+  onimaru: { ...base, id: "onimaru", luck: "大吉", name: "鬼丸", yomi: "おにまる", atk: 16, crit: 2.5, power: "会心が2.5倍", src: "北条時政の夢に出て苦しめた小鬼を斬った刀。『太平記』", color: "#b79cf0" },
+  kogarasu: { ...base, id: "kogarasu", luck: "大吉", name: "小烏丸", yomi: "こがらすまる", atk: 18, every: 2, power: "2連ごとに会心", src: "大きな烏が運んできたと伝わる、平家の宝の刀", color: "#8fa2d8" },
+  shishio: { ...base, id: "shishio", luck: "大吉", name: "獅子王", yomi: "ししおう", atk: 17, every: 2, guard: 1, power: "2連ごとに会心。「まだ」でも1回は連が切れない", src: "鵺を退治した源頼政が、ほうびにもらった刀。『平家物語』", color: "#ffc94d" },
+  hizamaru: { ...base, id: "hizamaru", luck: "吉", name: "膝丸", yomi: "ひざまる", atk: 15, guard: 1, power: "「まだ」でも1回は連が切れない", src: "土蜘蛛を斬って「蜘蛛切」とよばれた源氏の刀。『平家物語』剣巻", color: "#46d8d0" },
+  dojigiri: { ...base, id: "dojigiri", luck: "超大吉", name: "童子切", yomi: "どうじぎり", atk: 20, crit: 3, power: "会心が3倍", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
+  kusanagi: { ...base, id: "kusanagi", luck: "超大吉", name: "草薙剣", yomi: "くさなぎのつるぎ", atk: 24, every: 2, first: 3, power: "最初の3枚と、2連ごとに会心", src: "ヤマタノオロチの尾から出た剣。三種の神器の一つ。『古事記』", color: "#8fe0b8" },
+  // ここから下は、おみくじでしか出ない
+  uzuchi: { ...base, id: "uzuchi", luck: "小吉", name: "卯槌", yomi: "うづち", atk: 11, guard: 1, power: "「まだ」でも1回は連が切れない", src: "正月の最初の卯の日に、魔よけとして贈った小さな槌。『枕草子』にも出てくる", color: "#ffb86b" },
+  kuwa: { ...base, id: "kuwa", luck: "小吉", bow: true, name: "桑の弓", yomi: "くわのゆみ", atk: 10, first: 3, power: "最初の3枚と、3連ごとに会心", src: "男の子が生まれると、蓬の矢で天地四方を射て出世を願った。『平家物語』巻三", color: "#b9d873" },
+  yoshitsune: { ...base, id: "yoshitsune", luck: "小吉", bow: true, name: "義経の弓", yomi: "よしつねのゆみ", atk: 13, power: "3連ごとに会心", src: "海に落とした弱い弓を、敵に笑われまいと命がけで拾った。『平家物語』巻十一", color: "#7cc4ff" },
+  iwatoshi: { ...base, id: "iwatoshi", luck: "吉", name: "岩融", yomi: "いわとおし", atk: 17, power: "3連ごとに会心", src: "武蔵坊弁慶が振るったと伝わる大きな薙刀", color: "#ffd0a8" },
+  yoichi: { ...base, id: "yoichi", luck: "吉", bow: true, name: "与一の弓", yomi: "よいちのゆみ", atk: 13, first: 1, crit: 3, power: "最初の1枚と、3連ごとに3倍の会心", src: "那須与一が、ゆれる小舟の扇を一矢で射落とした。『平家物語』巻十一", color: "#ff5d5d" },
+  nukemaru: { ...base, id: "nukemaru", luck: "吉", name: "抜丸", yomi: "ぬけまる", atk: 14, every: 2, guard: 1, power: "2連ごとに会心。「まだ」でも1回は連が切れない", src: "ひとりでに鞘から抜けて、平忠盛をねらう大蛇を追いはらった刀。『平治物語』", color: "#9be3a5" },
+  raijodo: { ...base, id: "raijodo", luck: "大吉", bow: true, name: "雷上動", yomi: "らいしょうどう", atk: 17, first: 2, crit: 3, power: "最初の2枚と、3連ごとに3倍の会心", src: "源頼政が鵺を射たと伝わる弓。『源平盛衰記』", color: "#ffe45c" },
+  juzumaru: { ...base, id: "juzumaru", luck: "大吉", name: "数珠丸", yomi: "じゅずまる", atk: 18, guard: 2, power: "「まだ」でも2回は連が切れない", src: "日蓮が柄に数珠をかけていたと伝わる刀。天下五剣の一つ", color: "#d6b0ff" },
+  odenta: { ...base, id: "odenta", luck: "大吉", name: "大典太", yomi: "おおでんた", atk: 19, every: 2, power: "2連ごとに会心", src: "病をなおす力があると信じられた、前田家の刀。天下五剣の一つ", color: "#ffb0b0" },
+  mikazuki: { ...base, id: "mikazuki", luck: "超大吉", name: "三日月宗近", yomi: "みかづきむねちか", atk: 22, every: 2, crit: 2.5, power: "2連ごとに2.5倍の会心", src: "刃に三日月の形の模様が浮かぶ、三条宗近の刀。天下五剣の一つ", color: "#a9c8ff" },
+  futsu: { ...base, id: "futsu", luck: "超大吉", name: "布都御魂", yomi: "ふつのみたま", atk: 23, every: 2, guard: 2, power: "2連ごとに会心。「まだ」でも2回は連が切れない", src: "熊野で気を失った神武天皇の軍を、目ざめさせた剣。『古事記』", color: "#fff2b0" },
+  ohabari: { ...base, id: "ohabari", luck: "超大吉", name: "天之尾羽張", yomi: "あめのおはばり", atk: 26, crit: 3, power: "3連ごとに3倍の会心", src: "イザナギが、火の神カグツチを斬った剣。『古事記』", color: "#ff7a3d" },
+  nuboko: { ...base, id: "nuboko", luck: "超大吉", name: "天沼矛", yomi: "あめのぬぼこ", atk: 24, every: 2, first: 5, power: "最初の5枚と、2連ごとに会心", src: "イザナギとイザナミが海をかき回し、したたるしずくで島を作った矛。『古事記』", color: "#6fe8ff" },
 };
 export const atkOf = (id: WeaponId, lv: number) => WEAPONS[id].atk + Math.max(0, lv - 1) * 2;
+/** 今の段。霊玉で強化した分に、おみくじでまた出た回数を足す（おみくじ限定の武器は、最初の1回で手に入る） */
+export const lvOf = (s: HyakkiSave, id: WeaponId) => Math.min(MAX_LV, s.lv[id] + (DRAW_WEAPONS.includes(id) ? Math.max(0, s.wd[id] - 1) : s.wd[id]));
+
+/* ---------- 金とダイヤ：どの武器・宝物にも、低い割合で出る特別な版 ---------- */
+export type Variant = 0 | 1 | 2;
+export const VARIANTS = { 1: { name: "金", rate: 4, atk: 3, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, atk: 8, color: "#a5f3ff" } } as const;
+/** 持っている中でいちばん上の版 */
+export const vrOf = (s: HyakkiSave, id: ItemId): Variant => (s.vr[id] & 2 ? 2 : s.vr[id] & 1 ? 1 : 0);
+const vAtk = (v: Variant) => (v ? VARIANTS[v].atk : 0);
+export const weaponAtk = (s: HyakkiSave, id: WeaponId) => atkOf(id, lvOf(s, id)) + vAtk(vrOf(s, id));
 /** 次の段へ強化するのに要る霊玉 */
 export const upCost = (lv: number) => 30 * lv;
 const spentOn = (lv: number) => (30 * lv * (lv - 1)) / 2;
 export const gemsOf = (s: HyakkiSave) => Math.max(0, s.got - WEAPON_IDS.reduce((a, id) => a + spentOn(s.lv[id]), 0) - s.paid * DRAW_COST);
 
 /* ---------- おみくじと宝物 ---------- */
-export type Luck = "大吉" | "吉" | "小吉";
+export type Luck = "超大吉" | "大吉" | "吉" | "小吉";
 export const DRAW_COST = 30;
-/** 出る割合（%）。大吉は10回以内に必ず1回出る */
-export const LUCK: Record<Luck, number> = { 大吉: 8, 吉: 27, 小吉: 65 };
+/** 出る割合（%）。大吉以上は10回以内、超大吉は50回以内に必ず1回出る */
+export const LUCK: Record<Luck, number> = { 超大吉: 2, 大吉: 8, 吉: 30, 小吉: 60 };
+export const LUCKS = Object.keys(LUCK) as Luck[];
 export const PITY = 10;
+export const PITY_TOP = 50;
 export const MAX_TR = 5;
-/** 段が最高の宝物がまた出たときに返す霊玉 */
+/** 段が最高の物がまた出たときに返す霊玉 */
 export const REFUND = 15;
 /** 宝物の力。ward＝強敵の回復を減らす割合、gem＝戦いのあとにもらえる霊玉 */
 export type Power = { atk?: number; crit?: number; back?: number; guard?: number; first?: number; gem?: number; ward?: number };
@@ -102,7 +131,23 @@ export const TREASURES: Record<TreasureId, Treasure> = {
   kawagoromo: { id: "kawagoromo", name: "火鼠の皮衣", yomi: "ひねずみのかわごろも", luck: "大吉", src: "阿倍の右大臣が買った物は、火をつけるとめらめら焼けた。『竹取物語』", at: (l) => ({ ward: 0.5, atk: 2 + 2 * l }) },
   tama: { id: "tama", name: "龍の首の珠", yomi: "たつのくびのたま", luck: "大吉", src: "大伴の大納言は船で取りに出て、嵐にあった。『竹取物語』", at: (l) => ({ crit: 0.6 + 0.2 * l }) },
   koyasu: { id: "koyasu", name: "燕の子安貝", yomi: "つばくらめのこやすがい", luck: "大吉", src: "石上の中納言がつかんだのは、燕の古い糞だった。『竹取物語』", at: (l) => ({ first: 2 + l }) },
+  takimono: { id: "takimono", name: "薫物", yomi: "たきもの", luck: "小吉", src: "いろいろな香を練り合わせた物。たいて、着物や部屋に香りをつけた", at: (l) => ({ atk: l, gem: l }) },
+  sai: { id: "sai", name: "双六の賽", yomi: "すごろくのさい", luck: "小吉", src: "白河院が、思いどおりにならないとなげいた三つの物の一つ。『平家物語』巻一", at: (l) => ({ crit: 0.1 * l }) },
+  mari: { id: "mari", name: "蹴鞠の鞠", yomi: "けまりのまり", luck: "小吉", src: "柏木は、蹴鞠の日に女三の宮の姿を見て恋に落ちた。『源氏物語』若菜上", at: (l) => ({ first: 1, atk: l }) },
+  saeda: { id: "saeda", name: "小枝の笛", yomi: "さえだのふえ", luck: "吉", src: "若くして討たれた平敦盛が、腰にさしていた笛。『平家物語』巻九", at: (l) => ({ atk: 3 + l, gem: l }) },
+  fusego: { id: "fusego", name: "伏籠", yomi: "ふせご", luck: "吉", src: "中に入れておいた雀の子を、犬君が逃がしてしまった。『源氏物語』若紫", at: (l) => ({ ward: 0.3, atk: 2 + l }) },
+  kakuremino: { id: "kakuremino", name: "隠れ蓑", yomi: "かくれみの", luck: "吉", src: "着ると姿が見えなくなる蓑。鬼の宝とされた", at: (l) => ({ guard: 1, crit: 0.1 * l }) },
+  sessho: { id: "sessho", name: "殺生石", yomi: "せっしょうせき", luck: "大吉", src: "九尾の狐が石になったもの。近づく生き物の命をうばう。能『殺生石』", at: (l) => ({ first: 2, atk: 2 + 2 * l }) },
+  seizan: { id: "seizan", name: "青山", yomi: "せいざん", luck: "大吉", src: "平経正が、都落ちのとき仁和寺に返した琵琶の名器。『平家物語』巻七", at: (l) => ({ gem: 12 + 4 * l, atk: 2 + l }) },
+  kagami: { id: "kagami", name: "八咫鏡", yomi: "やたのかがみ", luck: "超大吉", src: "天の岩戸にかくれた天照大神を、外へさそい出した鏡。三種の神器の一つ。『古事記』", at: (l) => ({ crit: 0.6 + 0.2 * l, guard: 2, ward: 0.5 }) },
+  magatama: { id: "magatama", name: "八尺瓊勾玉", yomi: "やさかにのまがたま", luck: "超大吉", src: "天の岩戸の前で、榊の枝にかけられた玉。三種の神器の一つ。『古事記』", at: (l) => ({ atk: 10 + 3 * l, gem: 10 }) },
+  kusuri: { id: "kusuri", name: "不死の薬", yomi: "ふしのくすり", luck: "超大吉", src: "かぐや姫が帝に残したが、いちばん高い山の上で焼かれた。『竹取物語』", at: (l) => ({ guard: 3, first: 2 + l, atk: 2 * l }) },
 };
+/** 宝物の今の力（段と、金・ダイヤの分） */
+export function trPower(s: HyakkiSave, id: TreasureId): Power {
+  const p = TREASURES[id].at(trLv(s, id));
+  return { ...p, atk: (p.atk ?? 0) + vAtk(vrOf(s, id)) };
+}
 export const trLv = (s: HyakkiSave, id: TreasureId) => Math.min(MAX_TR, s.tr[id]);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 export function powerText(p: Power) {
@@ -119,14 +164,21 @@ export function powerText(p: Power) {
 /** 今の武器と宝物を合わせた強さ */
 export function loadout(s: HyakkiSave) {
   const w = WEAPONS[s.eq];
-  const p: Power = s.tq ? TREASURES[s.tq].at(trLv(s, s.tq)) : {};
-  const weapon: Weapon = { ...w, crit: w.crit + (p.crit ?? 0), back: w.back + (p.back ?? 0), guard: w.guard + (p.guard ?? 0), first: w.first + (p.first ?? 0) };
-  return { weapon, atk: atkOf(s.eq, s.lv[s.eq]) + (p.atk ?? 0), gem: p.gem ?? 0, ward: p.ward ?? 0 };
+  const p: Power = s.tq ? trPower(s, s.tq) : {};
+  const v = vrOf(s, s.eq);
+  const weapon: Weapon = { ...w, color: v ? VARIANTS[v].color : w.color, crit: w.crit + (p.crit ?? 0), back: w.back + (p.back ?? 0), guard: w.guard + (p.guard ?? 0), first: w.first + (p.first ?? 0) };
+  return { weapon, atk: weaponAtk(s, s.eq) + (p.atk ?? 0), gem: p.gem ?? 0, ward: p.ward ?? 0 };
 }
 /** 今日の無料のおみくじ：その日の最初の戦いを終えると1回引ける */
 export const freeDraw = (s: HyakkiSave, today: string) => s.day === today && s.free !== today;
 export const canDraw = (s: HyakkiSave, today: string) => freeDraw(s, today) || gemsOf(s) >= DRAW_COST;
-export type Drawn = { id: TreasureId; luck: Luck; lv: number; fresh: boolean; refund: number };
+/** 今おみくじに入っている物。妖怪や強敵からもらう武器は、もう持っているときだけ入る */
+export const inBox = (s: HyakkiSave, id: ItemId) => !isWeapon(id) || DRAW_WEAPONS.includes(id) || s.lv[id] > 0;
+export const isWeapon = (id: ItemId): id is WeaponId => id in WEAPONS;
+export const itemOf = (id: ItemId): Weapon | Treasure => (isWeapon(id) ? WEAPONS[id] : TREASURES[id]);
+export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] : s.tr[id]) > 0;
+/** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
+export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number };
 export function drawOmikuji(today: string): Drawn | null {
   let res: Drawn | null = null;
   updateHyakki((s) => {
@@ -134,21 +186,31 @@ export function drawOmikuji(today: string): Drawn | null {
     const free = freeDraw(s, today);
     const n = s.draws + 1;
     const r = Math.random() * 100;
-    const luck: Luck = r < LUCK["大吉"] || n - s.big >= PITY ? "大吉" : r < LUCK["大吉"] + LUCK["吉"] ? "吉" : "小吉";
-    const pool = TREASURE_IDS.filter((id) => TREASURES[id].luck === luck);
+    const luck: Luck =
+      r < LUCK["超大吉"] || n - s.top >= PITY_TOP ? "超大吉"
+      : r < LUCK["超大吉"] + LUCK["大吉"] || n - s.big >= PITY ? "大吉"
+      : r < 100 - LUCK["小吉"] ? "吉" : "小吉";
+    const pool = ITEM_IDS.filter((id) => itemOf(id).luck === luck && inBox(s, id));
     const id = pool[Math.floor(Math.random() * pool.length)];
-    const had = s.tr[id];
-    const refund = had >= MAX_TR ? REFUND : 0;
-    res = { id, luck, lv: Math.min(MAX_TR, had + 1), fresh: had === 0, refund };
+    const q = Math.random() * 100;
+    const v: Variant = q < VARIANTS[2].rate ? 2 : q < VARIANTS[2].rate + VARIANTS[1].rate ? 1 : 0;
+    const w = isWeapon(id);
+    const fresh = !ownItem(s, id);
+    const had = w ? lvOf(s, id) : trLv(s, id);
+    const refund = had >= (w ? MAX_LV : MAX_TR) ? REFUND : 0;
+    res = { id, luck, v, lv: refund ? had : had + 1, fresh, refund };
     return {
-      tr: { ...s.tr, [id]: had + 1 },
+      // 最高の段になったあとは数えない
+      ...(refund ? {} : w ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : { tr: { ...s.tr, [id]: s.tr[id] + 1 } }),
+      vr: { ...s.vr, [id]: s.vr[id] | v },
       draws: n,
       paid: s.paid + (free ? 0 : 1),
       free: free ? today : s.free,
-      big: luck === "大吉" ? n : s.big,
+      big: luck === "大吉" || luck === "超大吉" ? n : s.big,
+      top: luck === "超大吉" ? n : s.top,
       got: s.got + refund,
       // 初めての宝物は、そのまま身につける
-      ...(s.tq ? {} : { tq: id, tqAt: Date.now() }),
+      ...(w || s.tq ? {} : { tq: id, tqAt: Date.now() }),
     };
   });
   return res;
@@ -241,7 +303,7 @@ export function useHyakki() {
   const equip = useCallback((id: WeaponId) => updateHyakki(() => ({ eq: id, eqAt: Date.now() })), []);
   const forge = useCallback(
     (id: WeaponId) =>
-      updateHyakki((x) => (x.lv[id] > 0 && x.lv[id] < MAX_LV && gemsOf(x) >= upCost(x.lv[id]) ? { lv: { ...x.lv, [id]: x.lv[id] + 1 } } : {})),
+      updateHyakki((x) => (x.lv[id] > 0 && lvOf(x, id) < MAX_LV && gemsOf(x) >= upCost(x.lv[id]) ? { lv: { ...x.lv, [id]: x.lv[id] + 1 } } : {})),
     [],
   );
   const wear = useCallback((id: TreasureId) => updateHyakki((x) => (x.tr[id] > 0 ? { tq: id, tqAt: Date.now() } : {})), []);

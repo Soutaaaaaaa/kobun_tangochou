@@ -135,11 +135,29 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 @keyframes hy-stick { from { transform: translateY(70px); } to { transform: none; } }
 .hy-got { display: grid; justify-items: center; gap: 2px; animation: hy-pop .4s; }
 .hy-got > .hy-brush:first-child { font-size: 52px; line-height: 1.15; }
+.hy-luck-4 > .hy-brush:first-child { background: linear-gradient(100deg, #ffd34d, #ff7aa8 50%, #7fe9ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hy-luck-3 > .hy-brush:first-child { color: #ffd34d; } .hy-luck-2 > .hy-brush:first-child { color: #ff9a6b; }
 .hy-got svg { width: 116px; height: 116px; }
-.hy-luck-3 svg { filter: drop-shadow(0 0 18px #ffd34d); }
+.hy-luck-3 svg, .hy-luck-4 svg { filter: drop-shadow(0 0 18px #ffd34d); }
+.hy-luck-4 svg { width: 140px; height: 140px; }
 .hy-line { min-height: 44px; margin-top: 8px; padding: 0 22px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); font-size: 15px; font-weight: 700; }
 .hy-line[aria-pressed="true"] { background: #ffd9a0; color: #2b1238; box-shadow: none; }
+.hy-v { display: inline-block; align-self: center; margin: 0 2px; padding: 0 8px; border-radius: 8px; font: 700 12px/20px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #2b1238; vertical-align: middle; white-space: nowrap; }
+.hy-v1 { background: linear-gradient(100deg, #ffe89a, #f0a91e); }
+.hy-v2 { background: linear-gradient(100deg, #fff, #7fe3ff); }
+.hy-twinkle { transform-box: fill-box; transform-origin: center; animation: hy-twinkle 2.8s ease-in-out infinite; }
+@keyframes hy-twinkle { 0%, 45%, 100% { transform: scale(1); opacity: .95; } 70% { transform: scale(.25); opacity: .3; } }
+.hy-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, .3); }
+.hy-tabs button { min-height: 44px; border-radius: 9px; font-size: 16px; font-weight: 700; }
+.hy-tabs button[aria-pressed="true"] { background: #ffd9a0; color: #2b1238; }
+.hy-none { display: block; padding: 28px 0; }
+.hy-tier h3 { margin: 18px 0 8px; font-size: 17px; font-weight: 700; }
+.hy-tier h3 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: #cbbfd9; }
+.hy-tier ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 12px 8px; }
+.hy-tier li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 12px; line-height: 1.3; text-align: center; }
+.hy-tier svg { width: 64px; height: 64px; }
+.hy-tier i { font-style: normal; white-space: nowrap; }
+.hy-tier .hy-v { margin: 0 1px; padding: 0 5px; font-size: 11px; line-height: 16px; }
 .hy-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; padding-top: 12px; font-variant-numeric: tabular-nums; }
 .hy-now-set { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 12px 0; font-size: 15px; }
 .hy-now-set b { font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -162,7 +180,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-prize { align-self: center; display: grid; justify-items: center; gap: 4px; width: min(100%, 320px); padding: 18px 20px; border-radius: 16px; background: rgba(22, 10, 38, .88); text-align: center; animation: hy-pop .5s .9s both; }
 .hy-prize svg { width: 116px; height: 116px; }
 .hy-prize h2, .hy-sheet h2.hy-brush { font-size: 32px; line-height: 1.2; }
-.hy-prize h2 small, .hy-sheet h2.hy-brush small { display: inline-block; margin-left: 8px; font: 500 13px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
+.hy-prize h2, .hy-sheet h2.hy-brush { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.hy-prize h2, .hy-got h2.hy-brush { justify-content: center; }
+.hy-prize h2 small, .hy-sheet h2.hy-brush small { margin-left: 0; font: 500 13px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
 .hy-prize button { min-width: 160px; margin-top: 8px; }
 /* 小さい画面や大きい文字で入りきらないときは、たてに動かせるようにする */
 .hy-ui.hy-result { left: 0; right: 0; width: 100%; max-width: none; margin: 0; padding-inline: max(18px, calc(50% - 222px)); transform: none; overflow: hidden auto; }
