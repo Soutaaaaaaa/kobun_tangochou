@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
+import { useAnswerInput } from "@/lib/answer-input";
 import { judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
@@ -243,7 +244,6 @@ function Game({
   const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
 
   const [found, setFound] = useState<Set<number>>(new Set());
-  const [input, setInput] = useState("");
   const [deadline, setDeadline] = useState(() => Date.now() + limitOf(queue[0]) * 1000);
   const [full, setFull] = useState(() => limitOf(queue[0]));
   const [now, setNow] = useState(() => Date.now());
@@ -256,7 +256,8 @@ function Game({
   const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(endTimer.current), []);
   const wrongs = useRef(new Map<number, Wrong>());
-  const inputRef = useRef<HTMLInputElement>(null);
+  // 入力欄（iPhone の変換中の文字の扱いは answer-input.ts）
+  const { ref: inputRef, value: input, onChange, focus: keepFocus, take } = useAnswerInput();
 
   const btnRef = useRef<HTMLButtonElement>(null);
   // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
@@ -268,44 +269,11 @@ function Game({
     b.addEventListener("touchstart", stop, { passive: false });
     return () => b.removeEventListener("touchstart", stop);
   }, []);
-  const keepFocus = () => {
-    const el = inputRef.current;
-    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
-  };
-  // 日本語入力の変換中（下線つきの未確定の文字がある）かどうか
-  const composing = useRef(false);
-  // 答えた直後に、確定しそこねた同じ文字が入力欄に戻ってくるのを消すため
-  const justSent = useRef<{ text: string; until: number } | null>(null);
-  /**
-   * 入力欄を空にする。
-   *
-   * iPhone では、変換中（下線つき）の文字が残ったまま value を "" にしても、キーボード側の変換は終わらず、
-   * 次に打った文字が前の言葉の続きとして扱われて、欄に入らなくなる。
-   * また、ほかの欄へフォーカスを移して戻すと、キーボードだけが残ってカーソルが消える。
-   * そこでフォーカスは動かさず、全部を選んで「削除」の編集操作で消す（キーを押して消したのと同じ扱いなので、
-   * キーボード側にも変換が終わったことが伝わる）。
-   */
-  const clearInput = (el: HTMLInputElement) => {
-    try {
-      el.setSelectionRange(0, el.value.length);
-      document.execCommand("delete");
-    } catch {
-      /* 使えないブラウザ */
-    }
-    if (el.value) el.value = "";
-  };
-  /** 答える。fromButton: 「答える」ボタンから（変換中の文字が残っていることがある） */
-  const answer = (fromButton = false) => {
-    const el = inputRef.current;
-    const text = el?.value ?? input;
-    if (el) {
-      if (fromButton) clearInput(el);
-      else el.value = "";
-    }
-    composing.current = false;
+  /** 答える（変換中の文字も含める） */
+  const answer = () => {
+    const text = take();
     keepFocus();
     submit(text);
-    justSent.current = { text, until: Date.now() + 400 };
     keepFocus();
     // 画面の書き換えのあとにも、念のためもう一度
     requestAnimationFrame(keepFocus);
@@ -391,7 +359,6 @@ function Game({
     // 記号だけ（「、」など）は答えとして数えない
     if (exploded || ended.current || !normalize(input)) return;
     const { fresh, already, wrong } = judgeAnswer(input, w.means, found);
-    setInput("");
     if (!fresh.length) {
       if (already && !wrong.length) {
         flash("もう答えた意味です", false);
@@ -465,20 +432,7 @@ function Game({
             ref={inputRef}
             className="input"
             value={input}
-            onChange={(e) => {
-              const v = e.target.value;
-              const js = justSent.current;
-              // 答えた直後に、確定された同じ文字が遅れて入ってきたら消す
-              if (js && Date.now() < js.until && v && js.text.startsWith(v)) {
-                e.target.value = "";
-                setInput("");
-                return;
-              }
-              justSent.current = null;
-              setInput(v);
-            }}
-            onCompositionStart={() => (composing.current = true)}
-            onCompositionEnd={() => (composing.current = false)}
+            onChange={onChange}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
               e.preventDefault();
@@ -513,9 +467,9 @@ function Game({
               const t = e.changedTouches[0];
               const r = e.currentTarget.getBoundingClientRect();
               if (t && (t.clientX < r.left - 8 || t.clientX > r.right + 8 || t.clientY < r.top - 8 || t.clientY > r.bottom + 8)) return;
-              answer(true);
+              answer();
             }}
-            onClick={() => answer(true)}
+            onClick={answer}
           >
             答える
           </button>

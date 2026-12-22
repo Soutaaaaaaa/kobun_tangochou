@@ -201,7 +201,7 @@ function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; 
       const c = ref.current;
       // タイプで全部言えたときは、答えを開かずにそのまま攻撃する
       const solved = typed && ok && !c.flipped;
-      if (c.busy || c.ended || c.i < 0 || (!solved && (!c.flipped || Date.now() - flipAt.current < 300))) return;
+      if (c.busy || c.ended || c.i < 0 || (!solved && (!c.flipped || Date.now() - flipAt.current < 300))) return false;
       const w = c.deck[c.i];
       const back = c.phase === 2;
       const y = c.foe;
@@ -267,10 +267,14 @@ function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; 
         } else put({ hp, pose: "eat", poseKey: key, dmg: heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: kept ? "連を守った" : "奪われた", k: key } });
       }, 300);
       later(next, killed ? 1400 : ok && !hit?.big && !roused ? 640 : 1000);
+      return true;
     },
     [later, next, put, record, s.dmg, s.stage, start, typed, weapon],
   );
-  const solve = useCallback(() => judge(true), [judge]);
+  const solve = useCallback(() => void judge(true), [judge]);
+  /** 今の語を ok で終えたあと、まだ次の語があるか（最後の語のあとはキーボードを出さない） */
+  const more = (ok: boolean) => g.i + 1 < g.deck.length || (g.phase === 1 && (!ok || g.lost.length > 0));
+  const typeNext = useRef<(ok: boolean) => void>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -279,7 +283,7 @@ function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; 
         // 答えを見ているときだけ、Enter で次へ（変換の確定や、答えようとした Enter では進まないように少し待つ）
         if (e.key === "Enter" && !e.isComposing && ref.current.flipped && Date.now() - flipAt.current > 700 && !(e.target as HTMLElement)?.closest?.("button")) {
           e.preventDefault();
-          judge(false);
+          typeNext.current?.(false);
         }
         return;
       }
@@ -343,7 +347,7 @@ function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; 
               )}
             </div>
             <div className="hy-slot">
-              {w && (!typed || g.flipped) && <Card key={`${g.phase}-${w.n}`} w={w} flipped={g.flipped} cardRef={card} flip={flip} judge={typed ? () => judge(false) : judge} flipAt={flipAt} />}
+              {w && (!typed || g.flipped) && <Card key={`${g.phase}-${w.n}`} w={w} flipped={g.flipped} cardRef={card} flip={flip} judge={typed ? () => typeNext.current?.(false) : judge} flipAt={flipAt} />}
             </div>
             {typed && (
               <TypePanel
@@ -353,6 +357,8 @@ function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; 
                 shown={g.flipped}
                 started={started}
                 paperRef={card}
+                nextRef={typeNext}
+                more={more}
                 onStart={() => setStarted(true)}
                 onSolve={solve}
                 onFail={flip}

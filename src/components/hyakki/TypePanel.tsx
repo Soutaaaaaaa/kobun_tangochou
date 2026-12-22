@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useAnswerInput } from "@/lib/answer-input";
 import { judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { CIRC, homographHint, splitMean, type Word } from "@/lib/words";
@@ -16,10 +17,11 @@ type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: numb
 
 /**
  * タイプで戦うときの、単語・残り時間・入力欄。
- * iPhone でキーボードが閉じないように、入力欄は戦いのあいだ作り直さず、フォーカスも外さない（タイムアタックと同じ対策）。
+ * 答えているあいだは、iPhone でキーボードが閉じないようにフォーカスを外さない。
+ * 答えを見せるときはキーボードを閉じ、「次へ」を押したときにまた出す（指で押した流れの中でないと出せない）。
  */
 export default function TypePanel({
-  w, turn, live, shown, started, paperRef, onStart, onSolve, onFail, onNext,
+  w, turn, live, shown, started, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
 }: {
   w?: Word;
   /** 札が変わるたびに変わる名前 */
@@ -30,30 +32,48 @@ export default function TypePanel({
   shown: boolean;
   started: boolean;
   paperRef: React.RefObject<HTMLDivElement | null>;
+  /** 札を払ったときなど、外から次へ進めるため */
+  nextRef: React.Ref<(ok: boolean) => void>;
   onStart: () => void;
   onSolve: () => void;
   onFail: () => void;
   /** 答えを見たあと。ok＝自分の答えが合っていたとき */
-  onNext: (ok: boolean) => void;
+  onNext: (ok: boolean) => boolean;
+  /** この語を ok で終えたあと、まだ次の語があるか */
+  more: (ok: boolean) => boolean;
 }) {
   const fresh = (): Turn => ({ turn, found: new Set(), left: limitOf(w), full: limitOf(w), missed: false });
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
-  const [input, setInput] = useState("");
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
-  const el = useRef<HTMLInputElement>(null);
-  // 確定された同じ文字が、答えた直後に遅れて入ってくるのを消すため
-  const sent = useRef<{ text: string; until: number } | null>(null);
+  const { ref: el, value: input, onChange, focus, take, close } = useAnswerInput();
+  // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
+  const open = useRef(false);
 
-  const focus = () => {
-    if (el.current && document.activeElement !== el.current) el.current.focus({ preventScroll: true });
-  };
   useEffect(() => {
-    if (!started) return;
+    if (!started || shown) return;
+    open.current = true;
     focus();
     const t = setTimeout(focus, 50);
     return () => clearTimeout(t);
-  }, [started, turn, shown]);
+  }, [started, turn, shown, focus]);
+
+  const shut = useCallback(() => {
+    open.current = false;
+    close();
+  }, [close]);
+  const fail = useCallback(() => {
+    // 攻撃しているあいだに触れたときは、何もしない
+    if (!live) return;
+    shut();
+    onFail();
+  }, [live, shut, onFail]);
+  const go = (ok: boolean) => {
+    if (!onNext(ok) || !more(ok)) return;
+    open.current = true;
+    focus();
+  };
+  useImperativeHandle(nextRef, () => go);
 
   // 残り時間。アプリを閉じているあいだは進めない（1回に進むのは0.4秒まで）
   useEffect(() => {
@@ -69,8 +89,8 @@ export default function TypePanel({
   }, [live, started, turn]);
   const out = live && started && st.turn === turn && st.left <= 0;
   useEffect(() => {
-    if (out) onFail();
-  }, [out, onFail]);
+    if (out) fail();
+  }, [out, fail]);
 
   useEffect(() => {
     if (!note) return;
@@ -86,6 +106,7 @@ export default function TypePanel({
     const lost = wrong.length || !hit.length ? PENALTY : 0;
     if (found.size >= w.means.length) {
       setSt({ ...st, found });
+      if (!more(true)) shut();
       return onSolve();
     }
     const left = Math.max(0, st.left + BONUS * hit.length - lost);
@@ -102,23 +123,11 @@ export default function TypePanel({
       e?.classList.add("ta-wrong");
     }
   };
-  /** button: 「答える」から。変換中の文字が残っていることがあるので、編集操作で消して変換も終わらせる */
-  const answer = (button = false) => {
-    const e = el.current;
-    if (!e) return;
-    const text = e.value;
-    if (button) {
-      try {
-        e.setSelectionRange(0, text.length);
-        document.execCommand("delete");
-      } catch {}
-    }
-    e.value = "";
-    setInput("");
+  const answer = () => {
+    const text = take();
     focus();
     submit(text);
-    sent.current = { text, until: Date.now() + 400 };
-    requestAnimationFrame(focus);
+    requestAnimationFrame(() => open.current && focus());
   };
   const hint = w && homographHint(w);
 
@@ -136,7 +145,7 @@ export default function TypePanel({
                 {hint && `　${hint}`}
               </small>
               {started && (
-                <Keep className="hy-give" onTap={onFail}>
+                <Keep className="hy-give" onTap={fail}>
                   わからない
                 </Keep>
               )}
@@ -163,24 +172,15 @@ export default function TypePanel({
         <input
           ref={el}
           value={input}
-          onChange={(e) => {
-            const v = e.target.value;
-            const js = sent.current;
-            if (js && Date.now() < js.until && v && js.text.startsWith(v)) {
-              e.target.value = "";
-              return setInput("");
-            }
-            sent.current = null;
-            setInput(v);
-          }}
+          onChange={onChange}
           onKeyDown={(e) => {
             if (shown || e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
             e.preventDefault();
             answer();
           }}
           onBlur={(e) => {
-            if (!started || e.relatedTarget) return;
-            setTimeout(() => (document.activeElement === document.body || !document.activeElement) && focus(), 0);
+            if (!open.current || e.relatedTarget) return;
+            setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
           }}
           tabIndex={started ? 0 : -1}
           placeholder="意味をタイプ"
@@ -191,7 +191,7 @@ export default function TypePanel({
           autoCorrect="off"
         />
         {!shown && (
-          <Keep className="hy-ok" onTap={() => answer(true)}>
+          <Keep className="hy-ok" onTap={answer}>
             答える
           </Keep>
         )}
@@ -205,6 +205,7 @@ export default function TypePanel({
             className="hy-big hy-start"
             onClick={() => {
               // 指で押した流れの中でフォーカスしないと、iPhone ではキーボードが出ない
+              open.current = true;
               focus();
               onStart();
             }}
@@ -216,13 +217,13 @@ export default function TypePanel({
       {shown && (
         <div className="hy-judge">
           {st.missed && (
-            <Keep className="hy-ng" onTap={() => onNext(true)}>
+            <button className="hy-ng" onClick={() => go(true)}>
               合っていた
-            </Keep>
+            </button>
           )}
-          <Keep className={st.missed ? "hy-ok" : "hy-one"} onTap={() => onNext(false)}>
+          <button className={st.missed ? "hy-ok" : "hy-one"} onClick={() => go(false)}>
             次へ
-          </Keep>
+          </button>
         </div>
       )}
     </div>
