@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import GoalSettings from "@/components/GoalSettings";
+import { Portrait } from "@/components/hyakki/Scene";
 import { DEFAULTS, buzz, useSettings, type FontSize, type ResumeMode, type Theme } from "@/lib/settings";
 
 /** 見た目の選択肢：見本に使う色（地・面・主色・文字）と説明 */
@@ -126,7 +127,44 @@ function Group({ title, icon, children }: { title: string; icon: React.ReactNode
 
 const Divider = () => <hr className="border-line" />;
 
+/** モードの選択肢：ふつうの単語帳／百鬼夜行 */
+function ModePick({ on, onPick }: { on: boolean; onPick: (v: boolean) => void }) {
+  const opts = [
+    { v: false, name: "ふつうの単語帳", sub: "今までどおりの画面" },
+    { v: true, name: "百鬼夜行", sub: "単語で妖怪を退治" },
+  ];
+  return (
+    <div role="group" aria-label="モード" className="grid grid-cols-2 gap-2">
+      {opts.map((o) => (
+        <button
+          key={o.name}
+          aria-pressed={on === o.v}
+          onClick={() => onPick(o.v)}
+          className={`press grid gap-2 rounded-xl border-[1.5px] p-1.5 pb-2.5 text-center ${on === o.v ? "border-ai bg-ai-soft text-ai" : "border-line bg-surface"}`}
+        >
+          {o.v ? (
+            <Portrait yokai="kitsune" className="h-[104px] w-full rounded-lg" />
+          ) : (
+            <span aria-hidden className="flex h-[104px] items-center justify-center rounded-lg border border-line bg-bg">
+              <span className="flex h-[68px] w-[92px] items-center justify-center rounded-lg border border-line bg-surface font-word text-xl font-black text-ink shadow-card">あはれ</span>
+            </span>
+          )}
+          <span className="grid leading-snug">
+            <b className="text-sm">{o.name}</b>
+            <span className="text-xs text-muted">{o.sub}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const I = {
+  mode: (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4" />
+    </svg>
+  ),
   paint: (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="13.5" cy="6.5" r="1.5" />
@@ -170,6 +208,22 @@ export default function SettingsPage() {
     <>
       <AppBar title="設定" back="/" />
       <Page>
+        <Group title="モード" icon={I.mode}>
+          <ModePick on={settings.hyakki} onPick={(v) => setSettings({ hyakki: v })} />
+          {settings.hyakki ? (
+            <>
+              <p className="text-xs leading-relaxed text-muted">
+                トップが妖怪退治のゲームになります。単語カードを10語めくって戦い、倒すと武器が手に入ります。学習記録はふつうの単語帳と同じものを使うので、いつ切り替えても消えません。
+              </p>
+              <Link prefetch href="/" className="btn btn-primary">
+                百鬼夜行をはじめる
+              </Link>
+            </>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted">百鬼夜行を選ぶと、トップが単語カードで妖怪を退治するゲームになります。学習記録は共通です。</p>
+          )}
+        </Group>
+
         <Group title="見た目" icon={I.paint}>
           <ThemeGrid
             label="動かない見た目"
@@ -302,7 +356,7 @@ export default function SettingsPage() {
           {confirmReset ? (
             <div className="panel grid gap-2 p-4 text-center">
               <p className="text-sm font-bold">見た目・表示・学習・クイズの設定を初期状態に戻しますか？</p>
-              <p className="text-xs text-muted">学習記録と、選んでいる単語帳はそのままです。</p>
+              <p className="text-xs text-muted">学習記録・モード・選んでいる単語帳はそのままです。</p>
               <div className="grid grid-cols-2 gap-2">
                 <button className="btn" onClick={() => setConfirmReset(false)}>
                   やめる
@@ -310,7 +364,8 @@ export default function SettingsPage() {
                 <button
                   className="btn border-shu bg-shu-soft text-shu hover:bg-shu-soft"
                   onClick={() => {
-                    const { currentBook, includeRelated, ...rest } = DEFAULTS;
+                    const { currentBook, includeRelated, hyakki, ...rest } = DEFAULTS;
+                    void hyakki;
                     void currentBook;
                     void includeRelated;
                     setSettings(rest);

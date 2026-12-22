@@ -1,14 +1,18 @@
 "use client";
 
+import { mergeHyakki, sameHyakki } from "./hyakki-save";
+
 /**
  * 端末（localStorage）に置いている記録のうち、アカウント（Supabase の kg_saves）にも保存するもの：
  *   kobun-session:…  中断中の学習（新しく保存した方を残す。終えた・やめたものは「消した印」で、ほかの端末からも消す）
  *   kobun-ta-best:…  タイムアタックの自己ベスト（良い方を残す）
+ *   kobun-game:…     百鬼夜行モードの武器・霊玉など（両方を合わせて、進んでいる方を残す）
  * アカウント側の名前は「kobun-」を取ったもの。通信するのは ProgressProvider。
  */
 const SESSION = "kobun-session:";
 const BEST = "kobun-ta-best:";
-const PREFIXES = [SESSION, BEST];
+const GAME = "kobun-game:";
+const PREFIXES = [SESSION, BEST, GAME];
 
 export type CloudRow = { key: string; value: unknown };
 type Deleted = { deleted: true; at: number };
@@ -88,6 +92,10 @@ export function mergeFromCloud(rows: CloudRow[]): CloudRow[] {
       } else if (atOf(local) > atOf(cloud)) {
         upload.push({ key: toCloud(key), value: local });
       }
+    } else if (key.startsWith(GAME)) {
+      const merged = mergeHyakki(local, cloud);
+      if (local === undefined || !sameHyakki(local, merged)) writeLocal(key, merged);
+      if (cloud === undefined || !sameHyakki(cloud, merged)) upload.push({ key: toCloud(key), value: merged });
     } else {
       // 自己ベストは良い方を残す
       const l = bestScore(local);

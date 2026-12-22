@@ -9,7 +9,7 @@ import { BAR_CONTENT, BAR_META_ID } from "@/lib/theme-bar";
  *   data-theme＝見た目、data-fs＝文字の大きさ、data-motion＝動きを減らす
  */
 export default function ThemeSync() {
-  const [{ theme, fontSize, reduceMotion }] = useSettings();
+  const [{ theme, fontSize, reduceMotion, hyakki }] = useSettings();
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "system") delete root.dataset.theme;
@@ -36,5 +36,11 @@ export default function ThemeSync() {
     if (reduceMotion) root.dataset.motion = "reduce";
     else delete root.dataset.motion;
   }, [reduceMotion]);
+  // 百鬼夜行モード：トップを開いた瞬間に、ふつうのトップが一瞬見えないようにする印（globals.css の .normal-home）
+  useEffect(() => {
+    const root = document.documentElement;
+    if (hyakki) root.dataset.hyakki = "1";
+    else delete root.dataset.hyakki;
+  }, [hyakki]);
   return null;
 }

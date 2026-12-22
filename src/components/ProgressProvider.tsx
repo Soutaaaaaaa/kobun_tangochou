@@ -262,6 +262,12 @@ export default function ProgressProvider({
 
     const send = (rows: CloudRow[]) => {
       if (rows.length === 0) return;
+      // ゲームの記録は別に送る（0032 の SQL が未実行だと断られるので、ほかの記録まで巻きこまないように）
+      const game = rows.filter((r) => r.key.startsWith("game:"));
+      if (game.length > 0 && game.length < rows.length) {
+        send(game);
+        rows = rows.filter((r) => !r.key.startsWith("game:"));
+      }
       const at = new Date().toISOString();
       supabase
         .from("kg_saves")

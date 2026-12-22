@@ -518,3 +518,7 @@ html[data-motion="reduce"] .skel {
 /* トップの「今日の目標」の、読み込み中の仮の枠。目標があるとき（html[data-goal]）はカードと同じ 84px、ないときは案内と同じ 44px */
 .goal-ph { height: 44px; border-style: dashed; border-radius: .75rem; }
 html[data-goal="1"] .goal-ph { height: 84px; border-style: solid; border-radius: 1rem; }
+
+/* 百鬼夜行モードがオンのとき：ふつうのトップが一瞬見えないように、ゲームの画面が出るまで隠す（印は layout のスクリプトと ThemeSync） */
+.normal-home { display: contents; }
+html[data-hyakki="1"] .normal-home { visibility: hidden; }
