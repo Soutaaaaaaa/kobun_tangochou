@@ -1,8 +1,9 @@
 "use client";
 
 import { memo } from "react";
-import { VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
+import { TYPE_BOOST, VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 import { ITEM_ART, variantArt } from "./art3";
 
 /** 動きを減らす設定か */
@@ -18,6 +19,21 @@ export function RankBar({ progress }: { progress: ProgressMap }) {
         <i style={{ width: `${r.pct * 100}%` }} />
       </div>
       <span>{r.next ? `あと${r.left}語で${r.next}` : "最高位"}</span>
+    </div>
+  );
+}
+
+/** 戦い方の切り替え（カード／タイプ） */
+export function ModeSwitch() {
+  const [{ hyakkiType }, set] = useSettings();
+  return (
+    <div className="hy-tabs hy-mode" role="group" aria-label="戦い方">
+      <button aria-pressed={!hyakkiType} onClick={() => set({ hyakkiType: false })}>
+        カード
+      </button>
+      <button aria-pressed={hyakkiType} onClick={() => set({ hyakkiType: true })}>
+        タイプ<small>攻撃{TYPE_BOOST}倍</small>
+      </button>
     </div>
   );
 }

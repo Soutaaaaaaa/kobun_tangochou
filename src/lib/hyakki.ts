@@ -242,18 +242,24 @@ export const learnedTotal = (p: ProgressMap) => [...p.values()].filter((x) => x.
 
 /* ---------- 出題 ---------- */
 export const HAND = 10;
+/** 意味をタイプして戦うときの攻撃の倍率（カードより難しい分） */
+export const TYPE_BOOST = 1.5;
+/** タイプで答えられる語（読みだけを問う語は意味をタイプできない） */
+export const typable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
 /** 1戦の語（ふつうは10語、強敵は15語）。苦手3割・番号順でまだの語5割・しばらく見ていない覚えた語2割 を目安に、足りない分はほかから補う */
-export function pickHand(book: BookId, progress: ProgressMap, weakOnly = false, size = HAND): Word[] {
-  const all = headwords(book).filter((w) => w.means.length > 0);
+export function pickHand(book: BookId, progress: ProgressMap, weakOnly = false, size = HAND, typed = false): Word[] {
+  const all = headwords(book).filter((w) => (typed ? typable(w) : w.means.length > 0));
   const weak = weightedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
   if (weakOnly) return weak.slice(0, size);
   const fresh = all.filter((w) => !isKnown(progress.get(w.n)) && !progress.get(w.n)?.is_weak);
   const known = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n))), progress);
-  const a = Math.round(size * 0.3);
-  const b = Math.round(size * 0.5);
+  // タイプは思い出す練習なので、まだ見ていない語は少しだけにする
+  const a = Math.round(size * (typed ? 0.4 : 0.3));
+  const b = Math.round(size * (typed ? 0.1 : 0.5));
   const c = size - a - b;
   const out = [...weak.slice(0, a), ...fresh.slice(0, b), ...known.slice(0, c)];
-  for (const w of [...fresh.slice(b), ...weak.slice(a), ...known.slice(c)]) {
+  const rest = [weak.slice(a), known.slice(c)].flat();
+  for (const w of typed ? [...rest, ...fresh.slice(b)] : [...fresh.slice(b), ...rest]) {
     if (out.length >= size) break;
     out.push(w);
   }

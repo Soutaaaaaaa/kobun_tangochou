@@ -28,6 +28,8 @@ export type Settings = {
   haptics: boolean;
   /** 百鬼夜行モード：トップを妖怪退治のゲームにする */
   hyakki: boolean;
+  /** 百鬼夜行の戦い方：true＝意味をタイプする、false＝カード */
+  hyakkiType: boolean;
 };
 export type Theme = "system" | "light" | "dark" | "space" | "washi" | "sakura" | "matcha" | "sumi" | "yozakura" | "yuki";
 export const THEMES: Theme[] = ["system", "light", "dark", "space", "washi", "sakura", "matcha", "sumi", "yozakura", "yuki"];
@@ -45,6 +47,7 @@ export const DEFAULTS: Settings = {
   autoNext: false,
   haptics: true,
   hyakki: false,
+  hyakkiType: false,
 };
 export const SETTINGS_KEY = "kobun-settings";
 const KEY = SETTINGS_KEY;
@@ -58,7 +61,7 @@ export function sanitize(input: unknown): Partial<Settings> {
   // 以前の「確認する オン／オフ」の設定を引き継ぐ
   if (raw.resumeMode === undefined && raw.askResume === false) raw.resumeMode = "resume";
   const out: Partial<Settings> = {};
-  const bools = ["showTips", "includeRelated", "reduceMotion", "autoNext", "haptics", "hyakki"] as const;
+  const bools = ["showTips", "includeRelated", "reduceMotion", "autoNext", "haptics", "hyakki", "hyakkiType"] as const;
   for (const k of bools) if (typeof raw[k] === "boolean") out[k] = raw[k] as boolean;
   if (raw.resumeMode === "ask" || raw.resumeMode === "resume" || raw.resumeMode === "fresh") out.resumeMode = raw.resumeMode;
   if (typeof raw.currentBook === "string" && isBookId(raw.currentBook)) out.currentBook = raw.currentBook;

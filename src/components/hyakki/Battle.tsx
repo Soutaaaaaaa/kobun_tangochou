@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  BOSSES, BOSS_HAND, BOSS_WEAPON, GEM, HAND, STAGE_WEAPONS, WEAPONS, bossMax, freeDraw, learnedTotal, loadout, pickHand, rankOf, strike, updateHyakki, useHyakki, yokaiAt, type BossId, type WeaponId,
+  BOSSES, BOSS_HAND, BOSS_WEAPON, GEM, HAND, STAGE_WEAPONS, TYPE_BOOST, WEAPONS, bossMax, freeDraw, learnedTotal, loadout, pickHand, rankOf, strike, updateHyakki, useHyakki, yokaiAt, type BossId, type WeaponId,
 } from "@/lib/hyakki";
+import { warmAnswerTables } from "@/lib/answer-match";
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
@@ -12,6 +13,7 @@ import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Scene, sceneScale, type FoeId, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
+import TypePanel from "./TypePanel";
 import { ItemIcon, RankBar, calm } from "./parts";
 
 /** 戦う相手。boss のときは、倒しきれないと体力が元に戻る。stage はふつうの妖怪の何体目か */
@@ -49,11 +51,11 @@ type G = {
 
 export default function Battle({ weakOnly, boss, onAgain, onClose }: { weakOnly: boolean; boss?: BossId; onAgain: () => void; onClose: () => void }) {
   const { progress, loading } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook, hyakkiType: typed }] = useSettings();
   const ready = !loading;
   // 出す語は、記録を読み終わったときに一度だけ決める（答えるたびに変わらないように）
   const hand = useRef<Word[] | null>(null);
-  if (ready && !hand.current) hand.current = pickHand(currentBook, progress, weakOnly, boss ? BOSS_HAND : HAND);
+  if (ready && !hand.current) hand.current = pickHand(currentBook, progress, weakOnly, boss ? BOSS_HAND : HAND, typed);
   if (!hand.current) return <p className="hy-wait">読み込み中</p>;
   if (hand.current.length === 0)
     return (
@@ -64,11 +66,14 @@ export default function Battle({ weakOnly, boss, onAgain, onClose }: { weakOnly:
         </button>
       </div>
     );
-  return <Fight hand={hand.current} boss={boss} onAgain={onAgain} onClose={onClose} />;
+  return <Fight hand={hand.current} boss={boss} typed={typed} onAgain={onAgain} onClose={onClose} />;
 }
 
-function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; onAgain: () => void; onClose: () => void }) {
+function Fight({ hand, boss, typed: typed0, onAgain, onClose }: { hand: Word[]; boss?: BossId; typed: boolean; onAgain: () => void; onClose: () => void }) {
   const { progress, record } = useProgress();
+  // 戦い方は、始めたときのものを最後まで使う
+  const [typed] = useState(typed0);
+  const [started, setStarted] = useState(false);
   const { s, equip } = useHyakki();
   // 武器・位は、始めたときのものを最後まで使う
   const [start] = useState(() => {
@@ -79,7 +84,7 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
       const max = bossMax(b, s.boss[boss]);
       foe = { id: boss, name: b.name, max, hp: max, heal: Math.round(b.heal * (1 - kit.ward)), armor: b.armor, boss, stage: -1, prize: s.boss[boss] === 0 ? BOSS_WEAPON[boss] : null };
     }
-    return { foe, ...kit, rank: rankOf(learnedTotal(progress)).i };
+    return { foe, ...kit, atk: kit.atk * (typed ? TYPE_BOOST : 1), rank: rankOf(learnedTotal(progress)).i };
   });
   const { weapon } = start;
   const [g, setG] = useState<G>(() => ({
@@ -116,6 +121,33 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
       ts.clear();
     };
   }, []);
+
+  // タイプのときは、キーボードを除いた見えている部分に画面を合わせる
+  useLayoutEffect(() => {
+    const vv = window.visualViewport;
+    const e = root.current;
+    if (!typed || !vv || !e) return;
+    const fit = () => {
+      // 文字の大きさの設定は画面全体の拡大（zoom）なので、その分を割りもどす
+      const z = Number(getComputedStyle(document.body).zoom) || 1;
+      e.style.height = `${vv.height / z}px`;
+      e.style.transform = `translateY(${vv.offsetTop / z}px)`;
+      e.classList.toggle("hy-kb", vv.height < window.innerHeight - 120);
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, [typed]);
+  // 答えの判定に使う表を、はじめる前に作っておく
+  useEffect(() => {
+    if (!typed) return;
+    const t = setTimeout(warmAnswerTables, 200);
+    return () => clearTimeout(t);
+  }, [typed]);
 
   const place = () => {
     const w = root.current?.clientWidth ?? 390;
@@ -167,12 +199,14 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
   const judge = useCallback(
     (ok: boolean) => {
       const c = ref.current;
-      if (c.busy || !c.flipped || c.ended || Date.now() - flipAt.current < 300) return;
+      // タイプで全部言えたときは、答えを開かずにそのまま攻撃する
+      const solved = typed && ok && !c.flipped;
+      if (c.busy || c.ended || c.i < 0 || (!solved && (!c.flipped || Date.now() - flipAt.current < 300))) return;
       const w = c.deck[c.i];
       const back = c.phase === 2;
       const y = c.foe;
-      // 学習記録は、いつもの単語カードと同じように残す
-      record(w.n, ok, "card");
+      // 学習記録は、いつもの単語カード・クイズと同じように残す
+      record(w.n, ok, typed ? "quiz" : "card");
       buzz(ok ? 15 : 30);
 
       const kept = !ok && c.guard > 0 && c.combo > 0;
@@ -234,12 +268,21 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
       }, 300);
       later(next, killed ? 1400 : ok && !hit?.big && !roused ? 640 : 1000);
     },
-    [later, next, put, record, s.dmg, s.stage, start, weapon],
+    [later, next, put, record, s.dmg, s.stage, start, typed, weapon],
   );
+  const solve = useCallback(() => judge(true), [judge]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (ref.current.ended || e.repeat) return;
+      if (typed) {
+        // 答えを見ているときだけ、Enter で次へ（変換の確定や、答えようとした Enter では進まないように少し待つ）
+        if (e.key === "Enter" && !e.isComposing && ref.current.flipped && Date.now() - flipAt.current > 700 && !(e.target as HTMLElement)?.closest?.("button")) {
+          e.preventDefault();
+          judge(false);
+        }
+        return;
+      }
       if ([" ", "Enter", "ArrowUp", "ArrowDown"].includes(e.key)) {
         if ((e.target as HTMLElement)?.closest?.("button") && !(e.key === "ArrowUp" || e.key === "ArrowDown")) return;
         e.preventDefault();
@@ -251,7 +294,7 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [flip, judge]);
+  }, [flip, judge, typed]);
 
   const w = g.i >= 0 ? g.deck[g.i] : undefined;
   const souls = g.phase === 1 ? g.lost : g.deck.slice(Math.max(0, g.i)).filter((x) => x !== w);
@@ -299,8 +342,24 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
                 </span>
               )}
             </div>
-            <div className="hy-slot">{w && <Card key={`${g.phase}-${w.n}`} w={w} flipped={g.flipped} cardRef={card} flip={flip} judge={judge} flipAt={flipAt} />}</div>
-            <div className="hy-judge">
+            <div className="hy-slot">
+              {w && (!typed || g.flipped) && <Card key={`${g.phase}-${w.n}`} w={w} flipped={g.flipped} cardRef={card} flip={flip} judge={typed ? () => judge(false) : judge} flipAt={flipAt} />}
+            </div>
+            {typed && (
+              <TypePanel
+                w={w}
+                turn={`${g.phase}-${g.i}`}
+                live={started && !g.busy && !g.flipped && g.i >= 0}
+                shown={g.flipped}
+                started={started}
+                paperRef={card}
+                onStart={() => setStarted(true)}
+                onSolve={solve}
+                onFail={flip}
+                onNext={judge}
+              />
+            )}
+            {!typed && <div className="hy-judge">
               {g.flipped ? (
                 <>
                   <button className="hy-ok" onClick={() => judge(true)}>
@@ -315,7 +374,7 @@ function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; 
                   めくる
                 </button>
               )}
-            </div>
+            </div>}
           </div>
         </>
       )}

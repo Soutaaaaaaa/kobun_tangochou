@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { BOOKS } from "@/lib/books";
 import {
   BOSSES, BOSS_HAND, DRAW_WEAPONS, MAX_TR, TREASURE_IDS, BOSS_IDS, BOSS_WEAPON, MAX_LV, RANKS, STAGE_WEAPONS, TREASURES, WEAPONS, WEAPON_IDS, YOKAI, bossMax, canDraw, defeats, freeDraw, gemsOf, learnedTotal,
-  loadout, lvOf, powerText, rankOf, trLv, trPower, upCost, useHyakki, vrOf, weaponAtk, yokaiAt, type BossId, type WeaponId,
+  loadout, lvOf, powerText, rankOf, trLv, trPower, typable, upCost, useHyakki, vrOf, weaponAtk, yokaiAt, type BossId, type WeaponId,
 } from "@/lib/hyakki";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
@@ -15,7 +15,7 @@ import { headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Battle from "./Battle";
 import Omikuji from "./Omikuji";
-import { ItemIcon, RankBar, Sheet, VBadge } from "./parts";
+import { ItemIcon, ModeSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { Portrait, Scene } from "./Scene";
 
 const FONT_ID = "hy-font";
@@ -82,12 +82,12 @@ export default function Hyakki() {
 
 function Home({ open }: { open: (v: string) => void }) {
   const { progress, loading, days, prefs, todayAnswers } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook, hyakkiType }] = useSettings();
   const { s } = useHyakki();
   const y = yokaiAt(s.stage);
   const left = Math.max(1, y.max - s.dmg);
   const w = WEAPONS[s.eq];
-  const weak = useMemo(() => headwords(currentBook).filter((x) => x.means.length > 0 && progress.get(x.n)?.is_weak).length, [currentBook, progress]);
+  const weak = useMemo(() => headwords(currentBook).filter((x) => (hyakkiType ? typable(x) : x.means.length > 0) && progress.get(x.n)?.is_weak).length, [currentBook, hyakkiType, progress]);
   const streak = days ? computeStreak(days).current : 0;
   const goal = prefs?.daily_goal ?? 0;
   const today = dayKey();
@@ -119,6 +119,7 @@ function Home({ open }: { open: (v: string) => void }) {
             </span>
           </div>
           <RankBar progress={progress} />
+          <ModeSwitch />
           <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
             退治に行く<small>10語</small>
           </button>
@@ -302,6 +303,7 @@ function Bosses({ onClose, open }: { onClose: () => void; open: (v: string) => v
   return (
     <Sheet title="強敵" right={<b>攻撃 {loadout(s).atk}</b>} onClose={onClose}>
       <p className="hy-hint">1戦{BOSS_HAND}語。その1戦で倒しきれないと体力が元に戻ります。倒すと、ここでしか手に入らない武器と霊玉80個がもらえます。</p>
+      <ModeSwitch />
       <ul className="hy-bosses">
         {BOSS_IDS.map((id) => {
           const b = BOSSES[id];
