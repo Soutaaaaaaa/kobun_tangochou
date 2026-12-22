@@ -3,11 +3,10 @@
 import { memo } from "react";
 import type { BossId, YokaiId } from "@/lib/hyakki-save";
 import "./hyakki.css";
-import { CITY, DEFS, SKY, YOKAI_ART } from "./art";
-import { BOSS_ART, DEFS2 } from "./art2";
+import { CITY, DEFS, SKY } from "./art";
+import { FOE_ART } from "./foes";
 
 export type FoeId = YokaiId | BossId;
-const FOE_ART: Record<FoeId, string> = { ...YOKAI_ART, ...BOSS_ART };
 
 export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
@@ -16,7 +15,7 @@ export const sceneScale = (w: number, h: number) => Math.min(w / 390, h / 800);
 export const BOSS_Y = 200;
 
 const html = (s: string) => ({ __html: s });
-const back = html(DEFS + DEFS2 + SKY);
+const back = html(DEFS + SKY);
 const front = html(CITY);
 
 /** 都の夕暮れと妖怪。poseKey が変わるたびに pose の動きをする */

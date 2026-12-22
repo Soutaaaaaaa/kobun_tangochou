@@ -1,42 +1,5 @@
-/** 強敵とおみくじの宝物の絵（SVG の中身）。置き方・クラスの決まりは art.ts と同じ */
-import type { BossId, TreasureId, WeaponId } from "@/lib/hyakki-save";
-
-const mirror = (s: string) => `${s}<g transform="translate(390 0) scale(-1 1)">${s}</g>`;
-
-/* ---------- 鵺：猿の顔・虎の手足・蛇の尾 ---------- */
-const nue = `<g><path class="hy-snake" d="M262 372C344 372 362 300 322 262 286 228 306 170 340 150" fill="none" stroke="#2f7d5b" stroke-width="26" stroke-linecap="round"/><path class="hy-snake" d="M262 372C344 372 362 300 322 262 286 228 306 170 340 150" fill="none" stroke="#7fd39a" stroke-width="8" stroke-dasharray="3 15" stroke-linecap="round"/>
-<g class="hy-snake"><path d="M322 168C316 140 330 116 352 108 374 112 380 134 372 150 360 168 340 176 322 168Z" fill="#2f7d5b"/><path class="hy-eye" d="M344 130L362 126 356 140Z"/><path d="M370 146L388 150M388 150L394 144M388 150L394 157" stroke="#ff4d62" stroke-width="3" fill="none"/></g>
-<path d="M52 420C52 330 112 280 195 280 278 280 338 330 338 420Z" fill="url(#hy-nue)"/>
-${mirror('<path d="M62 372C78 352 104 356 116 372 102 372 82 380 62 372ZM86 326C104 312 126 320 136 338 120 334 102 338 86 326ZM128 296C142 288 158 296 164 310 152 306 140 306 128 296Z" fill="#2a1420"/>')}
-<path d="M195 70C166 46 150 62 132 56 128 78 102 78 98 100 74 106 80 130 66 146 78 160 62 182 74 198 64 218 82 232 80 250 98 258 98 280 118 286 130 304 152 300 166 314L195 320 224 314C238 300 260 304 272 286 292 280 292 258 310 250 308 232 326 218 316 198 328 182 312 160 324 146 310 130 316 106 292 100 288 78 262 78 258 56 240 62 224 46 195 70Z" fill="#43222f"/>
-<path d="M195 86C172 70 160 82 146 78 142 96 120 98 118 116 100 124 106 142 96 156 104 170 94 188 104 202 98 220 114 232 116 248C130 300 260 300 274 248 276 232 292 220 286 202 296 188 286 170 294 156 284 142 290 124 272 116 270 98 248 96 244 78 230 82 218 70 195 86Z" fill="#6b3a3c"/>
-${mirror('<path d="M108 168C88 158 76 176 82 196 88 216 106 218 114 208Z" fill="#d9685a"/><path d="M104 180C95 176 90 186 94 196 98 205 106 204 110 200Z" fill="#8f2f35"/>')}
-<path d="M195 140C176 116 126 122 118 164 114 194 128 212 136 224 136 262 162 288 195 290 228 288 254 262 254 224 262 212 276 194 272 164 264 122 214 116 195 140Z" fill="url(#hy-face)"/>
-${mirror('<path d="M122 170C140 148 172 156 190 184 168 178 142 176 122 170Z" fill="#43222f"/><path d="M130 184C148 176 170 184 182 202 164 212 140 206 130 184Z" fill="#1a0b16"/><ellipse class="hy-eye" cx="158" cy="195" rx="14" ry="9.5"/><circle cx="161" cy="195" r="4.5" fill="#1a0b16"/><path d="M134 216C146 226 158 228 170 222M140 234C150 240 158 240 166 236" stroke="#9c3a36" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M194 206C184 212 178 226 184 232 188 236 192 232 194 232Z" fill="#7a2529"/>')}
-<path d="M144 246C168 236 222 236 246 246 244 274 220 284 195 284 170 284 146 274 144 246Z" fill="#2b0710"/><path d="M152 247L160 270 169 244ZM238 247L230 270 221 244Z" fill="#fff3dc"/><path d="M172 244H218L214 252H176ZM168 278L176 264 184 281ZM222 278L214 264 206 281Z" fill="#fff3dc"/></g>`;
-
-/* ---------- 酒呑童子：赤い髪の鬼の頭、大盃 ---------- */
-const shuten = `<g><path class="hy-br" d="M195 44C150 26 116 54 92 44 90 80 56 84 58 118 30 132 48 164 30 188 44 208 22 238 38 260 24 292 46 312 40 340 58 352 56 384 76 400L314 400C334 384 332 352 350 340 344 312 366 292 352 260 368 238 346 208 360 188 342 164 360 132 332 118 334 84 300 80 298 44 274 54 240 26 195 44Z" fill="url(#hy-hair)"/>
-${mirror('<path d="M118 96C84 140 74 210 84 300M96 110C62 160 54 230 62 310M140 74C104 110 92 160 90 210" stroke="#ff5a4e" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>')}
-<path d="M56 420C60 348 116 312 195 312 274 312 330 348 334 420Z" fill="url(#hy-robe3)"/><path d="M195 420L142 316 168 300H222L248 316Z" fill="#f3d9c4"/>${mirror('<path d="M195 420L138 318 156 308 195 396Z" fill="#ffc94d"/>')}
-${mirror('<path d="M142 116C104 104 84 66 92 14 112 50 142 66 172 88Z" fill="#fff0cf"/><path d="M142 116C124 110 110 98 101 82L122 64C136 74 154 80 172 88Z" fill="#d9a94e"/><path d="M96 56L112 46M106 78L124 64" stroke="#b67f2c" stroke-width="3"/>')}<path d="M195 104C185 80 186 50 195 26 204 50 205 80 195 104Z" fill="#fff0cf"/>
-<path d="M112 176C108 122 148 92 195 92 242 92 282 122 278 176 282 212 270 256 246 284 228 304 210 312 195 312 180 312 162 304 144 284 120 256 108 212 112 176Z" fill="url(#hy-shu)"/>
-<path d="M112 178C104 112 146 84 195 84 244 84 286 112 278 178 268 150 252 134 232 126 236 138 234 146 228 152 220 136 208 128 195 126 182 128 170 136 162 152 156 146 154 138 158 126 138 134 122 150 112 178Z" fill="#c2182f"/>
-${mirror('<path d="M124 178C142 160 170 170 188 196 166 190 144 188 124 178Z" fill="#6d0a1f"/><path d="M130 194C148 186 172 194 184 210 166 220 142 216 130 194Z" fill="#fff6d8"/><path class="hy-eye" d="M146 194C156 193 165 197 171 204 168 214 152 215 146 205Z"/><circle cx="159" cy="204" r="4.5" fill="#1a0b16"/><path d="M122 206C126 224 128 236 124 250 136 240 138 224 134 212ZM140 222C146 236 148 246 144 260 154 250 156 234 150 224Z" fill="#c2182f"/>')}
-<path d="M186 226C182 236 186 240 195 241 204 240 208 236 204 226" stroke="#a5564b" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M152 256C176 264 214 264 238 256 232 286 214 294 195 294 176 294 158 286 152 256Z" fill="#3a0613"/><path d="M160 259L168 280 177 262ZM230 259L222 280 213 262Z" fill="#fff"/><path d="M180 288C188 280 202 280 210 288 200 295 190 295 180 288Z" fill="#ff6f86"/>
-<g class="hy-cup"><path d="M196 352C214 392 330 392 348 352Z" fill="#8f1428"/><ellipse cx="272" cy="352" rx="76" ry="15" fill="#e0263f"/><ellipse cx="272" cy="353" rx="64" ry="10" fill="#ffe9c4"/><path d="M226 352C244 346 262 356 280 350" stroke="#fff" stroke-width="3" fill="none" opacity=".9"/></g></g>`;
-
-/* ---------- 八岐大蛇：八つの頭 ---------- */
-const head = (x: number, y: number, s: number, r: number, i: number, dark: boolean) =>
-  `<g class="hy-neck" style="animation-delay:${-i * 0.7}s;transform-origin:195px 420px"><path d="M195 440C${195 + (x - 195) * 1.25} ${430 - i * 3} ${x + (x < 195 ? -26 : 26)} ${y + 130 * s} ${x} ${y + 26 * s}" fill="none" stroke="${dark ? "#14463f" : "#1f6d57"}" stroke-width="${46 * s}" stroke-linecap="round"/><path d="M195 440C${195 + (x - 195) * 1.25} ${430 - i * 3} ${x + (x < 195 ? -26 : 26)} ${y + 130 * s} ${x} ${y + 26 * s}" fill="none" stroke="${dark ? "#c8553d" : "#ff7a4d"}" stroke-width="${15 * s}" stroke-dasharray="4 7"/>
-<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-36-18C-58-34-62-54-56-74-44-58-34-52-20-46ZM36-18C58-34 62-54 56-74 44-58 34-52 20-46Z" fill="#ffd9a0"/><path d="M0-52C28-54 46-32 44-6 42 16 30 26 26 46 20 62 8 68 0 68S-20 62-26 46C-30 26-42 16-44-6-46-32-28-54 0-52Z" fill="${dark ? "#1b594e" : "#2b8a6b"}"/><path d="M0-52C12-34 14-6 8 24H-8C-14-6-12-34 0-52Z" fill="${dark ? "#123f39" : "#1a5f4b"}"/><path d="M-40-20C-24-24-10-14-6 0-20 4-34-2-40-20ZM40-20C24-24 10-14 6 0 20 4 34-2 40-20Z" fill="#0c1f1f"/><path class="hy-eye" d="M-32-14C-22-15-14-9-11-2-20 0-29-4-32-14ZM32-14C22-15 14-9 11-2 20 0 29-4 32-14Z"/><path d="M-24 38C-10 46 10 46 24 38 20 58 8 66 0 66S-20 58-24 38Z" fill="#4a0a18"/><path d="M-19 41L-14 58-8 44ZM19 41L14 58 8 44Z" fill="#fff3dc"/><path d="M0 56V78M0 78L-6 88M0 78L6 88" stroke="#ff4d62" stroke-width="4" fill="none"/><circle cx="-7" cy="27" r="2.6" fill="#0c1f1f"/><circle cx="7" cy="27" r="2.6" fill="#0c1f1f"/></g></g>`;
-const orochi = `<g>${head(44, 196, 0.66, -14, 0, true)}${head(346, 196, 0.66, 14, 1, true)}${head(92, 100, 0.68, -10, 2, true)}${head(298, 100, 0.68, 10, 3, true)}${head(195, 74, 0.72, 0, 4, true)}${head(108, 236, 0.86, -8, 5, false)}${head(282, 236, 0.86, 8, 6, false)}${head(195, 190, 1.12, 0, 7, false)}<path d="M60 460C70 380 130 352 195 352 260 352 320 380 330 460Z" fill="url(#hy-oro)"/></g>`;
-
-export const BOSS_ART: Record<BossId, string> = { nue, shuten, orochi };
-
-const lin = (i: string, a: string, b: string, y1: number, y2: number, fade = false) =>
-  `<linearGradient id="${i}" gradientUnits="userSpaceOnUse" x1="0" y1="${y1}" x2="0" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"${fade ? ' stop-opacity="0"' : ""}/></linearGradient>`;
-export const DEFS2 = `<defs>${lin("hy-nue", "#d98a3a", "#a4541f", 290, 416, true)}${lin("hy-face", "#f08a72", "#c4463f", 130, 290)}${lin("hy-shu", "#ffdcc2", "#f0a58c", 100, 310)}${lin("hy-robe3", "#2b1b45", "#2b1b45", 330, 418, true)}${lin("hy-hair", "#c2182f", "#c2182f", 330, 398, true)}${lin("hy-oro", "#1f6d57", "#14463f", 352, 440, true)}</defs>`;
+/** 武器とおみくじの宝物の絵（SVG の中身） */
+import type { TreasureId, WeaponId } from "@/lib/hyakki-save";
 
 /* ---------- 足した武器 ---------- */
 const katana = (blade: string, tsuba: string, hilt: string, wrap: string, mark = "") =>
