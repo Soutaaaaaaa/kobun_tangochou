@@ -7,7 +7,7 @@ import {
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { homographHint, isKanbunLike, type Word } from "@/lib/words";
+import { CIRC, homographHint, isKanbunLike, type Word } from "@/lib/words";
 import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Scene, WeaponIcon, sceneScale, type FoeId, type Pose } from "./Scene";
@@ -471,13 +471,17 @@ function Card({ w, flipped, cardRef, flip, judge, flipAt }: { w: Word; flipped: 
           <ol>
             {w.means.map((m, k) => (
               <li key={k}>
-                <MeanText m={m} />
+                <span>{w.means.length > 1 ? CIRC[k] : "・"}</span>
+                <span>
+                  <MeanText m={m} />
+                </span>
               </li>
             ))}
           </ol>
           {exs.map((e, k) => (
             <div key={k} className="hy-ex">
               <p className="font-word">
+                {w.exs && <span className="hy-exno">{CIRC[k]}</span>}
                 <Marked text={e.text} />
               </p>
               {e.kudashi && <p>{e.kudashi}</p>}

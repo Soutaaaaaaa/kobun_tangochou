@@ -69,9 +69,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-rear h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 30px; font-weight: 900; line-height: 1.25; }
 .hy-rear h2 small { font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; font-size: 14px; font-weight: 500; color: var(--muted); }
 .hy-rear ol { margin: 10px 0 12px; font-size: 18px; font-weight: 700; line-height: 1.5; }
-.hy-rear li { padding-left: 1.1em; text-indent: -1.1em; }
-.hy-rear li::before { content: "・"; }
-.hy-rear li * { text-indent: 0; }
+.hy-rear li { display: grid; grid-template-columns: 1.35em 1fr; }
+.hy-rear li > span:first-child, .hy-exno { color: #c81a3e; }
+.hy-exno { margin-right: 4px; }
 .hy-yomi { margin-top: 4px; }
 .hy-yomi b { font-size: 17px; }
 .hy-ex { margin-bottom: 10px; }
