@@ -89,7 +89,7 @@ export const CITY = `<g fill="#4a1a4f">${roof(40, 470, 0.6)}${roof(356, 462, 0.5
 /* ---------- 武器（120×120 の枠に、右上がりに置く） ---------- */
 const katana = (blade: string, tsuba: string, hilt: string, wrap: string, w = 9) =>
   `<g transform="rotate(-45 60 60)"><path d="M34 ${60 - w / 2}C64 ${57 - w / 2} 92 ${52 - w / 2} 116 ${44 - w / 2} 112 ${54 - w / 4} 96 ${62} 34 ${60 + w / 2}Z" fill="${blade}"/><path d="M36 ${60 + w / 2 - 2}C66 ${62} 92 58 112 48" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"/><rect x="28" y="49" width="7" height="22" rx="3" fill="${tsuba}"/><rect x="0" y="55" width="29" height="10" rx="4" fill="${hilt}"/><path d="M5 55L12 65M12 55L19 65M19 55L26 65M12 55L5 65M19 55L12 65M26 55L19 65" stroke="${wrap}" stroke-width="2"/></g>`;
-export const WEAPON_ART: Record<WeaponId, string> = {
+export const WEAPON_ART: Partial<Record<WeaponId, string>> = {
   yumi: `<path d="M28 100C70 96 98 66 100 22" stroke="#d2563f" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M52 92C58 88 66 82 72 76" stroke="#ffd9a0" stroke-width="8" fill="none"/><path d="M28 100L100 22" stroke="#fff" stroke-width="1.8"/><path d="M22 34L92 92" stroke="#e8c98f" stroke-width="4" stroke-linecap="round"/><path d="M96 96L78 90 90 78Z" fill="#cfd8e6"/><path d="M22 34L20 48 32 54 34 44ZM22 34L36 30 44 42 34 44Z" fill="#ff8ea6"/>`,
   higekiri: katana("#cfd9ea", "#ffc94d", "#2b1b45", "#e0263f"),
   shishio: katana("#e8d9b0", "#e0263f", "#5a1220", "#ffc94d"),

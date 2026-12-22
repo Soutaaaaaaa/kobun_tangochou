@@ -4,7 +4,9 @@
  * 数はどれも「増えるだけ」にしてあり（使った霊玉は武器の段から計算する）、2台で遊んでも大きい方を残せば合う。
  */
 export type YokaiId = "kitsune" | "nekomata" | "oni" | "tsuchigumo" | "tengu";
-export type WeaponId = "yumi" | "higekiri" | "shishio" | "hizamaru" | "dojigiri" | "kusanagi";
+export type WeaponId = "yumi" | "higekiri" | "kogitsune" | "hizamaru" | "onimaru" | "kogarasu" | "shishio" | "dojigiri" | "kusanagi";
+export type BossId = "nue" | "shuten" | "orochi";
+export type TreasureId = "hiogi" | "kai" | "misu" | "fumi" | "biwa" | "kozuchi" | "hagoromo" | "eda" | "hachi" | "kawagoromo" | "tama" | "koyasu";
 
 export type HyakkiSave = {
   /** 倒した妖怪の数（次に出る妖怪もこれで決まる） */
@@ -18,6 +20,18 @@ export type HyakkiSave = {
   /** 持っていく武器と、選んだ時刻 */
   eq: WeaponId;
   eqAt: number;
+  /** 強敵を倒した回数 */
+  boss: Record<BossId, number>;
+  /** おみくじ：宝物ごとの引いた回数（段になる）、引いた合計、そのうち霊玉で引いた数、最後に大吉が出たのは何回目か */
+  tr: Record<TreasureId, number>;
+  draws: number;
+  paid: number;
+  big: number;
+  /** 無料のおみくじを最後に引いた日 */
+  free: string;
+  /** 身につけている宝物と、選んだ時刻 */
+  tq: TreasureId | "";
+  tqAt: number;
   /** 最大の連 */
   best: number;
   /** 最後に「今日の初陣」の霊玉をもらった日（YYYY-MM-DD） */
@@ -25,19 +39,36 @@ export type HyakkiSave = {
 };
 
 /** 手に入る順。最初は桃の弓、あとは妖怪を倒すたびに1つ */
-export const WEAPON_IDS: WeaponId[] = ["yumi", "higekiri", "shishio", "hizamaru", "dojigiri", "kusanagi"];
+export const STAGE_WEAPONS: WeaponId[] = ["yumi", "higekiri", "kogitsune", "hizamaru", "onimaru", "kogarasu"];
+/** 強敵を倒すと手に入る武器 */
+export const BOSS_WEAPON: Record<BossId, WeaponId> = { nue: "shishio", shuten: "dojigiri", orochi: "kusanagi" };
+export const BOSS_IDS: BossId[] = ["nue", "shuten", "orochi"];
+export const WEAPON_IDS: WeaponId[] = [...STAGE_WEAPONS, ...BOSS_IDS.map((b) => BOSS_WEAPON[b])];
+export const TREASURE_IDS: TreasureId[] = ["hiogi", "kai", "misu", "fumi", "biwa", "kozuchi", "hagoromo", "eda", "hachi", "kawagoromo", "tama", "koyasu"];
 export const MAX_LV = 10;
 
 const num = (v: unknown, max = 1e9) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
+
+const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+const nums = <K extends string>(ids: K[], v: unknown) => {
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return Object.fromEntries(ids.map((k) => [k, num(r[k])])) as Record<K, number>;
+};
+const maxOf = <K extends string>(ids: K[], a: Record<K, number>, b: Record<K, number>) => Object.fromEntries(ids.map((k) => [k, Math.max(a[k], b[k])])) as Record<K, number>;
 
 /** 保存された値を今の形に直す。項目の順番もそろえる（比べるときのため） */
 export function cleanHyakki(input: unknown): HyakkiSave {
   const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const rl = (r.lv && typeof r.lv === "object" ? r.lv : {}) as Record<string, unknown>;
   const stage = num(r.stage);
+  const boss = nums(BOSS_IDS, r.boss);
+  const tr = nums(TREASURE_IDS, r.tr);
   const lv = {} as Record<WeaponId, number>;
+  for (const id of WEAPON_IDS) lv[id] = num(rl[id], MAX_LV);
   // 倒した数だけ武器を持っているはずなので、足りなければ補う
-  WEAPON_IDS.forEach((id, k) => (lv[id] = Math.max(num(rl[id], MAX_LV), k <= stage ? 1 : 0)));
+  STAGE_WEAPONS.forEach((id, k) => k <= stage && (lv[id] = Math.max(1, lv[id])));
+  for (const b of BOSS_IDS) if (boss[b] > 0) lv[BOSS_WEAPON[b]] = Math.max(1, lv[BOSS_WEAPON[b]]);
+  const tq = TREASURE_IDS.includes(r.tq as TreasureId) && tr[r.tq as TreasureId] > 0 ? (r.tq as TreasureId) : "";
   const eq = WEAPON_IDS.includes(r.eq as WeaponId) && lv[r.eq as WeaponId] > 0 ? (r.eq as WeaponId) : "yumi";
   return {
     stage,
@@ -46,22 +77,37 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     lv,
     eq,
     eqAt: num(r.eqAt, 1e15),
+    boss,
+    tr,
+    draws: num(r.draws),
+    paid: num(r.paid),
+    big: num(r.big),
+    free: day(r.free),
+    tq,
+    tqAt: num(r.tqAt, 1e15),
     best: num(r.best),
-    day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
+    day: day(r.day),
   };
 }
 
 export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
   const a = cleanHyakki(a0);
   const b = cleanHyakki(b0);
-  const lv = {} as Record<WeaponId, number>;
-  for (const id of WEAPON_IDS) lv[id] = Math.max(a.lv[id], b.lv[id]);
+  const t = a.tqAt >= b.tqAt ? a : b;
   const e = a.eqAt >= b.eqAt ? a : b;
   return cleanHyakki({
     stage: Math.max(a.stage, b.stage),
     dmg: a.stage === b.stage ? Math.max(a.dmg, b.dmg) : a.stage > b.stage ? a.dmg : b.dmg,
     got: Math.max(a.got, b.got),
-    lv,
+    lv: maxOf(WEAPON_IDS, a.lv, b.lv),
+    boss: maxOf(BOSS_IDS, a.boss, b.boss),
+    tr: maxOf(TREASURE_IDS, a.tr, b.tr),
+    draws: Math.max(a.draws, b.draws),
+    paid: Math.max(a.paid, b.paid),
+    big: Math.max(a.big, b.big),
+    free: a.free > b.free ? a.free : b.free,
+    tq: t.tq,
+    tqAt: t.tqAt,
     eq: e.eq,
     eqAt: e.eqAt,
     best: Math.max(a.best, b.best),

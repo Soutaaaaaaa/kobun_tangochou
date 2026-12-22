@@ -1,16 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GEM, WEAPONS, WEAPON_IDS, atkOf, learnedTotal, pickHand, rankOf, strike, updateHyakki, useHyakki, yokaiAt, type WeaponId } from "@/lib/hyakki";
+import {
+  BOSSES, BOSS_HAND, BOSS_WEAPON, GEM, HAND, STAGE_WEAPONS, WEAPONS, bossMax, freeDraw, learnedTotal, loadout, pickHand, rankOf, strike, updateHyakki, useHyakki, yokaiAt, type BossId, type WeaponId,
+} from "@/lib/hyakki";
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
 import { homographHint, isKanbunLike, type Word } from "@/lib/words";
 import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
-import { BOSS_Y, Scene, WeaponIcon, sceneScale, type Pose } from "./Scene";
+import { BOSS_Y, Scene, WeaponIcon, sceneScale, type FoeId, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
-import { RankBar } from "./Hyakki";
+import { RankBar, calm } from "./parts";
+
+/** 戦う相手。boss のときは、倒しきれないと体力が元に戻る */
+type Foe = { id: FoeId; name: string; max: number; hp: number; heal: number; armor: boolean; boss?: BossId; prize: WeaponId | null };
 
 type G = {
   /** 今の束・何枚目・2＝取り返す番 */
@@ -33,15 +38,13 @@ type G = {
   dmg: { text: string; k: number; big: boolean } | null;
 };
 
-const calm = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export default function Battle({ weakOnly, onAgain, onClose }: { weakOnly: boolean; onAgain: () => void; onClose: () => void }) {
+export default function Battle({ weakOnly, boss, onAgain, onClose }: { weakOnly: boolean; boss?: BossId; onAgain: () => void; onClose: () => void }) {
   const { progress, loading } = useProgress();
   const [{ currentBook }] = useSettings();
   const ready = !loading;
   // 出す語は、記録を読み終わったときに一度だけ決める（答えるたびに変わらないように）
   const hand = useRef<Word[] | null>(null);
-  if (ready && !hand.current) hand.current = pickHand(currentBook, progress, weakOnly);
+  if (ready && !hand.current) hand.current = pickHand(currentBook, progress, weakOnly, boss ? BOSS_HAND : HAND);
   if (!hand.current) return <p className="hy-wait">読み込み中</p>;
   if (hand.current.length === 0)
     return (
@@ -52,19 +55,30 @@ export default function Battle({ weakOnly, onAgain, onClose }: { weakOnly: boole
         </button>
       </div>
     );
-  return <Fight hand={hand.current} onAgain={onAgain} onClose={onClose} />;
+  return <Fight hand={hand.current} boss={boss} onAgain={onAgain} onClose={onClose} />;
 }
 
-function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; onClose: () => void }) {
+function Fight({ hand, boss, onAgain, onClose }: { hand: Word[]; boss?: BossId; onAgain: () => void; onClose: () => void }) {
   const { progress, record } = useProgress();
   const { s, equip } = useHyakki();
   // 相手・武器・位は、始めたときのものを最後まで使う
-  const [start] = useState(() => ({ stage: s.stage, y: yokaiAt(s.stage), eq: s.eq, atk: atkOf(s.eq, s.lv[s.eq]), rank: rankOf(learnedTotal(progress)).i }));
-  const { y } = start;
-  const weapon = WEAPONS[start.eq];
+  const [start] = useState(() => {
+    let y: Foe;
+    if (boss) {
+      const b = BOSSES[boss];
+      const max = bossMax(b, s.boss[boss]);
+      y = { id: boss, name: b.name, max, hp: max, heal: b.heal, armor: b.armor, boss, prize: s.boss[boss] === 0 ? BOSS_WEAPON[boss] : null };
+    } else {
+      const b = yokaiAt(s.stage);
+      y = { id: b.id, name: b.name, max: b.max, hp: Math.max(1, b.max - s.dmg), heal: 0, armor: false, prize: STAGE_WEAPONS[s.stage + 1] ?? null };
+    }
+    const kit = loadout(s);
+    return { stage: s.stage, y: { ...y, heal: Math.round(y.heal * (1 - kit.ward)) }, ...kit, rank: rankOf(learnedTotal(progress)).i };
+  });
+  const { y, weapon } = start;
   const [g, setG] = useState<G>(() => ({
     deck: hand, i: 0, phase: 1, flipped: false, busy: false, combo: 0, best: 0, guard: weapon.guard, got: [], lost: [],
-    hp: Math.max(1, y.max - s.dmg), gems: 0, ended: false, pose: "", poseKey: 0, say: null, dmg: null,
+    hp: y.hp, gems: 0, ended: false, pose: "", poseKey: 0, say: null, dmg: null,
   }));
   // 素早い操作でも古い値を見ないように、判定は ref の値で行う
   const ref = useRef(g);
@@ -109,9 +123,8 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
     // その日の最初の戦いのごほうび
     let first = 0;
     updateHyakki((x) => {
-      if (x.day === day) return {};
-      first = GEM.day;
-      return { day, got: x.got + GEM.day };
+      first = start.gem + (x.day === day ? 0 : GEM.day);
+      return { day, got: x.got + first };
     });
     const c = ref.current;
     const win = c.hp <= 0;
@@ -122,7 +135,7 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
       for (let n = 0; n < 4; n++)
         later(() => fx.current?.burst(p.x + (Math.random() - 0.5) * 140, p.y + (Math.random() - 0.5) * 120, 50, ["#fff", "#d81f45", "#ffcfae", weapon.color], 8), n * 230);
     }
-  }, [later, put, weapon.color]);
+  }, [later, put, start.gem, weapon.color]);
 
   const next = useCallback(() => {
     const c = ref.current;
@@ -158,15 +171,24 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
       const best = Math.max(c.best, combo);
       const hit = ok ? strike(weapon, start.atk, combo, back ? 99 : c.i, back) : null;
       const alive = c.hp > 0;
-      const hp = hit && alive ? Math.max(0, c.hp - hit.dmg) : c.hp;
+      // 本気の強敵には、会心以外は半分しか効かない
+      const angry = y.armor && c.hp <= y.max / 2;
+      if (hit && angry && !hit.big) hit.dmg = Math.ceil(hit.dmg / 2);
+      const heal = !ok && alive && !back ? Math.min(y.heal, y.max - c.hp) : 0;
+      const hp = hit && alive ? Math.max(0, c.hp - hit.dmg) : c.hp + heal;
+      const roused = y.armor && !angry && hp > 0 && hp <= y.max / 2;
       const killed = alive && hp === 0;
-      const gain = ok ? GEM.word + (killed ? GEM.kill : 0) : 0;
+      const gain = ok ? GEM.word + (killed ? (y.boss ? GEM.boss : GEM.kill) : 0) : 0;
       // 途中でやめても減らないように、1枚ごとに保存する
       updateHyakki((x) => ({
         best: Math.max(x.best, best),
         got: x.got + gain,
         // ほかの端末で先に倒していたら、次の妖怪は傷つけない
-        ...(x.stage === start.stage && hit && alive ? (killed ? { stage: x.stage + 1, dmg: 0 } : { dmg: y.max - hp }) : {}),
+        ...(y.boss
+          ? killed
+            ? { boss: { ...x.boss, [y.boss]: x.boss[y.boss] + 1 } }
+            : {}
+          : x.stage === start.stage && hit && alive ? (killed ? { stage: x.stage + 1, dmg: 0 } : { dmg: y.max - hp }) : {}),
       }));
       put({ busy: true, combo, best, guard: kept ? c.guard - 1 : c.guard, got: ok ? [...c.got, w] : c.got, lost: ok ? c.lost : [...c.lost, w], gems: c.gems + gain });
 
@@ -188,13 +210,13 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
             pose: "hit",
             poseKey: key,
             dmg: alive ? { text: String(hit.dmg), k: key, big: hit.big } : { text: `霊玉+${GEM.word}`, k: key, big: false },
-            say: killed ? { text: "討ち取った", k: key } : back ? { text: "取り返した", k: key } : hit.big ? { text: "会心", k: key } : null,
+            say: killed ? { text: "討ち取った", k: key } : roused ? { text: "本気", k: key } : back ? { text: "取り返した", k: key } : hit.big ? { text: "会心", k: key } : null,
           });
-        } else put({ pose: "eat", poseKey: key, dmg: null, say: { text: kept ? "連を守った" : "奪われた", k: key } });
+        } else put({ hp, pose: "eat", poseKey: key, dmg: heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: kept ? "連を守った" : "奪われた", k: key } });
       }, 300);
-      later(next, ok && !hit?.big && !killed ? 640 : 1000);
+      later(next, ok && !hit?.big && !killed && !roused ? 640 : 1000);
     },
-    [later, next, put, record, start, weapon, y.max],
+    [later, next, put, record, start, weapon, y],
   );
 
   useEffect(() => {
@@ -219,7 +241,7 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
 
   return (
     <div ref={root} className="hy-fight">
-      <Scene yokai={y.id} pose={g.pose} poseKey={g.poseKey} rage={g.phase === 2 && !g.ended} />
+      <Scene yokai={y.id} pose={g.pose} poseKey={g.poseKey} rage={!g.ended && (g.phase === 2 || (y.armor && g.hp <= y.max / 2))} />
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
       {!g.ended && (
         <>
@@ -282,7 +304,9 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
           g={g}
           yokai={y.name}
           max={y.max}
-          prize={win && start.stage + 1 < WEAPON_IDS.length ? WEAPON_IDS[start.stage + 1] : null}
+          prize={win ? y.prize : null}
+          boss={!!y.boss}
+          free={freeDraw(s, dayKey())}
           equipped={s.eq}
           equip={equip}
           rank0={start.rank}
@@ -295,9 +319,9 @@ function Fight({ hand, onAgain, onClose }: { hand: Word[]; onAgain: () => void; 
 }
 
 function Result({
-  win, g, yokai, max, prize, equipped, equip, rank0, onAgain, onClose,
+  win, g, yokai, max, prize, boss, free, equipped, equip, rank0, onAgain, onClose,
 }: {
-  win: boolean; g: G; yokai: string; max: number; prize: WeaponId | null; equipped: WeaponId; equip: (id: WeaponId) => void; rank0: number; onAgain: () => void; onClose: () => void;
+  win: boolean; g: G; yokai: string; max: number; prize: WeaponId | null; boss: boolean; free: boolean; equipped: WeaponId; equip: (id: WeaponId) => void; rank0: number; onAgain: () => void; onClose: () => void;
 }) {
   const { progress } = useProgress();
   const r = rankOf(learnedTotal(progress));
@@ -326,7 +350,12 @@ function Result({
       <div className="hy-sp" />
       <div className="hy-foot">
         <h1 className="hy-brush hy-end">{win ? `${yokai}を退治した` : `${yokai}は逃げた`}</h1>
-        {!win && <p>体力は残り {g.hp}/{max}。傷はそのまま残るので、次は続きから戦えます。</p>}
+        {!win && (
+          <p>
+            体力は残り {g.hp}/{max}。{boss ? "武器の強化や宝物で、もっと強くなってから挑もう。" : "傷はそのまま残るので、次は続きから戦えます。"}
+          </p>
+        )}
+        {free && <p className="hy-promo">今日のおみくじが1回無料で引けます</p>}
         <dl className="hy-stats">
           <div>
             <dt>覚えた</dt>
@@ -345,7 +374,7 @@ function Result({
         {r.i > rank0 && <p className="hy-promo">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
         <button className="hy-big" onClick={onAgain}>
-          {win ? "次の妖怪へ" : "もう一度追う"}
+          {boss ? "もう一度挑む" : win ? "次の妖怪へ" : "もう一度追う"}
         </button>
         <button className="hy-link" onClick={onClose}>
           おわる
