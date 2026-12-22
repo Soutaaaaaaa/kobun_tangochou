@@ -9,7 +9,7 @@ import { BOSS_ART, DEFS2, WEAPON_ART2 } from "./art2";
 export type FoeId = YokaiId | BossId;
 const FOE_ART: Record<FoeId, string> = { ...YOKAI_ART, ...BOSS_ART };
 
-export type Pose = "" | "hit" | "eat" | "gone";
+export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
 /** 絵の倍率と、妖怪の顔のあたりの高さ（画面の px） */
 export const sceneScale = (w: number, h: number) => Math.min(w / 390, h / 800);

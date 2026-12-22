@@ -51,6 +51,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-x { width: 44px; height: 44px; margin-left: -12px; font-size: 28px; line-height: 1; }
 .hy-count { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 .hy-sublin { position: relative; min-height: 0; height: 24px; align-items: flex-start; font-size: 14px; font-weight: 700; text-shadow: 0 1px 6px #1b0f3d; z-index: 3; }
+.hy-sublin > span:first-child { padding: 0 10px; margin-left: -4px; border-radius: 12px; background: rgba(14, 6, 28, .68); line-height: 26px; white-space: nowrap; }
+.hy-left { font-size: 17px; font-variant-numeric: tabular-nums; }
+.hy-sublin em { margin-left: 12px; font-style: normal; color: #ffd9a0; }
 .hy-combo { position: absolute; right: 0; top: -2px; font-size: 22px; line-height: 1; text-shadow: 0 0 14px #2a0b3a, 0 2px 4px #2a0b3a; pointer-events: none; animation: hy-pop .35s; }
 .hy-combo b { font-size: 60px; font-weight: 400; }
 @keyframes hy-pop { from { transform: scale(1.7) rotate(-6deg); opacity: 0; } }
@@ -116,6 +119,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-eat0 { animation: hy-eat0 .6s; } .hy-eat1 { animation: hy-eat1 .6s; }
 @keyframes hy-eat0 { 50% { transform: scale(1.13); } }
 @keyframes hy-eat1 { 50% { transform: scale(1.13); } }
+.hy-come0 { animation: hy-come0 .55s cubic-bezier(.2, .8, .3, 1.2); } .hy-come1 { animation: hy-come1 .55s cubic-bezier(.2, .8, .3, 1.2); }
+@keyframes hy-come0 { from { opacity: 0; transform: translateY(70px) scale(.8); } }
+@keyframes hy-come1 { from { opacity: 0; transform: translateY(70px) scale(.8); } }
 .hy-gone { opacity: 0; animation: hy-gone 1.4s both; }
 @keyframes hy-gone { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-40px) scale(1.25); } }
 
@@ -158,6 +164,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-prize h2, .hy-sheet h2.hy-brush { font-size: 32px; line-height: 1.2; }
 .hy-prize h2 small, .hy-sheet h2.hy-brush small { display: inline-block; margin-left: 8px; font: 500 13px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
 .hy-prize button { min-width: 160px; margin-top: 8px; }
+/* 小さい画面や大きい文字で入りきらないときは、たてに動かせるようにする */
+.hy-ui.hy-result { left: 0; right: 0; width: 100%; max-width: none; margin: 0; padding-inline: max(18px, calc(50% - 222px)); transform: none; overflow: hidden auto; }
+.hy-result > * { flex-shrink: 0; }
 .hy-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .hy-stats dt { font-size: 13px; color: #cbbfd9; }
 .hy-stats dd { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -200,10 +209,11 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 
 @media (max-height: 700px) {
   .hy-foot { gap: 8px; }
+  .hy-result .hy-foot { padding-top: 24px; }
   .hy-big { min-height: 58px; }
   .hy-judge { height: 62px; }
   .hy-prize { padding: 12px 18px; }
-  .hy-prize svg { width: 72px; height: 72px; }
+  .hy-prize svg { width: 52px; height: 52px; }
 }
 /* 動きを減らす設定：文字だけの知らせは、消えずに次の札まで残す */
 @media (prefers-reduced-motion: reduce) { .hy-say span, .hy-dmg { animation: none; } .hy-dmg { transform: translateX(-50%); } }
