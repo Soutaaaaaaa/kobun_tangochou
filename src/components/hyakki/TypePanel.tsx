@@ -46,7 +46,12 @@ export default function TypePanel({
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
-  const { ref: el, value: input, onChange, focus, take, close } = useAnswerInput();
+  const hits = (text: string) => {
+    if (!live || !w || !normalize(text)) return false;
+    const { fresh: hit, wrong } = judgeAnswer(text, w.means, st.found);
+    return hit.length > 0 && !wrong.length;
+  };
+  const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput({ test: hits, answer: (text) => submit(text) });
   // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
   const open = useRef(false);
 
@@ -65,9 +70,11 @@ export default function TypePanel({
   const fail = useCallback(() => {
     // 攻撃しているあいだに触れたときは、何もしない
     if (!live) return;
+    // 打ってあった答えが合っていたかもしれないので、「合っていた」を選べるようにする
+    if (normalize(el.current?.value ?? "")) setSt((x) => ({ ...x, missed: true }));
     shut();
     onFail();
-  }, [live, shut, onFail]);
+  }, [live, el, shut, onFail]);
   const go = (ok: boolean) => {
     if (!onNext(ok) || !more(ok)) return;
     open.current = true;
@@ -124,9 +131,7 @@ export default function TypePanel({
     }
   };
   const answer = () => {
-    const text = take();
-    focus();
-    submit(text);
+    if (!send()) say("キーボードの「確定」を押してください", true);
     requestAnimationFrame(() => open.current && focus());
   };
   const hint = w && homographHint(w);
@@ -170,20 +175,14 @@ export default function TypePanel({
       )}
       <div className="hy-typein">
         <input
-          ref={el}
-          value={input}
-          onChange={onChange}
-          onKeyDown={(e) => {
-            if (shown || e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
-            e.preventDefault();
-            answer();
-          }}
+          key={key}
+          {...bind}
           onBlur={(e) => {
             if (!open.current || e.relatedTarget) return;
             setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
           }}
           tabIndex={started ? 0 : -1}
-          placeholder="意味をタイプ"
+          placeholder="意味を打って確定"
           aria-label="意味"
           enterKeyHint="send"
           autoComplete="off"
@@ -191,8 +190,8 @@ export default function TypePanel({
           autoCorrect="off"
         />
         {!shown && (
-          <Keep className="hy-ok" onTap={answer}>
-            答える
+          <Keep className={`hy-ok ${composing ? "hy-wait-ok" : ""}`} onTap={answer}>
+            {composing ? "確定で攻撃" : "答える"}
           </Keep>
         )}
         {note && !shown && (

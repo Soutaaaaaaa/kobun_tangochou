@@ -5,89 +5,83 @@ import { useCallback, useRef, useState } from "react";
 /**
  * 意味をタイプする入力欄の、iPhone 向けの扱い（タイムアタックと百鬼夜行で使う）。
  *
- * 変換中（下線つき）のまま「答える」を押すと、欄を空にしてもキーボード側に文字が残っていて、
- * あとから（次に打ったときにも）前の答えが戻ってくる。次の 2 つで防ぐ。
- * - 空にするときは、全部を選んで「削除」の編集操作で消す（キーを押して消したのと同じ扱いなので、変換も終わる）
- * - それでも戻ってきたら、答えた文字の部分だけを消す。打ち直しは 1 文字ずつ入るので、
- *   答えたあと最初の入力に前の答えが丸ごと入っていたら、残っていた文字とわかる
- *
- * フォーカスをほかの欄へ移して戻す方法・欄を作り直す方法・欄を 2 つ重ねる方法は、カーソルが消えるので使わない。
+ * iPhone では、変換中（下線つき）の文字をプログラムから消しても、キーボードはそれを知らず、
+ * 次に打ったときに前の文字ごと入れ直してくる。編集操作で消す・フォーカスを外して戻す・欄を作り直す、
+ * のどれでも直らなかった。そこで【変換中は欄に触らない】と決めて、次のようにする。
+ * - キーボードの「確定」（または変換候補を選んだとき）で変換が終わったら、合っていればそのまま答えたことにする。
+ *   合っていなければ何もしない（文の途中で候補を選んだだけかもしれないので）。Enter か「答える」で答える
+ * - 変換中の「答える」ボタンは答えず、「確定」を押すように知らせる
+ * - キーボードを閉じるときだけは変換中でも終わらせてよい。欄を新しいもの（key）に替えて、前の文字を残さない
  */
-export function useAnswerInput() {
+export function useAnswerInput({ test, answer }: { /** 答えとして合っているか */ test: (text: string) => boolean; answer: (text: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
-  /** 最後に答えた文字。until までは、一部だけ戻ってきたときも消す */
+  const [key, setKey] = useState(0);
+  const [composing, setComposing] = useState(false);
+  const busy = useRef(false);
+  const latest = useRef({ test, answer });
+  latest.current = { test, answer };
+  /** 答えた直後に、確定された同じ文字が遅れて入ってきたら消すため */
   const sent = useRef<{ text: string; until: number } | null>(null);
-  const wiping = useRef(false);
+  const compose = (on: boolean) => {
+    busy.current = on;
+    setComposing(on);
+  };
 
   const focus = useCallback(() => {
     const el = ref.current;
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
   }, []);
 
-  /** 編集操作で消し、rest があればそれだけを入れ直す */
-  const wipe = useCallback((el: HTMLInputElement, rest = "") => {
-    wiping.current = true;
-    if (document.activeElement === el) {
-      try {
-        el.setSelectionRange(0, el.value.length);
-        document.execCommand("delete");
-        if (rest) document.execCommand("insertText", false, rest);
-      } catch {
-        /* 使えないブラウザ */
-      }
-    }
-    if (el.value !== rest) el.value = rest;
-    wiping.current = false;
-    setValue(rest);
-  }, []);
-
-  /** 今の文字（変換中の分も含む）を取り出して、欄を空にする */
-  const take = useCallback(() => {
+  /** 今の文字で答えて、欄を空にする。変換中なら何もせず false */
+  const send = useCallback(() => {
     const el = ref.current;
-    if (!el) return "";
+    if (!el || busy.current) return false;
     const text = el.value;
-    wipe(el);
+    el.value = "";
+    setValue("");
     sent.current = text ? { text, until: Date.now() + 400 } : null;
-    // 入力の知らせなしに戻ってくることもあるので、少しあとにも確かめる
-    if (text)
-      for (const ms of [0, 60, 250])
-        setTimeout(() => {
-          if (sent.current?.text === text && el.value.startsWith(text)) wipe(el, el.value.slice(text.length));
-        }, ms);
-    return text;
-  }, [wipe]);
+    focus();
+    latest.current.answer(text);
+    return true;
+  }, [focus]);
 
   /** 欄を空にして、キーボードを閉じる */
   const close = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    take();
-    el.blur();
-    el.value = "";
+    ref.current?.blur();
+    compose(false);
+    sent.current = null;
     setValue("");
-  }, [take]);
+    setKey((k) => k + 1);
+  }, []);
 
-  const onChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const el = e.target;
-      const v = el.value;
-      if (wiping.current) return setValue(v);
+  const bind = {
+    ref,
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const v = e.target.value;
       const s = sent.current;
-      if (s && v) {
-        const soon = Date.now() < s.until;
-        if (v.startsWith(s.text) && (soon || s.text.length > 1)) {
-          const rest = v.slice(s.text.length);
-          if (rest) sent.current = null;
-          return wipe(el, rest);
-        }
-        if (soon && s.text.startsWith(v)) return wipe(el);
+      if (s && v && !busy.current && Date.now() < s.until && s.text.startsWith(v)) {
+        e.target.value = "";
+        return setValue("");
       }
       if (v) sent.current = null;
       setValue(v);
     },
-    [wipe],
-  );
-
-  return { ref, value, onChange, focus, take, close };
+    onCompositionStart: () => compose(true),
+    onCompositionEnd: (e: React.CompositionEvent<HTMLInputElement>) => {
+      const el = e.currentTarget;
+      compose(false);
+      // 確定した文字が欄に入りきってから見る。すぐ次を打ちはじめていたら触らない
+      setTimeout(() => {
+        if (el === ref.current && !busy.current && el.value && latest.current.test(el.value)) send();
+      }, 0);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      send();
+    },
+  };
+  return { ref, key, bind, composing, focus, send, close };
 }

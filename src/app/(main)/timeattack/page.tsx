@@ -257,7 +257,14 @@ function Game({
   useEffect(() => () => clearTimeout(endTimer.current), []);
   const wrongs = useRef(new Map<number, Wrong>());
   // 入力欄（iPhone の変換中の文字の扱いは answer-input.ts）
-  const { ref: inputRef, value: input, onChange, focus: keepFocus, take } = useAnswerInput();
+  const { ref: inputRef, bind, composing, focus: keepFocus, send } = useAnswerInput({
+    test: (text) => {
+      if (exploded || ended.current || !normalize(text)) return false;
+      const { fresh, wrong } = judgeAnswer(text, w.means, found);
+      return fresh.length > 0 && !wrong.length;
+    },
+    answer: (text) => submit(text),
+  });
 
   const btnRef = useRef<HTMLButtonElement>(null);
   // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
@@ -269,11 +276,8 @@ function Game({
     b.addEventListener("touchstart", stop, { passive: false });
     return () => b.removeEventListener("touchstart", stop);
   }, []);
-  /** 答える（変換中の文字も含める） */
   const answer = () => {
-    const text = take();
-    keepFocus();
-    submit(text);
+    if (!send()) flash("キーボードの「確定」を押してください", true);
     keepFocus();
     // 画面の書き換えのあとにも、念のためもう一度
     requestAnimationFrame(keepFocus);
@@ -429,22 +433,15 @@ function Game({
             Enter とボタンで直接答え、入力欄からフォーカスを外さない
           */}
           <input
-            ref={inputRef}
+            {...bind}
             className="input"
-            value={input}
-            onChange={onChange}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
-              e.preventDefault();
-              answer();
-            }}
             onBlur={(e) => {
               // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
               if (exploded || e.relatedTarget) return;
               keepFocus();
               setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
             }}
-            placeholder="意味をタイプ"
+            placeholder="意味を打って確定"
             aria-label="意味"
             autoFocus
             autoComplete="off"
@@ -471,7 +468,7 @@ function Game({
             }}
             onClick={answer}
           >
-            答える
+            {composing ? "確定で答える" : "答える"}
           </button>
           {toast && (
             <span
