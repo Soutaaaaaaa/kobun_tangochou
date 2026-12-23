@@ -144,8 +144,8 @@ export default function TypePanel({
             <div>
               <b className="font-word">{w.word}</b>
               <small>
-                {w.kanji && w.book !== "kanbun" && `${w.kanji}　`}
-                {w.book === "kanbun" && w.yomi && `${w.yomi}　`}
+                {/* 漢字や読みは意味のヒントになるので、全部言えてから出す（カードの表と同じ） */}
+                {st.found.size >= w.means.length && (w.kanji || w.yomi) && `${w.kanji || w.yomi}　`}
                 {w.pos}
                 {hint && `　${hint}`}
               </small>
@@ -158,11 +158,10 @@ export default function TypePanel({
             <ol aria-label={`意味は${w.means.length}つ`}>
               {w.means.map((m, k) => {
                 const ok = st.found.has(k);
-                const { tag, text } = splitMean(m);
                 return (
                   <li key={k} className={ok ? "hy-hitm" : ""}>
                     {CIRC[k]}
-                    {ok ? text : tag ? `［${tag}］` : ""}
+                    {ok && splitMean(m).text}
                   </li>
                 );
               })}
