@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useAnswerInput } from "@/lib/answer-input";
-import { judgeAnswer, normalize } from "@/lib/answer-match";
+import { hangoLeft, judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { CIRC, homographHint, splitMean, type Word } from "@/lib/words";
 
@@ -108,7 +108,7 @@ export default function TypePanel({
   const submit = (text: string) => {
     if (!live || !w || !normalize(text)) return;
     const { fresh: hit, already, wrong } = judgeAnswer(text, w.means, st.found);
-    if (!hit.length && already && !wrong.length) return say("もう答えた意味", false);
+    if (!hit.length && already && !wrong.length) return say(hangoLeft(w.means, st.found) ? "もう答えた意味。反語は「反語」と打つ" : "もう答えた意味", false);
     const found = new Set([...st.found, ...hit]);
     const lost = wrong.length || !hit.length ? PENALTY : 0;
     if (found.size >= w.means.length) {
@@ -158,10 +158,11 @@ export default function TypePanel({
             <ol aria-label={`意味は${w.means.length}つ`}>
               {w.means.map((m, k) => {
                 const ok = st.found.has(k);
+                const { tag, text } = splitMean(m);
                 return (
                   <li key={k} className={ok ? "hy-hitm" : ""}>
                     {CIRC[k]}
-                    {ok && splitMean(m).text}
+                    {ok && (tag ? `［${tag}］${text}` : text)}
                   </li>
                 );
               })}

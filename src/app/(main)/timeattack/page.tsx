@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
+import { hangoLeft, judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -365,7 +365,7 @@ function Game({
     const { fresh, already, wrong } = judgeAnswer(input, w.means, found);
     if (!fresh.length) {
       if (already && !wrong.length) {
-        flash("もう答えた意味です", false);
+        flash(hangoLeft(w.means, found) ? "もう答えた意味。反語は「反語」と打つ" : "もう答えた意味です", false);
         return;
       }
       miss(input.trim());
@@ -482,7 +482,7 @@ function Game({
           )}
         </div>
         <p className="-mt-1 rounded-lg bg-ai-soft px-3 py-1.5 text-center text-xs text-ai">
-          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）
+          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。反語は「<b>反語</b>」と打つだけでもOK
         </p>
         <p className="text-center text-[13px] text-muted">
           意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！

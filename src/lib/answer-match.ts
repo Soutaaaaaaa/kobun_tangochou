@@ -354,11 +354,50 @@ export function matchMeans(input: string, means: string[], threshold = THRESHOLD
   return judgeAnswer(input, means, answered, threshold).fresh;
 }
 
+/* ---------- 反語 ---------- */
+/** 反語の意味（《反語》どうして〜か、いや〜ない／どうして…だろうか（いや…ない）） */
+const isHango = (mean: string) => /反語/.test(mean) ? !/疑問/.test(mean) : /[、（]いや/.test(mean);
+/** 反語の意味から「いや〜ない」と〈反語〉を除いたもの（どうして〜か） */
+const HANGO_CORE = new Map<string, string>();
+function hangoCore(mean: string): string {
+  let c = HANGO_CORE.get(mean);
+  if (c === undefined) {
+    c = mean.replace(/〈[^〉]*〉/g, "").replace(/[、（]いや[^）]*）?/, "");
+    if (c.includes("（") && !c.includes("）")) c += "）";
+    HANGO_CORE.set(mean, c);
+  }
+  return c;
+}
+/** 答えのかけらを反語として読む。反語の形でなければ null、「反語」とだけ打ったときは "" */
+function readHango(piece: string): string | null {
+  const c = piece.replace(/[、,，\s]*いや(?!だ).*$/, "").replace(/[のでを（(〈《]*(反語|はんご)[)）〉》]*$/, "");
+  return c === piece ? null : normalize(c) ? c : "";
+}
+
+/* ---------- 同じ言葉の意味 ---------- */
+/** [尊・本][謙・補] のように、本動詞か補助動詞かの印が付いた意味 */
+const VERB_TAG = /^\[[^\]]*[本補]\]/;
+/** 補助動詞の「〜て」は付いていてもいなくても同じ言葉とみる（いらっしゃる・〜ていらっしゃる） */
+const plain = (a: string) => a.replace(/^て(?=.{3})/, "");
 /**
- * 答えを判定する。answered: もう答えた意味の番号（同じ・よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
+ * 意味 a を言い当てた答えが、b も同じ言葉で言い当てているか
+ * （本動詞と補助動詞の「申し上げる」など。打つ言葉では区別できないので、1回でまとめて正解にする）
+ */
+function sameWord(input: string, a: string, b: string): boolean {
+  if (!VERB_TAG.test(a) || !VERB_TAG.test(b)) return false;
+  const la = literalAlternatives(a);
+  const lb = new Set(literalAlternatives(b).map(plain));
+  const hit = la.filter((x) => Math.max(similarity(input, x), ...readingsOf(x).map((r) => similarity(input, r))) >= 0.9);
+  return hit.length ? hit.some((x) => lb.has(plain(x))) : la.every((x) => lb.has(plain(x)));
+}
+
+/**
+ * 答えを判定する。answered: もう答えた意味の番号（よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
  * - fresh: 新しく当たった意味の番号
  * - already: 答え済みの意味にだけ当たったかけらがある
  * - wrong: どの意味にも当たらなかったかけら
+ *
+ * 疑問と反語の両方がある語では、「どうして」は疑問、「反語」「どうして反語」「どうして〜か、いや〜ない」は反語とする
  */
 export function judgeAnswer(
   input: string,
@@ -366,30 +405,71 @@ export function judgeAnswer(
   answered: ReadonlySet<number> = new Set(),
   threshold = THRESHOLD,
 ): { fresh: number[]; already: boolean; wrong: string[] } {
-  const pick = (s: string, taken: ReadonlySet<number>) => {
-    let best = -1;
-    let bestScore = threshold - 1e-9;
+  const best = (sc: (m: string) => number, ok: (i: number) => boolean) => {
+    let at = -1;
+    let top = threshold - 1e-9;
     means.forEach((m, i) => {
-      if (taken.has(i)) return;
-      const sc = meanScore(s, m);
-      if (sc > bestScore) {
-        best = i;
-        bestScore = sc;
+      if (!ok(i)) return;
+      const v = sc(m);
+      if (v > top) {
+        at = i;
+        top = v;
       }
     });
-    return best;
+    return at;
   };
-  const pieces = input.split(/[、,，\s・／/]+/).filter((p) => normalize(p));
-  const list = pieces.length < 2 ? [input] : pieces;
+  const hango = means.map(isHango);
+  const some = hango.includes(true);
+  const both = some && hango.includes(false);
+  const free = (taken: ReadonlySet<number>) => (i: number) => !taken.has(i);
+
+  const pick = (s: string, taken: ReadonlySet<number>): number => {
+    const open = free(taken);
+    if (some) {
+      const c = readHango(s);
+      const of = (i: number) => hango[i] && open(i);
+      if (c === "" && both) return hango.findIndex((_, i) => of(i));
+      if (c) {
+        const i = best((m) => Math.max(meanScore(c, hangoCore(m)), meanScore(s, m)), of);
+        if (i >= 0 || both) return i;
+      }
+      // 「どうしようもない」「どうして〜ない」のように、打ち消しの側だけを答えたとき
+      if (both && /ない$/.test(s)) {
+        const d = s.replace(/[〜~…かも]*ない$/, "");
+        const i = normalize(d).length >= 3 ? best((m) => (meanScore(d, hangoCore(m)) >= 0.9 ? 1 : 0), of) : -1;
+        if (i >= 0) return i;
+      }
+      if (both) {
+        const i = best((m) => meanScore(s, m), (k) => !hango[k] && open(k));
+        // もう答えた疑問の意味をもう一度打っただけなら、反語やほかの意味とはみなさない
+        const j = best((m) => meanScore(s, m), (k) => !hango[k]);
+        if (j >= 0 && (i < 0 || (!open(j) && meanScore(s, means[j]) > meanScore(s, means[i])))) return -1;
+        if (i >= 0) return i;
+      }
+    }
+    return best((m) => meanScore(s, m), open);
+  };
+
+  const pieces: string[] = [];
+  for (const p of input.split(/[、,，\s・／/]+/)) {
+    if (!normalize(p)) continue;
+    // 「どうして〜か、いや〜ない」は、「いや」の前で切らない（「いや、どうしようもない」も）
+    const last = pieces.length - 1;
+    if (some && last >= 0 && (/^いや(?!だ)/.test(p) || /いや$/.test(pieces[last]))) pieces[last] += p;
+    else pieces.push(p);
+  }
   const got = new Set<number>(answered);
   const fresh: number[] = [];
   const wrong: string[] = [];
   let already = false;
-  for (const p of list) {
+  for (const p of pieces.length < 2 && !some ? [input] : pieces) {
     const i = pick(p, got);
     if (i >= 0) {
-      got.add(i);
-      fresh.push(i);
+      const hits = means.map((_, k) => k).filter((k) => k === i || (!got.has(k) && sameWord(p, means[i], means[k])));
+      for (const k of hits) {
+        got.add(k);
+        fresh.push(k);
+      }
     } else {
       // もう当てた意味に合う部分は、まちがいにしない。前に答えた意味なら「答え済み」、
       // 同じ答えの中で同じ意味を言い換えただけ（かわいい、いとしい）なら何もしない
@@ -400,6 +480,9 @@ export function judgeAnswer(
   }
   return { fresh, already, wrong };
 }
+
+/** まだ答えていない反語の意味が残っているか（「反語」と打てばよいことを知らせるため） */
+export const hangoLeft = (means: string[], answered: ReadonlySet<number>) => means.some((m, i) => isHango(m) && !answered.has(i));
 
 /** 調べる用：候補とその使い方 */
 export const alternativeLevels = (mean: string) => [...alts(mean)];
