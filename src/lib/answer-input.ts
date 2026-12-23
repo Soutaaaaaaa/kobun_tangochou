@@ -8,19 +8,19 @@ import { useCallback, useRef, useState } from "react";
  * iPhone では、変換中（下線つき）の文字をプログラムから消しても、キーボードはそれを知らず、
  * 次に打ったときに前の文字ごと入れ直してくる。編集操作で消す・フォーカスを外して戻す・欄を作り直す、
  * のどれでも直らなかった。そこで【変換中は欄に触らない】と決めて、次のようにする。
- * - キーボードの「確定」（または変換候補を選んだとき）で変換が終わったら、合っていればそのまま答えたことにする。
- *   合っていなければ何もしない（文の途中で候補を選んだだけかもしれないので）。Enter か「答える」で答える
+ * - キーボードの「確定」で変換を終えてから、Enter（送信）か「答える」で答える。確定しただけでは何も判定しない
+ *   （合っているときだけ進むようにすると、答える前に、まちがいだとわかってしまう）
  * - 変換中の「答える」ボタンは答えず、「確定」を押すように知らせる
  * - キーボードを閉じるときだけは変換中でも終わらせてよい。欄を新しいもの（key）に替えて、前の文字を残さない
  */
-export function useAnswerInput({ test, answer }: { /** 答えとして合っているか */ test: (text: string) => boolean; answer: (text: string) => void }) {
+export function useAnswerInput(answer: (text: string) => void) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [key, setKey] = useState(0);
   const [composing, setComposing] = useState(false);
   const busy = useRef(false);
-  const latest = useRef({ test, answer });
-  latest.current = { test, answer };
+  const latest = useRef(answer);
+  latest.current = answer;
   /** 答えた直後に、確定された同じ文字が遅れて入ってきたら消すため */
   const sent = useRef<{ text: string; until: number } | null>(null);
   const compose = (on: boolean) => {
@@ -42,7 +42,7 @@ export function useAnswerInput({ test, answer }: { /** 答えとして合って�
     setValue("");
     sent.current = text ? { text, until: Date.now() + 400 } : null;
     focus();
-    latest.current.answer(text);
+    latest.current(text);
     return true;
   }, [focus]);
 
@@ -69,14 +69,7 @@ export function useAnswerInput({ test, answer }: { /** 答えとして合って�
       setValue(v);
     },
     onCompositionStart: () => compose(true),
-    onCompositionEnd: (e: React.CompositionEvent<HTMLInputElement>) => {
-      const el = e.currentTarget;
-      compose(false);
-      // 確定した文字が欄に入りきってから見る。すぐ次を打ちはじめていたら触らない
-      setTimeout(() => {
-        if (el === ref.current && !busy.current && el.value && latest.current.test(el.value)) send();
-      }, 0);
-    },
+    onCompositionEnd: () => compose(false),
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
       e.preventDefault();

@@ -46,12 +46,7 @@ export default function TypePanel({
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
-  const hits = (text: string) => {
-    if (!live || !w || !normalize(text)) return false;
-    const { fresh: hit, wrong } = judgeAnswer(text, w.means, st.found);
-    return hit.length > 0 && !wrong.length;
-  };
-  const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput({ test: hits, answer: (text) => submit(text) });
+  const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));
   // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
   const open = useRef(false);
 
@@ -131,7 +126,7 @@ export default function TypePanel({
     }
   };
   const answer = () => {
-    if (!send()) say("キーボードの「確定」を押してください", true);
+    if (!send()) say("「確定」を押してから答えてください", true);
     requestAnimationFrame(() => open.current && focus());
   };
   const hint = w && homographHint(w);
@@ -182,7 +177,7 @@ export default function TypePanel({
             setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
           }}
           tabIndex={started ? 0 : -1}
-          placeholder="意味を打って確定"
+          placeholder="意味をタイプ"
           aria-label="意味"
           enterKeyHint="send"
           autoComplete="off"
@@ -191,7 +186,7 @@ export default function TypePanel({
         />
         {!shown && (
           <Keep className={`hy-ok ${composing ? "hy-wait-ok" : ""}`} onTap={answer}>
-            {composing ? "確定で攻撃" : "答える"}
+            {composing ? "確定が先" : "答える"}
           </Keep>
         )}
         {note && !shown && (

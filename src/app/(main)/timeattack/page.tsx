@@ -257,14 +257,7 @@ function Game({
   useEffect(() => () => clearTimeout(endTimer.current), []);
   const wrongs = useRef(new Map<number, Wrong>());
   // 入力欄（iPhone の変換中の文字の扱いは answer-input.ts）
-  const { ref: inputRef, bind, composing, focus: keepFocus, send } = useAnswerInput({
-    test: (text) => {
-      if (exploded || ended.current || !normalize(text)) return false;
-      const { fresh, wrong } = judgeAnswer(text, w.means, found);
-      return fresh.length > 0 && !wrong.length;
-    },
-    answer: (text) => submit(text),
-  });
+  const { ref: inputRef, bind, composing, focus: keepFocus, send } = useAnswerInput((text) => submit(text));
 
   const btnRef = useRef<HTMLButtonElement>(null);
   // iPhone はボタンに指が触れた瞬間に入力欄のフォーカスを外す（キーボードが閉じる）。
@@ -277,7 +270,7 @@ function Game({
     return () => b.removeEventListener("touchstart", stop);
   }, []);
   const answer = () => {
-    if (!send()) flash("キーボードの「確定」を押してください", true);
+    if (!send()) flash("「確定」を押してから答えてください", true);
     keepFocus();
     // 画面の書き換えのあとにも、念のためもう一度
     requestAnimationFrame(keepFocus);
@@ -441,7 +434,7 @@ function Game({
               keepFocus();
               setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
             }}
-            placeholder="意味を打って確定"
+            placeholder="意味をタイプ"
             aria-label="意味"
             autoFocus
             autoComplete="off"
@@ -468,7 +461,7 @@ function Game({
             }}
             onClick={answer}
           >
-            {composing ? "確定で答える" : "答える"}
+            {composing ? "確定が先" : "答える"}
           </button>
           {toast && (
             <span
