@@ -56,3 +56,9 @@ export function finishPair(id: string, allRight: boolean) {
   const again = done > 0 && dayKey(new Date(at)) === dayKey();
   put("mix", id, allRight ? [miss, again ? done : done + 1, Date.now()] : [miss + 1, 0, Date.now()]);
 }
+
+/* ---------- 助動詞・敬語ドリル ---------- */
+export function noteGrammar(id: string, ok: boolean) {
+  const [right, wrong] = loadDrill("grammar")[id] ?? [0, 0];
+  put("grammar", id, [right + (ok ? 1 : 0), wrong + (ok ? 0 : 1), ok ? 1 : 0, Date.now()]);
+}
