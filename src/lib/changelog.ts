@@ -6,6 +6,12 @@ export type ChangeEntry = { date: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-24",
+    items: [
+      "百鬼夜行の「タイプ」で、「はじめる」を押しても始まらず、画面の下半分が消えることがある不具合への対策",
+    ],
+  },
+  {
     date: "2026-12-23",
     items: [
       "百鬼夜行の「タイプ」で、学習済みの語ばかり出ていたのを修正（カードと同じく、10語のうち5語を目安にまだ学習していない語が出る）",

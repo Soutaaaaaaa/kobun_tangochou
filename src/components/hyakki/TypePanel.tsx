@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
 import { hangoLeft, judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
@@ -19,6 +20,8 @@ type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: numb
  * タイプで戦うときの、単語・残り時間・入力欄。
  * 答えているあいだは、iPhone でキーボードが閉じないようにフォーカスを外さない。
  * 答えを見せるときはキーボードを閉じ、「次へ」を押したときにまた出す（指で押した流れの中でないと出せない）。
+ * 使わないあいだ（はじめる前・答えを見せているとき）は、入力欄を画面に置かない。ボタンの下に重ねておくと、
+ * iPhone がタップを文字の入力として横取りして、ボタンが反応しなくなる
  */
 export default function TypePanel({
   w, turn, live, shown, started, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
@@ -49,18 +52,40 @@ export default function TypePanel({
   const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));
   // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
   const open = useRef(false);
+  const [away, setAway] = useState(true);
+  /** 入力欄を出して、すぐにキーボードも出す。指で押した流れの中で終わらせるため、待たずに描く */
+  const show = useCallback(
+    (also?: () => void) => {
+      open.current = true;
+      flushSync(() => {
+        setAway(false);
+        also?.();
+      });
+      focus();
+    },
+    [focus],
+  );
+  // 入力欄が消える前にキーボードを閉じる（出たまま消すと、iPhone の画面の下半分が描かれなくなることがある）
+  useLayoutEffect(
+    () => () => {
+      open.current = false;
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (!started || shown) return;
+    if (!started || shown || away) return;
     open.current = true;
     focus();
     const t = setTimeout(focus, 50);
     return () => clearTimeout(t);
-  }, [started, turn, shown, focus]);
+  }, [started, turn, shown, away, focus]);
 
   const shut = useCallback(() => {
     open.current = false;
     close();
+    setAway(true);
   }, [close]);
   const fail = useCallback(() => {
     // 攻撃しているあいだに触れたときは、何もしない
@@ -71,9 +96,8 @@ export default function TypePanel({
     onFail();
   }, [live, el, shut, onFail]);
   const go = (ok: boolean) => {
-    if (!onNext(ok) || !more(ok)) return;
-    open.current = true;
-    focus();
+    const again = more(ok);
+    if (onNext(ok) && again) show();
   };
   useImperativeHandle(nextRef, () => go);
 
@@ -169,22 +193,21 @@ export default function TypePanel({
         </>
       )}
       <div className="hy-typein">
-        <input
+        {!away && <input
           key={key}
           {...bind}
           onBlur={(e) => {
             if (!open.current || e.relatedTarget) return;
             setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
           }}
-          tabIndex={started ? 0 : -1}
           placeholder="意味をタイプ"
           aria-label="意味"
           enterKeyHint="send"
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
-        />
-        {!shown && (
+        />}
+        {!shown && !away && (
           <Keep className={`hy-ok ${composing ? "hy-wait-ok" : ""}`} onTap={answer}>
             {composing ? "確定が先" : "答える"}
           </Keep>
@@ -197,12 +220,7 @@ export default function TypePanel({
         {!started && (
           <button
             className="hy-big hy-start"
-            onClick={() => {
-              // 指で押した流れの中でフォーカスしないと、iPhone ではキーボードが出ない
-              open.current = true;
-              focus();
-              onStart();
-            }}
+            onClick={() => show(onStart)}
           >
             はじめる<small>意味をタイプして攻撃</small>
           </button>
