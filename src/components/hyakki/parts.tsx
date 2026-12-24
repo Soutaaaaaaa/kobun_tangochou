@@ -1,7 +1,7 @@
 "use client";
 
-import { memo } from "react";
-import { TYPE_BOOST, VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
+import { memo, useCallback, useRef } from "react";
+import { ONCE_BOOST, TYPE_BOOST, VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { ITEM_ART, variantArt } from "./art3";
@@ -25,16 +25,31 @@ export function RankBar({ progress }: { progress: ProgressMap }) {
 
 /** 戦い方の切り替え（カード／タイプ） */
 export function ModeSwitch() {
-  const [{ hyakkiType }, set] = useSettings();
+  const [{ hyakkiType, hyakkiOnce }, set] = useSettings();
   return (
+    <div className="hy-modes">
     <div className="hy-tabs hy-mode" role="group" aria-label="戦い方">
       <button aria-pressed={!hyakkiType} onClick={() => set({ hyakkiType: false })}>
         カード
       </button>
       <button aria-pressed={hyakkiType} onClick={() => set({ hyakkiType: true })}>
-        タイプ<small>攻撃{TYPE_BOOST}倍</small>
+        タイプ<small>攻撃{hyakkiOnce ? ONCE_BOOST : TYPE_BOOST}倍</small>
       </button>
     </div>
+      {hyakkiType && <OnceSwitch />}
+    </div>
+  );
+}
+
+/** 一発勝負の切り替え（タイプのときだけ使う） */
+export function OnceSwitch() {
+  const [{ hyakkiOnce }, set] = useSettings();
+  return (
+    <button className="hy-once" role="switch" aria-checked={hyakkiOnce} onClick={() => set({ hyakkiOnce: !hyakkiOnce })}>
+      <i aria-hidden="true" />
+      <b>一発勝負</b>
+      <span>1回まちがえたら「まだ」{!hyakkiOnce && `。攻撃${ONCE_BOOST}倍`}</span>
+    </button>
   );
 }
 
@@ -53,9 +68,41 @@ export function Sheet({ title, right, onClose, children }: { title: string; righ
   );
 }
 
+/** 覚醒した武器の後ろに出す光 */
+const AURA = `<g class="hy-aura">${Array.from({ length: 12 }, (_, k) => `<path transform="rotate(${k * 30} 60 60)" d="M56 26L60 ${k % 2 ? -4 : 6} 64 26Z" fill="${k % 2 ? "#ffe08a" : "#ff7a4d"}"/>`).join("")}<circle cx="60" cy="60" r="40" fill="#ff7a4d" opacity=".28"/></g>`;
 /** 武器・宝物の絵。v＝1は金、2はダイヤの版 */
-export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark }: { id: ItemId; v?: Variant; dark?: boolean }) {
+export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up }: { id: ItemId; v?: Variant; dark?: boolean; up?: boolean }) {
   const art = v && !dark ? variantArt(ITEM_ART[id], v) : ITEM_ART[id];
-  return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
+  return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: up && !dark ? AURA + art : art }} />;
 });
 export const VBadge = ({ v }: { v: Variant }) => (v ? <em className={`hy-v hy-v${v}`}>{VARIANTS[v].name}</em> : null);
+
+/** 押しても入力欄のフォーカスが外れない（キーボードが閉じない）ボタン。使えないときも、フォーカスを外さないために disabled にはしない */
+export function Keep({ onTap, className, disabled, children }: { onTap: () => void; className: string; disabled?: boolean; children: React.ReactNode }) {
+  const node = useRef<HTMLButtonElement | null>(null);
+  // React の onTouchStart は preventDefault できないので、ここで直接止める
+  const ref = useCallback((b: HTMLButtonElement | null) => {
+    node.current?.removeEventListener("touchstart", stop);
+    node.current = b;
+    b?.addEventListener("touchstart", stop, { passive: false });
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={className}
+      aria-disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onTouchEnd={(e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        const r = e.currentTarget.getBoundingClientRect();
+        if (t && t.clientX > r.left - 8 && t.clientX < r.right + 8 && t.clientY > r.top - 8 && t.clientY < r.bottom + 8 && !disabled) onTap();
+      }}
+      onClick={() => !disabled && onTap()}
+    >
+      {children}
+    </button>
+  );
+}
+const stop = (e: Event) => e.preventDefault();

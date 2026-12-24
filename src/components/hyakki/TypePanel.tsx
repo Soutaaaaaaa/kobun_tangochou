@@ -5,14 +5,16 @@ import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
 import { hangoLeft, judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
+import { WIND } from "@/lib/hyakki-data";
 import { CIRC, homographHint, splitMean, type Word } from "@/lib/words";
+import { Keep } from "./parts";
 
 /** 1語の持ち時間（秒）・言えた・まちがえたときの増減。タイムアタックの「普通」と同じ */
 const BASE = 30;
 const PER_MEAN = 12;
 const BONUS = 6;
 const PENALTY = 3;
-const limitOf = (w?: Word) => BASE + PER_MEAN * Math.max(0, (w?.means.length ?? 1) - 1);
+const limitOf = (w?: Word, rush = false) => (BASE + PER_MEAN * Math.max(0, (w?.means.length ?? 1) - 1)) * (rush ? WIND.rate : 1);
 
 type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: number; missed: boolean };
 
@@ -24,7 +26,7 @@ type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: numb
  * iPhone がタップを文字の入力として横取りして、ボタンが反応しなくなる
  */
 export default function TypePanel({
-  w, turn, live, shown, started, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
+  w, turn, live, shown, once, rush, hush, started, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
 }: {
   w?: Word;
   /** 札が変わるたびに変わる名前 */
@@ -33,6 +35,12 @@ export default function TypePanel({
   live: boolean;
   /** 答えを見せているとき */
   shown: boolean;
+  /** 一発勝負：1回まちがえたら、そこで終わり */
+  once: boolean;
+  /** 持ち時間が短い札（天狗のつむじ風） */
+  rush: boolean;
+  /** 狐に問われているあいだ。欄は残したまま、使えなくする */
+  hush: boolean;
   started: boolean;
   paperRef: React.RefObject<HTMLDivElement | null>;
   /** 札を払ったときなど、外から次へ進めるため */
@@ -45,7 +53,7 @@ export default function TypePanel({
   /** この語を ok で終えたあと、まだ次の語があるか */
   more: (ok: boolean) => boolean;
 }) {
-  const fresh = (): Turn => ({ turn, found: new Set(), left: limitOf(w), full: limitOf(w), missed: false });
+  const fresh = (): Turn => ({ turn, found: new Set(), left: limitOf(w, rush), full: limitOf(w, rush), missed: false });
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
@@ -137,6 +145,11 @@ export default function TypePanel({
     }
     const left = Math.max(0, st.left + BONUS * hit.length - lost);
     setSt({ ...st, found, left, full: Math.max(st.full, left), missed: st.missed || lost > 0 });
+    if (once && lost) {
+      buzz(60);
+      shut();
+      return onFail();
+    }
     if (hit.length) {
       buzz(15);
       say(`あと${w.means.length - found.size}つ`, true);
@@ -156,7 +169,7 @@ export default function TypePanel({
   const hint = w && homographHint(w);
 
   return (
-    <div className={`hy-type ${shown ? "hy-shown" : ""}`}>
+    <div className={`hy-type ${shown ? "hy-shown" : ""} ${hush ? "hy-hush" : ""}`}>
       {!shown && w && (
         <>
           <div key={turn} ref={paperRef} className="hy-paper">
@@ -241,32 +254,3 @@ export default function TypePanel({
     </div>
   );
 }
-
-/** 押しても入力欄のフォーカスが外れない（キーボードが閉じない）ボタン */
-function Keep({ onTap, className, children }: { onTap: () => void; className: string; children: React.ReactNode }) {
-  const node = useRef<HTMLButtonElement | null>(null);
-  // React の onTouchStart は preventDefault できないので、ここで直接止める
-  const ref = useCallback((b: HTMLButtonElement | null) => {
-    node.current?.removeEventListener("touchstart", stop);
-    node.current = b;
-    b?.addEventListener("touchstart", stop, { passive: false });
-  }, []);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={className}
-      onMouseDown={(e) => e.preventDefault()}
-      onTouchEnd={(e) => {
-        e.preventDefault();
-        const t = e.changedTouches[0];
-        const r = e.currentTarget.getBoundingClientRect();
-        if (t && t.clientX > r.left - 8 && t.clientX < r.right + 8 && t.clientY > r.top - 8 && t.clientY < r.bottom + 8) onTap();
-      }}
-      onClick={onTap}
-    >
-      {children}
-    </button>
-  );
-}
-const stop = (e: Event) => e.preventDefault();

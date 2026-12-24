@@ -3,7 +3,7 @@
  * 月を背にした影絵。形だけで何の妖怪かわかるようにし、顔は光る目だけにする（口・ほお・まゆ・黒目・模様の色は描かない）。
  * かわいくも気味悪くもしない。左右対称の部分は左半分だけ描き、mirror で右側も出す。クラス hy-… の動きは hyakki.css
  */
-import type { BossId, YokaiId } from "@/lib/hyakki-save";
+import type { FoeId } from "@/lib/hyakki-data";
 
 const mirror = (s: string) => `${s}<g transform="translate(390 0) scale(-1 1)">${s}</g>`;
 /** 影の色と、重なりを見分けるための細いふち */
@@ -82,5 +82,37 @@ const head = (x: number, y: number, s: number, r: number, i: number) => {
 };
 const orochi = `<g>${head(195, 78, 0.8, 0, 4)}${head(108, 112, 0.74, -10, 2)}${head(282, 112, 0.74, 10, 3)}${head(46, 186, 0.7, -14, 0)}${head(344, 186, 0.7, 14, 1)}${head(104, 252, 0.84, -8, 5)}${head(286, 252, 0.84, 8, 6)}${head(195, 206, 1.15, 0, 7)}</g>`;
 
-const ART = { kitsune, nekomata, oni, tsuchigumo, tengu, nue, shuten, orochi };
-export const FOE_ART = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, DEF + v])) as Record<YokaiId | BossId, string>;
+/* ---------- 大妖怪・大百足：山を巻くように身をくねらせる ---------- */
+/** 胴の通り道（下から頭へ）。節ごとに脚を出す */
+const MUKADE = [[104, 452], [148, 402], [204, 370], [262, 344], [300, 306], [294, 262], [244, 240], [186, 234], [128, 216], [94, 176], [104, 130], [146, 98]];
+const mukade = (() => {
+  const seg = MUKADE.map(([x, y], i) => {
+    const [px, py] = MUKADE[Math.max(0, i - 1)];
+    const [nx, ny] = MUKADE[Math.min(MUKADE.length - 1, i + 1)];
+    return { x, y, a: (Math.atan2(ny - py, nx - px) * 180) / Math.PI };
+  });
+  const feet = seg.map(({ x, y, a }) => `<g transform="translate(${x} ${y}) rotate(${a.toFixed(0)})">${[-13, 13].map((d) => `<path d="M${d} 20Q${d - 4} 40 ${d - 16} 50M${d} -20Q${d - 4} -40 ${d - 16} -50" fill="none" stroke="url(#hyRim)" stroke-width="8" stroke-linecap="round"/><path d="M${d} 20Q${d - 4} 40 ${d - 16} 50M${d} -20Q${d - 4} -40 ${d - 16} -50" fill="none" stroke="url(#hyInk)" stroke-width="5" stroke-linecap="round"/>`).join("")}</g>`);
+  const body = seg.map(({ x, y, a }) => `<rect x="-33" y="-25" width="66" height="50" rx="20" transform="translate(${x} ${y}) rotate(${a.toFixed(0)})" fill="url(#hyInk)" stroke="url(#hyRim)" stroke-width="2"/>`);
+  return `<g>${feet.join("")}${body.join("")}<g class="hy-neck" style="transform-origin:146px 98px">${limb("M222 92C250 70 270 70 290 82M218 124C246 128 262 142 270 164", 5)}
+${shape("M150 74C176 60 212 66 226 92 232 104 230 120 222 130 206 146 172 146 152 128 138 112 136 86 150 74Z")}<g transform="rotate(10 196 102)">${eye(196, 100, 0.95)}</g></g></g>`;
+})();
+
+/* ---------- 大妖怪・道成寺の大蛇：鐘に巻きつく ---------- */
+const dojoji = `<g>${shape("M195 150C150 150 132 184 128 232 124 296 116 340 102 372H288C274 340 266 296 262 232 258 184 240 150 195 150Z")}${shape("M182 152C176 132 184 122 195 122 206 122 214 132 208 152Z")}${line("M130 214H260M124 262H266M112 344H278M170 214V344M220 214V344")}
+${limb("M60 392C140 404 286 392 310 344 326 306 270 296 200 304 128 312 80 288 100 250 118 218 196 236 252 226 312 214 312 168 288 138", 30)}
+<g class="hy-neck" style="transform-origin:288px 150px">${shape("M282 46C306 50 322 72 320 98 318 120 306 138 288 146 268 146 250 132 242 112 236 88 246 60 282 46Z")}${line("M288 48C318 60 344 92 348 134M282 46C306 50 330 70 338 100M272 50C252 58 236 74 230 96", 3)}<g transform="rotate(-6 280 100)">${eye(262, 98, 0.8)}<g transform="translate(566 0) scale(-1 1)">${eye(264, 98, 0.8)}</g></g></g></g>`;
+
+/* ---------- 大妖怪・牛鬼：牛の角と、岩のような肩 ---------- */
+const ushioni = `<g>${shape("M195 190C140 176 82 196 58 246 40 290 38 348 46 404H344C352 348 350 290 332 246 308 196 250 176 195 190Z")}${mirror(line("M74 262Q92 246 114 244M62 300Q84 280 110 280M58 340Q80 322 104 324", 5) + line("M118 404C116 376 122 350 134 330"))}
+${mirror(shape("M160 142C124 140 88 120 80 72 74 52 84 36 98 34 94 76 124 104 170 112Z") + shape("M150 164C128 158 108 164 98 180 114 194 136 194 154 186Z"))}
+${shape("M195 116C168 114 148 128 146 156 146 190 156 214 162 238 166 262 180 276 195 276 210 276 224 262 228 238 234 214 244 190 244 156 242 128 222 114 195 116Z")}${line("M176 250Q182 242 188 248M214 250Q208 242 202 248M195 118V146M184 118L188 140M206 118L202 140")}
+${eyes(26, 180)}</g>`;
+
+/* ---------- 百話目・青行灯：行灯の光の中に立つ ---------- */
+const andon = `<g><circle cx="195" cy="236" r="150" fill="#5fd0ff" opacity=".16"/>
+${shape("M195 120C158 120 140 150 142 186 136 236 118 268 108 300 100 338 98 374 98 404H292C292 374 290 338 282 300 272 268 254 236 248 186 250 150 232 120 195 120Z")}${mirror(shape("M174 128C162 108 158 86 164 62 172 86 182 104 190 122Z"))}
+${line("M160 190C150 238 142 290 138 404M230 190C240 238 248 290 252 404M172 262L206 330 202 404M218 262L206 330")}${shape("M195 146C172 146 164 164 166 188 168 212 182 230 195 234 208 230 222 212 224 188 226 164 218 146 195 146Z")}${eyes(16, 190, 0.72)}
+<g transform="translate(284 300)"><path d="M-26-40H26L32 40H-32Z" fill="#9fe6ff" opacity=".92"/><path d="M-26-40H26L32 40H-32ZM0-40V40M-29 0H29M-34 44H34M-20-40L-14-54H14L20-40" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></g></g>`;
+
+const ART = { kitsune, nekomata, oni, tsuchigumo, tengu, nue, shuten, orochi, mukade, dojoji, ushioni, andon };
+export const FOE_ART = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, DEF + v])) as Record<FoeId, string>;

@@ -1,12 +1,12 @@
 "use client";
 
 import { memo } from "react";
-import type { BossId, YokaiId } from "@/lib/hyakki-save";
+import type { FoeId } from "@/lib/hyakki-data";
 import "./hyakki.css";
 import { CITY, DEFS, SKY } from "./art";
 import { FOE_ART } from "./foes";
 
-export type FoeId = YokaiId | BossId;
+
 
 export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
