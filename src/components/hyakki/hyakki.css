@@ -105,9 +105,11 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-ougi i.hy-lit { background: #ffce3a; }
 .hy-ougi.hy-full { background: #ffce3a; color: #2b1238; box-shadow: 0 0 20px rgba(255, 206, 58, .55); }
 .hy-slot > .hy-ougi { position: absolute; right: 0; bottom: 10px; z-index: 4; min-width: 84px; height: 48px; padding: 0 10px; }
-.hy-notes { position: absolute; left: -4px; top: 8px; z-index: 3; display: grid; justify-items: start; gap: 4px; max-width: 74%; pointer-events: none; font-size: 13px; font-weight: 700; line-height: 22px; }
+.hy-notes { position: absolute; left: -4px; top: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px; max-width: 74%; pointer-events: none; font-size: 13px; font-weight: 700; line-height: 22px; }
 .hy-notes span { padding: 0 10px; border-radius: 11px; background: rgba(14, 6, 28, .68); }
 .hy-notes .hy-sharp { background: #ffce3a; color: #2b1238; }
+.hy-notes .hy-edge { background: #ffd9a0; color: #2b1238; }
+.hy-kata { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 6px; background: rgba(255, 217, 160, .2); color: #ffd9a0; }
 .hy-notes .hy-wind { background: #35e0d0; color: #06262b; }
 .hy-notes .hy-ghost { background: #cfd4ff; color: #1b1a4a; }
 .hy-riddle { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 6; padding: 14px 16px 16px; border-radius: 14px; background: #fffafa; color: #1b1226; text-align: center; animation: hy-pop .3s; }

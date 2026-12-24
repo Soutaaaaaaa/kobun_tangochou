@@ -41,24 +41,37 @@ export const WIND = { sec: 5, rate: 0.6 };
 
 /* ---------- 奥義：正解5回で気がたまり、好きなときに出せる ---------- */
 export const KI = 5;
-type Kind = "ichi" | "yumi" | "mamori" | "ran";
-export type Ougi = { name: string; mul: number; sure: boolean; keep: boolean; left: number; text: string };
+type Kind = "ichi" | "tame" | "yumi" | "mamori" | "ran" | "sue" | "ren" | "tama" | "iyashi";
+/**
+ * mul＝攻撃の倍率、crit＝会心のときだけの倍率、sure＝必ず会心、keep＝連が切れない、gem＝正解ごとの霊玉、left＝あと何回か。
+ * now＝出したその場でも効くもの（連が増える・連を守る回数が増える）
+ */
+export type Ougi = { name: string; mul: number; crit: number; sure: boolean; keep: boolean; gem: number; left: number; now: { combo?: number; guard?: number } | null; text: string };
+/** 「戦いの終わりまで」の奥義の left */
+export const TO_END = 999;
 const OUGI: Record<WeaponId, [string, Kind]> = {
-  yumi: ["追儺の矢", "yumi"], kuwa: ["四方の矢", "yumi"], yoshitsune: ["弓流し", "yumi"], yoichi: ["扇の的", "ichi"], raijodo: ["鵺落とし", "yumi"],
-  higekiri: ["鬼の腕", "ichi"], kogitsune: ["狐火", "ran"], onimaru: ["夢斬り", "ichi"], kogarasu: ["烏羽", "ran"], shishio: ["獅子吼", "mamori"],
-  hizamaru: ["蜘蛛切", "ichi"], dojigiri: ["大江山", "ichi"], kusanagi: ["草薙ぎ", "ran"], uzuchi: ["魔よけ", "mamori"], iwatoshi: ["薙ぎ払い", "ran"],
-  nukemaru: ["ひとり抜き", "mamori"], juzumaru: ["念珠", "mamori"], odenta: ["病ばらい", "mamori"], mikazuki: ["三日月", "ran"], futsu: ["神の目ざめ", "mamori"],
-  ohabari: ["火神斬り", "ichi"], nuboko: ["国生み", "yumi"],
+  yumi: ["追儺の矢", "yumi"], kuwa: ["四方の矢", "yumi"], yoshitsune: ["八艘飛び", "ren"], yoichi: ["扇の的", "ichi"], raijodo: ["鵺落とし", "tame"],
+  higekiri: ["鬼の腕", "tame"], kogitsune: ["狐火", "ran"], onimaru: ["夢斬り", "ichi"], kogarasu: ["烏羽", "tama"], shishio: ["獅子吼", "ran"],
+  hizamaru: ["蜘蛛切", "mamori"], dojigiri: ["大江山", "ichi"], kusanagi: ["草薙ぎ", "sue"], uzuchi: ["魔よけ", "mamori"], iwatoshi: ["薙ぎ払い", "ran"],
+  nukemaru: ["ひとり抜き", "ichi"], juzumaru: ["念珠", "sue"], odenta: ["病ばらい", "iyashi"], mikazuki: ["月の光", "yumi"], futsu: ["神の目ざめ", "ran"],
+  ohabari: ["火神斬り", "tame"], nuboko: ["国生み", "sue"],
 };
 /** up＝覚醒した武器は、奥義も強くなる */
 export function ougiOf(id: WeaponId, up: boolean): Ougi {
   const [name, k] = OUGI[id];
   const u = up ? 1 : 0;
-  const base = { name, mul: 1, sure: false, keep: false };
-  if (k === "ichi") return { ...base, mul: 3 + u, left: 1, text: `次の一撃が${3 + u}倍` };
-  if (k === "yumi") return { ...base, sure: true, left: 3 + u, text: `次の${3 + u}回は必ず会心` };
-  if (k === "ran") return { ...base, mul: 2, left: 2 + u, text: `次の${2 + u}回が2倍` };
-  return { ...base, mul: 1.5, keep: true, left: 3 + u, text: `次の${3 + u}語は攻撃1.5倍で、連が切れない` };
+  const base = { name, mul: 1, crit: 1, sure: false, keep: false, gem: 0, left: 0, now: null };
+  switch (k) {
+    case "ichi": return { ...base, mul: 3 + u, left: 1, text: `次の一撃が${3 + u}倍` };
+    case "tame": return { ...base, crit: 2.5 + u, left: 1, text: `力をため、次の会心がさらに${2.5 + u}倍` };
+    case "yumi": return { ...base, sure: true, left: 3 + u, text: `次の${3 + u}回は必ず会心` };
+    case "ran": return { ...base, mul: 2, left: 2 + u, text: `次の${2 + u}回が2倍` };
+    case "sue": return { ...base, mul: up ? 1.5 : 1.35, left: TO_END, text: `戦いの終わりまで攻撃${up ? 1.5 : 1.35}倍` };
+    case "ren": return { ...base, mul: 2, left: 1, now: { combo: 3 + 2 * u }, text: `その場で${3 + 2 * u}連ふえ、次の一撃が2倍` };
+    case "tama": return { ...base, mul: 1.5, gem: 4 + 2 * u, left: 3, text: `次の3回は攻撃1.5倍で、正解ごとに霊玉+${4 + 2 * u}` };
+    case "iyashi": return { ...base, mul: 2.5, left: 1, now: { guard: 1 + u }, text: `次の一撃が2.5倍。「まだ」でも連が切れない回数が${1 + u}回ふえる` };
+    default: return { ...base, mul: 1.5, keep: true, left: 3 + u, text: `次の${3 + u}語は攻撃1.5倍で、連が切れない` };
+  }
 }
 
 /* ---------- そろえる組：全部持っているだけで力が付く ---------- */

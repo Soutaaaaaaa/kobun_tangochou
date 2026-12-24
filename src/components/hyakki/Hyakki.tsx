@@ -292,6 +292,7 @@ function Arms({ onClose }: { onClose: () => void }) {
                   </p>
                   {good(id) && <p className="hy-good">今の妖怪（{foe.name}）の弱点</p>}
                   <p>
+                    <b className="hy-kata">{w.kata}</b>
                     <b>{w.power}{up && `。会心の倍率+${AWAKE.crit}`}</b>
                   </p>
                   <p>
