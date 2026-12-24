@@ -1,6 +1,6 @@
 "use client";
 
-import { STYLES, type Bent, type Blow, type Look, type WeaponId } from "@/lib/hyakki";
+import type { Bent, Blow, Look } from "@/lib/hyakki";
 
 /** 武器の得意の印（5種類）。装備を選ぶ画面だけで使う */
 const MARKS: Record<Bent, string> = {
@@ -17,8 +17,6 @@ export function Mark({ bent }: { bent: Bent }) {
     </svg>
   );
 }
-const BENTS = Object.keys(STYLES) as Bent[];
-export const bentOf = (id: WeaponId) => BENTS.find((b) => STYLES[b].ids.includes(id))!;
 
 /** 1戦の1枚ごとのダメージ。now を渡すと、今の装備を後ろにうすく出す */
 export function Bars({ look, now }: { look: Look; now?: Look }) {
@@ -54,13 +52,14 @@ export function BarKey({ ghost }: { ghost?: boolean }) {
   );
 }
 
-/** 今の装備との差。同じ所までは紫、増える分は緑、減る分は赤 */
-export function Diff({ label, now, then }: { label: string; now: number; then: number }) {
+/** 今の装備との差。同じところまでは紫、増える分は緑、減る分は赤 */
+export function Diff({ label, now, then, top: top0 = 1 }: { label?: string; now: number; then: number; top?: number }) {
   const d = then - now;
-  const top = Math.max(1, now, then);
+  // top＝いくつか並べるときの、いちばん大きい数（同じものさしで比べられるように）
+  const top = Math.max(1, top0, now, then);
   return (
     <div className="hy-diff">
-      <span>{label}</span>
+      {label && <span>{label}</span>}
       <div aria-hidden="true">
         <i style={{ width: `${(Math.max(0, Math.min(now, then)) / top) * 100}%` }} />
         {d !== 0 && <i className={d > 0 ? "hy-plus" : "hy-minus"} style={{ width: `${(Math.abs(d) / top) * 100}%` }} />}
