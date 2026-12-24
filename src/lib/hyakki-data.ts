@@ -121,6 +121,27 @@ export const DUOS: Duo[] = [
 ];
 export const duoText = (d: Duo) => [`${DUO_AT}連で、${d.mul}倍の会心`, d.guard && `連が切れない回数+${d.guard}`, d.ki && `気+${d.ki}`, d.gem && `霊玉+${d.gem}`].filter(Boolean).join("、");
 
+/* ---------- 助動詞の護符：助動詞・敬語ドリルの1種類を全部正解するともらえる。身につけるのは1枚 ---------- */
+/** id はドリルの種類（grammar.ts の TOPICS）と同じ。when・v・n は一覧で大きく見せる言葉、mean は元になった意味 */
+export type Charm = { id: string; name: string; mean: string; when: string; v: string; n: string; text: string; power?: Power };
+export const CHARMS: Charm[] = [
+  { id: "ru", name: "る", mean: "自発「ひとりでに〜する」", when: "連が切れても", v: "2連", n: "残る", text: "「まだ」で連が切れても、ひとりでに2連までは残る" },
+  { id: "su", name: "す", mean: "使役「〜させる」", when: "2本目の武器に", v: "半分", n: "攻撃を足す", text: "2本目の武器にも戦わせる。その攻撃の半分を足す" },
+  { id: "mu", name: "む", mean: "意志「〜しよう」", when: "最初の3枚", v: "必ず", n: "会心", text: "最初の3枚は必ず会心", power: { first: 3 } },
+  { id: "beshi", name: "べし", mean: "当然「〜するはずだ」", when: "4枚目ごと", v: "1.5倍", n: "必ず会心", text: "4枚目ごとに必ず会心で、さらに1.5倍" },
+  { id: "tsunu", name: "つ", mean: "完了「〜てしまう」", when: "最後の1枚", v: "3倍", n: "攻撃", text: "最後の1枚が3倍" },
+  { id: "keri", name: "けり", mean: "過去「〜た」", when: "前にまちがえた語", v: "1.5倍", n: "攻撃", text: "前にまちがえたことのある語に1.5倍" },
+  { id: "suiryo", name: "らむ", mean: "推量「〜ているだろう」", when: "まだ覚えていない語", v: "1.5倍", n: "攻撃", text: "まだ覚えていない語に正解すると1.5倍" },
+  { id: "nari", name: "なり", mean: "断定「〜である」", when: "すばやく答えると", v: "1.3倍", n: "攻撃", text: "迷わず答えると1.3倍（カードは4秒でめくる、タイプは意味1つ10秒まで）" },
+  { id: "ni", name: "に", mean: "接続「〜ので」「〜と」", when: "連が続くほど", v: "+50%", n: "攻撃 最大", text: "1連ごとに攻撃+5%（10連まで）" },
+  { id: "nu", name: "ず", mean: "打消「〜ない」", when: "妖怪のしかけ", v: "無効", n: "攻撃が下がらない", text: "妖怪のしかけで攻撃が下がらない" },
+  { id: "namu", name: "なむ", mean: "願望「〜てほしい」", when: "戦いのあと", v: "+15", n: "霊玉", text: "戦いのあと霊玉+15", power: { gem: 15 } },
+  { id: "ruri", name: "り", mean: "存続「〜ている」", when: "「まだ」でも", v: "2回", n: "連を守る", text: "「まだ」でも2回は連が切れない", power: { guard: 2 } },
+  { id: "shi", name: "し", mean: "強意「し」", when: "会心が出ると", v: "+0.6倍", n: "会心", text: "会心の倍率+0.6", power: { crit: 0.6 } },
+  { id: "shurui", name: "敬", mean: "敬語の種類", when: "強敵・大妖怪・百物語", v: "1.4倍", n: "攻撃", text: "強敵・大妖怪・百物語の相手に1.4倍" },
+  { id: "houkou", name: "奉", mean: "敬意の方向", when: "「まだ」を取り返すと", v: "+1.5倍", n: "攻撃", text: "「まだ」の語を取り返すときの倍率+1.5", power: { back: 1.5 } },
+];
+
 /* ---------- 物語のおみくじ：3日ごとに入れかわる ---------- */
 export type Tale = { id: string; name: string; ids: ItemId[]; text: string };
 export const TALE_DAYS = 3;

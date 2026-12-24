@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
@@ -13,9 +14,13 @@ import { DWELL } from "@/lib/hyakki-save";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
+import { CharmBar } from "./Charm";
 import { BarKey, Bars, Diff, Mark } from "./Gauge";
+import { Row } from "./Row";
 import { ItemIcon, Sheet, VBadge } from "./parts";
 
+// ドリルの問題を読み込むので、開いたときだけ
+const Charms = dynamic(() => import("./Charms"), { ssr: false, loading: () => <p className="hy-none">読み込み中</p> });
 const nameOf = (id: ItemId) => (isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name);
 
 /** 今の持ち物・相手・戦い方で、1戦の目安とおすすめの装備を出す。計算は画面を出したあとにする */
@@ -127,7 +132,7 @@ function Four({ gear, s, pick, onPick }: { gear: Gear; s: ReturnType<typeof useH
   );
 }
 
-const TABS = [["r", "おすすめ"], ["w", "武器"], ["t", "宝物"], ["s", "組と技"]] as const;
+const TABS = [["r", "おすすめ"], ["w", "武器"], ["t", "宝物"], ["f", "護符"], ["s", "組と技"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** 装備：相手を選ぶと、1戦の目安とおすすめが出る */
@@ -148,7 +153,7 @@ export default function Arms({ onClose }: { onClose: () => void }) {
     ...(raidNow(s, dayKey()).dead ? [] : [["raid", "大妖怪"] as [FoeKind, string]]),
     ...BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from).map((b) => [b, BOSSES[b].name] as [FoeKind, string]),
   ];
-  const owned = { w: WEAPON_IDS.filter((id) => s.lv[id] > 0).length, t: TREASURE_IDS.filter((id) => s.tr[id] > 0).length };
+  const owned = { f: s.ch.length, w: WEAPON_IDS.filter((id) => s.lv[id] > 0).length, t: TREASURE_IDS.filter((id) => s.tr[id] > 0).length };
   return (
     <Sheet title="装備" right={<b>霊玉 {gems}</b>} onClose={onClose}>
       <div className="hy-chipset" role="group" aria-label="戦う相手">
@@ -173,6 +178,14 @@ export default function Arms({ onClose }: { onClose: () => void }) {
             requestAnimationFrame(() => lists.current?.scrollIntoView({ block: "start" }));
           }}
         />
+        <CharmBar
+          s={s}
+          on={tab === "f"}
+          onPick={() => {
+            setTab("f");
+            requestAnimationFrame(() => lists.current?.scrollIntoView({ block: "start" }));
+          }}
+        />
         {kit.met && kit.duo && (
           <p className="hy-good">
             相棒の技「{kit.duo.name}」　{duoText(kit.duo)}
@@ -184,7 +197,7 @@ export default function Arms({ onClose }: { onClose: () => void }) {
           <BarKey />
           <p className="hy-src">すき間の右は、「まだ」にした語を取り返したとき</p>
           <p className="hy-src">
-            攻撃 {kit.atk}（武器と宝物{kit.plain}、蔵の力+{kit.store}%{kit.set > 0 && `、組+${kit.set}%`}）
+            攻撃 {kit.atk}（武器と宝物{kit.fu === "su" ? "と「す」の護符" : ""}{kit.plain}、蔵の力+{kit.store}%{kit.set > 0 && `、組+${kit.set}%`}）
           </p>
         </details>
       </div>
@@ -215,6 +228,7 @@ export default function Arms({ onClose }: { onClose: () => void }) {
         </>
       )}
       {tab === "t" && <Treasures key={kind} now={now} s={s} foe={foe} st={st} wear={wear} />}
+      {tab === "f" && <Charms key={kind} now={now} s={s} foe={foe} st={st} />}
       {tab === "s" && <Sets s={s} />}
     </Sheet>
   );
@@ -297,39 +311,21 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
 }
 
 const BENTS = Object.keys(STYLES) as Bent[];
-/** 一覧の1つ：絵・いつ効くか・どれだけ効くか・今の装備との差。押すと、くわしい説明とボタンが開く */
-function Item({ id, s, now, then, top, note, weak, open, onOpen, children }: {
-  id: ItemId; now: number; then: number; top: number; note?: string; weak?: boolean; open: boolean; onOpen: () => void; children: React.ReactNode;
-} & Pick<Ctx, "s">) {
-  const e = gistOf(s, id);
+function Item({ id, s, weak, ...rest }: { id: ItemId; weak?: boolean } & Pick<Ctx, "s"> & Omit<React.ComponentProps<typeof Row>, "icon" | "name" | "e" | "extra">) {
   const v = vrOf(s, id);
   return (
-    <li className={note ? "hy-on" : ""}>
-      <button className="hy-it" aria-expanded={open} onClick={onOpen}>
-        <ItemIcon id={id} v={v} up={isWeapon(id) && awake(s, id)} />
-        <span className="hy-it-main">
-          <b className="hy-brush">
-            {isWeapon(id) ? weaponName(s, id) : nameOf(id)}
-            <VBadge v={v} />
-          </b>
-          <span>{e.when}</span>
-        </span>
-        <span className="hy-it-eff">
-          <b>{e.v}</b>
-          <span>{e.n}</span>
-        </span>
-        <span className="hy-it-gain">
-          <Diff now={now} then={then} top={top} />
-          {(note || weak) && (
-            <span>
-              {note && <b>{note}</b>}
-              {weak && <em>弱点 {WEAK_MUL}倍</em>}
-            </span>
-          )}
-        </span>
-      </button>
-      {open && <div className="hy-it-more">{children}</div>}
-    </li>
+    <Row
+      {...rest}
+      icon={<ItemIcon id={id} v={v} up={isWeapon(id) && awake(s, id)} />}
+      name={
+        <>
+          {isWeapon(id) ? weaponName(s, id) : nameOf(id)}
+          <VBadge v={v} />
+        </>
+      }
+      e={gistOf(s, id)}
+      extra={weak ? `弱点 ${WEAK_MUL}倍` : ""}
+    />
   );
 }
 
@@ -438,7 +434,7 @@ function Weapons({ two, now, s, foe, st, gems, equip, second, forge, awaken }: C
           ))}
       </ul>
       <p className="hy-hint">
-        攻撃の数字と奥義は1本目のもの、効果は2本とも効きます。どちらかが弱点の武器なら、攻撃が2倍になります。蔵の力は、武器か宝物を1種類持つごとに1%上がります（金の版はさらに1%、ダイヤの版は2%）。
+        攻撃の数字と奥義は1本目のもの、効果は2本とも効きます。どちらかが弱点の武器なら、攻撃が2倍になります。蔵の力は、武器・宝物・護符を1種類持つごとに1%上がります（金の版はさらに1%、ダイヤの版は2%）。
       </p>
       <p className="hy-hint">霊玉は、覚えた1語で2個、妖怪を倒すと30個、その日の最初の戦いで20個もらえます。強敵・百物語・大妖怪・依頼でももらえます。</p>
     </>

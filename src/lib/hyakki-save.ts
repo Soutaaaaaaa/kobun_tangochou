@@ -53,6 +53,10 @@ export type HyakkiSave = {
   yd: Partial<Record<WeaponId, Dwell>>;
   /** 見つけた相棒の技（組の名前） */
   pl: string[];
+  /** 持っている助動詞の護符と、身につけている1枚（選んだ時刻は fuAt） */
+  ch: string[];
+  fu: string;
+  fuAt: number;
   /** 強敵を倒した回数 */
   boss: Record<BossId, number>;
   /** おみくじ：宝物ごとの引いた回数（段になる）、引いた合計、そのうち霊玉で引いた数、最後に大吉以上が出たのは何回目か */
@@ -153,6 +157,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   for (const id of WEAPON_IDS) aw[id] = lv[id] > 0 ? Math.min(1, aw[id]) : 0;
   const raid = obj(r.raid);
   const q = obj(r.q);
+  const ch = names(r.ch);
   return {
     stage,
     dmg: num(r.dmg),
@@ -170,6 +175,9 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     gh: ghosts(r.gh),
     yd: dwells(r.yd),
     pl: names(r.pl),
+    ch,
+    fu: ch.find((id) => id === r.fu) ?? "",
+    fuAt: num(r.fuAt, 1e15),
     boss,
     tr,
     wd,
@@ -192,6 +200,7 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
   const b = cleanHyakki(b0);
   const t = a.tqAt >= b.tqAt ? a : b;
   const e = a.eqAt >= b.eqAt ? a : b;
+  const f = a.fuAt >= b.fuAt ? a : b;
   const later = (x: string, y: string) => (x > y ? x : y);
   // 同じ週・同じ日の分は大きい方、ちがうときは新しい方を残す
   const raid = a.raid.w === b.raid.w ? { w: a.raid.w, lv: Math.max(a.raid.lv, b.raid.lv), dmg: Math.max(a.raid.dmg, b.raid.dmg), day: later(a.raid.day, b.raid.day) } : a.raid.w > b.raid.w ? a.raid : b.raid;
@@ -235,6 +244,9 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     gh,
     yd,
     pl: [...a.pl, ...b.pl],
+    ch: [...a.ch, ...b.ch],
+    fu: f.fu,
+    fuAt: f.fuAt,
     best: Math.max(a.best, b.best),
     day: a.day > b.day ? a.day : b.day,
   });

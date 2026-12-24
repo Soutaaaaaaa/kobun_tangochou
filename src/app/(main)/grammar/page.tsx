@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import ChoiceDrill, { type DrillQ } from "@/components/ChoiceDrill";
 import Marked from "@/components/Marked";
 import { noteGrammar, useDrill } from "@/lib/drill-store";
 import { GROUPS, ITEMS, TOPICS, gChoices, gDone, itemsOf, pickGrammar, type GItem, type Topic } from "@/lib/grammar";
+import { useSettings } from "@/lib/settings";
 
+const CharmGet = dynamic(() => import("@/components/hyakki/CharmGet"), { ssr: false });
 /** 1回に出す問題の数：おまかせ／種類ごと */
 const MIX = 15;
 const ONE = 10;
@@ -27,6 +30,17 @@ export default function GrammarPage() {
     setRun({ id: Date.now(), items, qs: items.map((x) => toDrill(x, !t)) });
     window.scrollTo(0, 0);
   };
+  // 百鬼夜行の護符の一覧から来たときは、その種類をすぐ始める
+  const [{ hyakki }] = useSettings();
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!log || jumped.current) return;
+    jumped.current = true;
+    const t = TOPICS.find((x) => x.id === new URLSearchParams(window.location.search).get("t"));
+    if (t) start(t);
+    // 記録を読み終わったときに1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [log]);
   const [score, setScore] = useState({ right: 0, total: 0 });
   const end = () => {
     if (!run) return;
@@ -139,7 +153,10 @@ export default function GrammarPage() {
   return (
     <>
       <AppBar title={topic === undefined ? "助動詞・敬語ドリル" : (topic?.name ?? "おまかせ")} back="/" compact />
-      <Page>{body()}</Page>
+      <Page>
+        {hyakki && log && !run && <CharmGet log={log} />}
+        {body()}
+      </Page>
     </>
   );
 }

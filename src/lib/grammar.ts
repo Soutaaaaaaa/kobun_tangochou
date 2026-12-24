@@ -42,6 +42,9 @@ export const itemsOf = (topic: Topic | null) => (topic ? ITEMS.filter((x) => x.t
 /** 最後に答えたとき、正解だった問題 */
 export const gDone = (log: DrillLog, id: string) => log[id]?.[2] === 1;
 
+/** 全部正解している種類 */
+export const doneTopics = (log: DrillLog) => TOPICS.filter((t) => itemsOf(t).every((x) => gDone(log, x.id))).map((t) => t.id);
+
 /** 出す問題を選ぶ：まちがえたままの問題 → まだの問題 → 正解した問題（前に答えたものから）の順 */
 export function pickGrammar(log: DrillLog, topic: Topic | null, n: number): GItem[] {
   const rank = (x: GItem) => (!log[x.id] ? 1 : gDone(log, x.id) ? 2 : 0);

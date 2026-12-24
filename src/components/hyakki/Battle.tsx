@@ -86,7 +86,7 @@ type G = {
 };
 
 /** 続きから戦うときに戻すもの（札は単語の番号で残す） */
-type Keep0 = Omit<G, "deck" | "got" | "lost" | "freed" | "riddle" | "say" | "dmg" | "coming" | "pose" | "poseKey" | "busy" | "flipped" | "ended"> & { deck: number[]; got: number[]; lost: number[]; freed: number[]; hand: number[]; gear: Gear; streak: number; rank: number };
+type Keep0 = Omit<G, "deck" | "got" | "lost" | "freed" | "riddle" | "say" | "dmg" | "coming" | "pose" | "poseKey" | "busy" | "flipped" | "ended"> & { deck: number[]; got: number[]; lost: number[]; freed: number[]; hand: number[]; gear: Gear; fu?: string; streak: number; rank: number };
 export type SavedFight = FightSave<BattleKind, Keep0>;
 export const savedFight = () => loadFight<BattleKind, Keep0>();
 const wordsOf = (ns: number[]) => ns.flatMap((n) => BYNUM.get(n) ?? []);
@@ -160,7 +160,8 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     const style = styleOf(typed, once, streak);
     // おまかせなら、相手に合う装備をここで選ぶ
     const gear = from ? from.start.gear : s.auto ? advise(s, targetOf(s, foeKind(kind), today), style, ["max"])[0].gear : gearOf(s);
-    const kit = loadout(s, gear);
+    // 続きのときは、護符も始めたときのもの
+    const kit = loadout({ ...s, fu: from?.start.fu ?? s.fu }, gear);
     let foe = yokaiFoe(s.stage, s.dmg);
     let boost = 1;
     if (kind in BOSSES) {
@@ -215,7 +216,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       if (!c) return clearFight();
       const { coming: _c, riddle: _r, say: _s, dmg: _d, pose: _p, poseKey: _k, busy: _b, flipped: _f, ended: _e, ...rest } = c;
       const nos = (ws: Word[]) => ws.map((w) => w.n);
-      const state: Keep0 = { ...rest, deck: nos(c.deck), got: nos(c.got), lost: nos(c.lost), freed: nos(c.freed), hand: nos(hand), gear: start.gear, streak: start.streak, rank: start.rank };
+      const state: Keep0 = { ...rest, deck: nos(c.deck), got: nos(c.got), lost: nos(c.lost), freed: nos(c.freed), hand: nos(hand), gear: start.gear, fu: start.fu, streak: start.streak, rank: start.rank };
       saveFight({ kind, typed, once, boost: start.boost, foe: c.foe.name, left: c.deck.length - c.i, start: state });
     },
     [hand, kind, once, start, typed],
@@ -544,7 +545,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
   const y = g.foe;
   const wind = windy(g);
   const trick = trickNote(g, typed);
-  const note = trick && !trick.good && start.ids.includes("uzuchi") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { text: "魔よけ　しかけが効かない", good: true } : trick;
+  const note = trick && !trick.good && (start.ids.includes("uzuchi") || start.fu === "nu") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { text: `${start.fu === "nu" ? "「ず」の護符" : "魔よけ"}　しかけが効かない`, good: true } : trick;
   const edges = w && !g.busy ? edgeNotes(start, edgeAt(g, w, progress.get(w.n), comboFrom(start, g.combo, g.saved) + 1, false, typed, start), g.saved) : [];
   const soul = w && g.phase === 1 ? start.souls.get(w.n) : undefined;
   const ougi = (
@@ -785,7 +786,7 @@ function Result({
 
 /** 残しておいた様子から、続きの G を作る */
 function resumed(k: Keep0, foe: Foe): Partial<G> {
-  const { deck, got, lost, freed, hand: _h, gear: _g, streak: _s, rank: _r, foe: old, hp: _p, ...rest } = k;
+  const { deck, got, lost, freed, hand: _h, gear: _g, fu: _fu, streak: _s, rank: _r, foe: old, hp: _p, ...rest } = k;
   // 相手が変わっていたら、しかけと「今の相手に当てた数」は最初から
   const same = old.id === foe.id && old.max === foe.max;
   return { ...rest, deck: wordsOf(deck), got: wordsOf(got), lost: wordsOf(lost), freed: wordsOf(freed), foe, hp: foe.hp, ...(same ? {} : { broke: false, asked: false, hits: 0 }) };

@@ -255,9 +255,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; padding-top: 12px; font-variant-numeric: tabular-nums; }
 .hy-now-set { padding: 12px 0; font-size: 15px; }
 .hy-now-set p + p, .hy-now-set ul + p { font-size: 13px; color: #cbbfd9; }
-.hy-tabs.hy-tabs4 { grid-template-columns: 1.35fr 1fr 1fr 1fr; margin-top: 14px; }
-.hy-tabs4 button { font-size: 15px; }
-.hy-tabs4 small { margin-left: 4px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hy-tabs.hy-tabs4 { grid-template-columns: 1.3fr 1.05fr 1fr 1fr 1.05fr; gap: 2px; margin-top: 14px; }
+.hy-tabs4 button { min-width: 0; padding: 0; font-size: 13px; }
+.hy-tabs4 small { margin-left: 3px; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .hy-chipset { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
 .hy-chipset button { min-height: 44px; padding: 0 14px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); font-size: 15px; font-weight: 700; }
 .hy-chipset button[aria-pressed="true"] { background: #ffd9a0; color: #2b1238; box-shadow: none; }
@@ -437,6 +437,7 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-its > li { border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .hy-its > .hy-on { margin-inline: -10px; padding-inline: 10px; border-radius: 12px; background: rgba(255, 217, 160, .1); }
 .hy-it { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 12px 0; text-align: left; }
+.hy-it > svg, .hy-it > .hy-fu { grid-row: 1 / 3; }
 .hy-it > svg { grid-row: 1 / 3; width: 56px; height: 56px; }
 .hy-it-main { display: grid; }
 .hy-it-main > b { font-size: 21px; font-weight: 400; line-height: 1.25; }
@@ -456,3 +457,20 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-now-set summary, .hy-picks summary { width: fit-content; min-height: 44px; line-height: 44px; font-size: 14px; color: #ffd9a0; cursor: pointer; }
 .hy-it-more .hy-two button { padding: 4px 6px; }
 .hy-it-more .hy-two button[aria-pressed="true"] { opacity: 1; background: #ffd9a0; color: #2b1238; box-shadow: none; }
+
+/* 助動詞の護符：紙の札に筆の字、下に朱の印 */
+.hy-fu { position: relative; display: grid; place-items: start center; justify-self: center; width: 36px; height: 62px; padding-top: 6px; border-radius: 2px; background: #f7f0df; color: #24161f; }
+.hy-fu::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 10px; height: 10px; margin-left: -5px; background: #d81f45; }
+.hy-fu > b, .hy-fu-bar .hy-fu > b { margin: 0; writing-mode: vertical-rl; font-size: 18px; font-weight: 400; line-height: 1; letter-spacing: 0; white-space: nowrap; color: inherit; }
+.hy-fu-off { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); color: #cbbfd9; }
+.hy-fu-off::after { background: rgba(255, 255, 255, .22); }
+.hy-it-gain.hy-fu-left { grid-template-columns: 1fr 4em; align-items: center; gap: 0 8px; }
+.hy-it-gain.hy-fu-left > b { font-size: 13px; text-align: right; color: inherit; }
+.hy-it-gain.hy-fu-left > .hy-meter { display: block; }
+.hy-fu-bar { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 64px; margin-top: 8px; padding: 6px 12px 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, .28); text-align: left; font-size: 14px; }
+.hy-fu-bar[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffd9a0; }
+.hy-now-set .hy-fu-bar .hy-fu { color: #24161f; width: 32px; height: 56px; padding-top: 5px; }
+.hy-fu-bar > i { justify-self: center; width: 28px; height: 48px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); }
+.hy-fu-bar small { display: block; font-size: 12px; color: #e6dcef; }
+.hy-fu-bar em { font-style: normal; font-size: 12px; text-align: right; }
+.hy-fu-bar em b { display: block; font-size: 20px; line-height: 1.2; color: #ffce3a; }
