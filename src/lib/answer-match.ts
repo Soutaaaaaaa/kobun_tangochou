@@ -368,10 +368,143 @@ function hangoCore(mean: string): string {
   }
   return c;
 }
-/** 答えのかけらを反語として読む。反語の形でなければ null、「反語」とだけ打ったときは "" */
-function readHango(piece: string): string | null {
-  const c = piece.replace(/[、,，\s]*いや(?!だ).*$/, "").replace(/[のでを（(〈《]*(反語|はんご)[)）〉》]*$/, "");
-  return c === piece ? null : normalize(c) ? c : "";
+
+/* ---------- 疑問の言葉 ---------- */
+/**
+ * 「どうして」「どのように」「どうにかして」「どうしようか」は字が似ているので、文字の近さで比べると
+ * 別の意味に当たってしまう。そこで、疑問の言葉は種類が合うときだけ当たりにする
+ */
+type Ask = "理由" | "方法" | "様子" | "種類" | "処置" | "程度" | "推量" | "願望" | "強い" | "場所" | "人" | "物" | "選択";
+/** 長い言葉から先に探す */
+const ASKS: [RegExp, Ask[]][] = [
+  [/どうしようもない|どうしようもなく|どうにもならない/g, ["処置"]],
+  [/どうしても/g, ["強い"]],
+  [/どうにかして|どうにか|(何|なん)とかして|(何|なん)とか|(何|なん)としても|(何|なん)としてでも/g, ["願望"]],
+  [/どう(し|やっ)たら(よい|いい)?(だろう)?か?|どうすれば(よい|いい)?(だろう)?か?|どうしよう(か|と)?|どうする(か|の)?/g, ["処置"]],
+  [/どうして|なぜ|何故|なにゆえ|(何|なん)で(?!も|き|あ)|どういうわけで/g, ["理由"]],
+  [/どんなにか?/g, ["推量"]],
+  [/どれほど|どれだけ/g, ["程度", "推量"]],
+  [/どれくらい|どれぐらい|どのくらい|どのぐらい|いくら(?!か|で)/g, ["程度"]],
+  [/どのようにして|どんな(ふう|風)にして|どうやって|いかにして/g, ["方法"]],
+  [/どのように|どんな(ふう|風)に/g, ["方法", "様子"]],
+  [/(どのような|どんな)(?=か|$)/g, ["種類", "様子"]],
+  [/どのような|どんな(?!ふう|風)|どういう|どういった|(何|なん)という(?!こと|わけ|ほど)/g, ["種類"]],
+  [/どのよう|どんな(ふう|風)/g, ["様子"]],
+  [/^どうか$/g, ["様子", "願望"]],
+  [/(?<!か)どう$/g, ["様子", "方法"]],
+  [/(?<!か)どう(である|だ|なの)?(ろう)?か?$/g, ["様子"]],
+  [/どこ(に|で|へ|から)?/g, ["場所"]],
+  [/^(誰|だれ)(が|を|に|か)?/g, ["人"]],
+  [/^(何|なに)(を|が)/g, ["物"]],
+  [/どちら|どっち/g, ["選択"]],
+];
+/** 答えの種類 → 当たってよい意味の種類（同じ種類のほかに） */
+const NEAR: Partial<Record<Ask, Ask[]>> = { 強い: ["願望"] };
+/** 疑問の言葉のほかに、そろっていないと別の意味になる言葉 */
+const KEYS: [RegExp, RegExp][] = [
+  [/でき/, /でき|出来|られ|れる|可能/],
+  [/必要/, /必要|べき|なければ/],
+  [/てよい/, /よい|いい|良い/],
+  [/ただ|だけ/, /ただ|だけ|のみ/],
+  [/このように/, /このように|こんなに|こう/],
+  [/意味/, /意味|いみ/],
+];
+/** 疑問・反語の文の骨組みだけの言葉 */
+const FRAME = /であろう|だろう|でしょう|である|しよう|する|した|いる|ある|なの|です|だ|の|か|は|を/g;
+/** 打ち消しの問い（どうして〜しないのか） */
+const NEG_ASK = /ない(の|ん|か|だろう|でしょう)|ぬのか/;
+
+type AskInfo = { asks: Ask[]; rest: string };
+/** 疑問の言葉の種類と、それを除いた残り */
+function readAsks(text: string): AskInfo {
+  const asks = new Set<Ask>();
+  let rest = normalize(text);
+  for (const [re, kinds] of ASKS)
+    rest = rest.replace(re, () => {
+      kinds.forEach((k) => asks.add(k));
+      return "";
+    });
+  return { asks: [...asks], rest };
+}
+const bare = (rest: string) => !rest.replace(/ない$/, "").replace(FRAME, "");
+
+type MeanAsk = { asks: Ask[]; kind: "" | "疑問" | "反語" | "両方"; neg: boolean; keys: RegExp[]; core: string; simple: boolean; named: boolean };
+const MEAN_ASK = new Map<string, MeanAsk>();
+/** 意味が、どんな疑問・反語なのか。simple：疑問の言葉のほかに中身がない、named：「反語」とだけ答えてもよい */
+function meanAsk(mean: string): MeanAsk {
+  const hit = MEAN_ASK.get(mean);
+  if (hit) return hit;
+  const h = isHango(mean);
+  const core = h ? hangoCore(mean) : mean;
+  // 読み方の説明（「いづクンゾ」と読む）や見出しは除いて見る
+  const text = core.replace(/「[^」]*」|\[[^\]]*\]|《[^》]*》|〈[^〉]*〉|（[^（）]*(反語|疑問)[^（）]*）/g, "");
+  const asks = new Set<Ask>();
+  // 「どうしようもない」は、反語でなければただの言い方（しかたがない）
+  const parts = (h ? text : text.replace(/どうしようも(ない|なく)|どうにもならない/g, "")).split(/[・／（）、]/).filter((x) => normalize(x));
+  const read = parts.map(readAsks);
+  read.forEach((r) => r.asks.forEach((k) => asks.add(k)));
+  const question = [...asks].some((k) => k !== "願望" && k !== "強い" && k !== "推量");
+  const kind = h ? "反語" : /反語/.test(mean) ? "両方" : question || /疑問/.test(mean) || /^[〜…]*(なの)?(だろう)?か$/.test(text) ? "疑問" : "";
+  const keys = kind ? KEYS.filter(([a]) => a.test(text)) : [];
+  // 疑問の言葉と骨組みのほかに中身がない言い方が、1つでもあるか
+  const plainAsk = (r: AskInfo) => bare(keys.reduce((t, [a]) => t.replace(new RegExp(a.source, "g"), ""), r.rest).replace(NEG_ASK, ""));
+  const simple = read.some((r) => r.asks.length > 0 && plainAsk(r)) || read.every(plainAsk);
+  const neg = !!kind && NEG_ASK.test(text);
+  const info: MeanAsk = { asks: [...asks], kind, neg, keys: keys.map(([, b]) => b), core, simple, named: /反語/.test(mean) || (simple && !keys.length && !neg) };
+  MEAN_ASK.set(mean, info);
+  return info;
+}
+
+type Said = AskInfo & { hango: "" | "ことば" | "ない"; gimon: boolean; core: string; full: string; neg: boolean; frame: boolean };
+/** 打った答えを、疑問か反語かの印（「反語」「いや〜ない」「疑問」）と、中身に分ける */
+function readSaid(piece: string): Said {
+  const label = /[のでを（(〈《【\[\s:：]*(反語|はんご|疑問|ぎもん)[)）〉》】\]\s:：]*/g;
+  const said = piece.match(label)?.join("") ?? "";
+  const cut = piece.replace(/[、,，\s]*いや(?!だ|な|に).*$/, "");
+  const core = normalize(cut.replace(label, ""));
+  const { asks, rest } = readAsks(core);
+  const word = /反語|はんご/.test(said) || (cut !== piece && /いや.*(ない|ず|ぬ|いけない)/.test(normalize(piece)));
+  return {
+    asks,
+    rest,
+    core,
+    full: normalize(piece),
+    hango: word ? "ことば" : asks.length > 0 && /な(い|く)$/.test(core) ? "ない" : "",
+    gimon: /疑問|ぎもん/.test(said),
+    neg: NEG_ASK.test(core),
+    frame: bare(rest),
+  };
+}
+
+/** 答えのかけらと意味の近さ。疑問・反語の意味は、疑問の言葉の種類と、疑問か反語かが合うときだけ点を付ける */
+function askScore(piece: string, mean: string, q: Said, pair: boolean): number {
+  const m = meanAsk(mean);
+  if (!m.kind && !m.asks.length) return meanScore(piece, mean);
+  if (q.gimon && !q.core) return m.kind === "反語" ? 0 : meanScore(piece, mean);
+  if (q.hango && !q.gimon) {
+    const no = q.hango === "ない" && m.neg;
+    if (!no && m.kind !== "反語" && m.kind !== "両方") return 0;
+  } else if (m.kind === "反語") {
+    if (q.gimon) return 0;
+    // 疑問と反語の両方がある語では、反語とわかる形だけを反語とする
+    if (pair && (q.asks.length || q.frame)) return 0;
+  }
+  // 「反語」「いや〜ない」とだけ答えたとき
+  if (q.hango === "ことば" && !q.asks.length && q.frame) return m.named ? 0.9 : 0;
+  if (!q.asks.length) {
+    // 「だろうか」「〜ない」だけでは、どの疑問かわからない
+    if (q.frame && m.asks.length) return 0;
+    return q.core ? Math.max(meanScore(piece, mean), meanScore(q.core, m.core)) : 0;
+  }
+  if (!m.asks.length) return q.hango === "ことば" && m.named ? 0.9 : 0;
+  const near = (a: Ask) => m.asks.includes(a) || (NEAR[a] ?? []).some((b) => m.asks.includes(b)) || (q.hango === "ことば" && a === "方法" && m.asks.includes("理由"));
+  if (!q.asks.some(near)) return 0;
+  if (m.keys.some((k) => !k.test(q.full))) return 0;
+  if (q.hango !== "ない" && q.neg !== m.neg) return 0;
+  const v = Math.max(meanScore(piece, mean), meanScore(q.core, m.core));
+  // 疑問の言葉と骨組みだけ（どうして〜か）なら、種類が合えば当たり。「どちらが」「どちらを」は助詞も見る
+  const same = m.simple && (q.frame || m.keys.length > 0 || m.neg) && !q.asks.includes("選択");
+  return same ? Math.max(v, 0.96) : v;
 }
 
 /* ---------- 同じ言葉の意味 ---------- */
@@ -397,7 +530,8 @@ function sameWord(input: string, a: string, b: string): boolean {
  * - already: 答え済みの意味にだけ当たったかけらがある
  * - wrong: どの意味にも当たらなかったかけら
  *
- * 疑問と反語の両方がある語では、「どうして」は疑問、「反語」「どうして反語」「どうして〜か、いや〜ない」は反語とする
+ * 疑問と反語の両方がある語では、「どうして」は疑問、「反語」「どうして反語」「どうして〜か、いや〜ない」は反語とする。
+ * 「どうして」と「どのように」のように、疑問の言葉の種類がちがうものは当たりにしない（askScore）
  */
 export function judgeAnswer(
   input: string,
@@ -418,46 +552,39 @@ export function judgeAnswer(
     });
     return at;
   };
-  const hango = means.map(isHango);
-  const some = hango.includes(true);
-  const both = some && hango.includes(false);
-  const free = (taken: ReadonlySet<number>) => (i: number) => !taken.has(i);
+  const kinds = means.map((m) => meanAsk(m).kind);
+  const some = kinds.some((k) => k);
+  const pair = kinds.includes("反語") && kinds.includes("疑問");
 
   const pick = (s: string, taken: ReadonlySet<number>): number => {
-    const open = free(taken);
-    if (some) {
-      const c = readHango(s);
-      const of = (i: number) => hango[i] && open(i);
-      if (c === "" && both) return hango.findIndex((_, i) => of(i));
-      if (c) {
-        const i = best((m) => Math.max(meanScore(c, hangoCore(m)), meanScore(s, m)), of);
-        if (i >= 0 || both) return i;
-      }
-      // 「どうしようもない」「どうして〜ない」のように、打ち消しの側だけを答えたとき
-      if (both && /ない$/.test(s)) {
-        const d = s.replace(/[〜~…かも]*ない$/, "");
-        const i = normalize(d).length >= 3 ? best((m) => (meanScore(d, hangoCore(m)) >= 0.9 ? 1 : 0), of) : -1;
-        if (i >= 0) return i;
-      }
-      if (both) {
-        const i = best((m) => meanScore(s, m), (k) => !hango[k] && open(k));
-        // もう答えた疑問の意味をもう一度打っただけなら、反語やほかの意味とはみなさない
-        const j = best((m) => meanScore(s, m), (k) => !hango[k]);
-        if (j >= 0 && (i < 0 || (!open(j) && meanScore(s, means[j]) > meanScore(s, means[i])))) return -1;
-        if (i >= 0) return i;
-      }
-    }
-    return best((m) => meanScore(s, m), open);
+    const q = readSaid(s);
+    const sc = (m: string) => askScore(s, m, q, pair);
+    const i = best(sc, (k) => !taken.has(k));
+    if (i < 0 || !some || !taken.size) return i;
+    // もう答えた疑問の意味をもう一度打っただけなら、ほかの意味とはみなさない
+    const j = best(sc, () => true);
+    return taken.has(j) && sc(means[j]) > sc(means[i]) ? -1 : i;
   };
 
   const pieces: string[] = [];
-  for (const p of input.split(/[、,，\s・／/]+/)) {
-    if (!normalize(p)) continue;
-    // 「どうして〜か、いや〜ない」は、「いや」の前で切らない（「いや、どうしようもない」も）
+  // 区切りも残しておく（「反語 どうして」「反語、どうして〜か」のように、印と言葉を分けただけなら1つの答えとみる）
+  const label = /^[（(〈《【]?(反語|はんご|疑問|ぎもん)[)）〉》】]?$/;
+  const bits = input.split(/([、,，\s・／/]+)/);
+  let sep = "";
+  bits.forEach((p, k) => {
+    if (k % 2) return void (sep = p);
+    if (!normalize(p)) return;
     const last = pieces.length - 1;
-    if (some && last >= 0 && (/^いや(?!だ)/.test(p) || /いや$/.test(pieces[last]))) pieces[last] += p;
+    // 「どうして〜か、いや〜ない」は、「いや」の前で切らない（「いや、どうしようもない」も）
+    const no = /^いや(?!だ|な|に)/.test(p) || /いや$/.test(pieces[last] ?? "");
+    const { asks, rest } = readAsks(p);
+    const blank = /^\s+$/.test(sep);
+    // 「どうして、反語、どうにかして」のように並べたときは、印だけで1つの答え
+    const head = label.test(pieces[last] ?? "") && (blank || last === 0) && asks.some((k) => k === "理由" || k === "方法" || k === "処置");
+    const tail = blank && (label.test(p) || (!asks.length && bare(rest)));
+    if (some && last >= 0 && (no || head || tail)) pieces[last] += (no ? "、" : "") + p;
     else pieces.push(p);
-  }
+  });
   const got = new Set<number>(answered);
   const fresh: number[] = [];
   const wrong: string[] = [];
@@ -482,7 +609,7 @@ export function judgeAnswer(
 }
 
 /** まだ答えていない反語の意味が残っているか（「反語」と打てばよいことを知らせるため） */
-export const hangoLeft = (means: string[], answered: ReadonlySet<number>) => means.some((m, i) => isHango(m) && !answered.has(i));
+export const hangoLeft = (means: string[], answered: ReadonlySet<number>) => means.some((m, i) => !answered.has(i) && meanAsk(m).kind === "反語" && meanAsk(m).named);
 
 /** 調べる用：候補とその使い方 */
 export const alternativeLevels = (mean: string) => [...alts(mean)];
