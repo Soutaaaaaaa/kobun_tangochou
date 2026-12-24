@@ -278,6 +278,10 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-picks dt { font-weight: 700; }
 .hy-picks dd { color: #e6dcef; }
 .hy-arms summary { width: fit-content; padding: 10px 0; margin: -4px 0; color: #ffd9a0; cursor: pointer; }
+/* トップの「単語帳・苦手・忘れかけ」 */
+.hy-two.hy-picks { grid-template-columns: 1.15fr 1fr 1.1fr; gap: 8px; }
+.hy-picks button { padding: 4px 4px; font-size: 14px; }
+.hy-picks small { display: block; margin: 1px 0 0; }
 .hy-two.hy-three { grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; }
 .hy-three button { padding: 4px 6px; font-size: 14px; }
 .hy-three button[aria-pressed="true"] { opacity: 1; background: #ffd9a0; color: #2b1238; box-shadow: none; }

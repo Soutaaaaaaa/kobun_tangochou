@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, ghostOf, ghostToday, ghostsIn, hitRaid,
+  BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, ghostOf, ghostToday, ghostsIn, hitRaid,
   isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
@@ -21,7 +21,7 @@ import { makeFx, type Fx } from "./fx";
 import TypePanel from "./TypePanel";
 import { ItemIcon, Keep, RankBar, calm } from "./parts";
 
-/** 戦い方：ふつう・苦手・怨霊・例文・百物語・大妖怪・強敵 */
+/** 戦い方：ふつう・苦手・怨霊・例文・忘れかけ・百物語・大妖怪・強敵 */
 export type BattleKind = HandKind | "tower" | "raid" | BossId;
 /**
  * 戦う相手。boss（強敵）と floor（百物語の何話目か）は、倒しきれないと体力が元に戻る。
@@ -107,26 +107,27 @@ function meet(foe: Foe, hp: number, s: HyakkiSave, today: string): Foe {
 
 export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: BattleKind; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
   const kind = from?.kind ?? kind0;
-  const { progress, loading } = useProgress();
-  const [{ currentBook, hyakkiType }] = useSettings();
+  const { progress, recall, recallFailed, loading } = useProgress();
+  const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
   const { s } = useHyakki();
   const boss = kind in BOSSES;
   // 百物語は、合っているかをアプリが見る「タイプ」だけ。例文は、意味が文によって変わるので「カード」だけ
   const typed = from ? from.typed : kind === "tower" || (kind !== "ex" && hyakkiType);
-  const ready = !loading;
+  // 忘れかけの語は、覚え具合を読み終わってから決める
+  const ready = !loading && (kind !== "recall" || recall !== null || recallFailed);
   // 出す語は、記録を読み終わったときに一度だけ決める（答えるたびに変わらないように）
   const hand = useRef<Word[] | null>(null);
   if (ready && !hand.current && from) hand.current = wordsOf(from.start.hand);
   if (ready && !hand.current) {
     const today = dayKey();
     const souls = ghostsIn(s, currentBook, progress).filter((x) => !ghostToday(s, x.w.n, today)).map((x) => x.w);
-    hand.current = pickHand(currentBook, progress, { kind: kind === "weak" || kind === "ghost" || kind === "ex" ? kind : "", size: boss ? BOSS_HAND : HAND, typed, souls });
+    hand.current = pickHand(currentBook, progress, { kind: kind === "weak" || kind === "ghost" || kind === "ex" || kind === "recall" ? kind : "", size: boss ? BOSS_HAND : HAND, typed, souls, due: recallIn(currentBook, includeRelated, progress, recall, today, typed) });
   }
   if (!hand.current) return <p className="hy-wait">読み込み中</p>;
   if (hand.current.length === 0)
     return (
       <div className="hy-wait">
-        <p>戦う単語がありません</p>
+        <p>{kind === "recall" ? (recallFailed ? "覚え具合を読み込めませんでした" : "今日の忘れかけの語は、もうありません") : "戦う単語がありません"}</p>
         <button className="hy-big" onClick={onClose}>
           戻る
         </button>
@@ -176,7 +177,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     }));
     return {
       foe, boost, souls, gear, streak, ...kit,
-      atk: kit.atk * style.power * (kind === "ex" ? EX_BOOST : 1),
+      atk: kit.atk * style.power * (kind === "ex" ? EX_BOOST : kind === "recall" ? RECALL_BOOST : 1),
       rank: from ? from.start.rank : rankOf(learnedTotal(progress)).i,
       ougi: ougiOf(gear.eq, awake(s, gear.eq)),
       sharp: (id: FoeId) => isWeakTo(gear, id),
@@ -679,7 +680,9 @@ function Result({
 }: {
   g: G; kind: BattleKind; tower: number; free: boolean; equipped: WeaponId; auto: boolean; equip: (id: WeaponId) => void; rank0: number; onAgain: () => void; onClose: () => void;
 }) {
-  const { progress } = useProgress();
+  const { progress, recall } = useProgress();
+  const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
+  const more = kind === "recall" ? recallIn(currentBook, includeRelated, progress, recall, dayKey(), hyakkiType).length : 0;
   const r = rankOf(learnedTotal(progress));
   const win = g.slain.length > 0;
   const first = g.slain[0];
@@ -753,8 +756,8 @@ function Result({
         {g.lost.length > 0 && <p>まだの語：{g.lost.map((x) => x.word).join("・")}</p>}
         {r.i > rank0 && <p className="hy-promo">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
-        <button className="hy-big" onClick={kind === "ghost" || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
-          {kind === "ghost" ? "挑戦にもどる" : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
+        <button className="hy-big" onClick={kind === "ghost" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
+          {kind === "ghost" ? "挑戦にもどる" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
         </button>
         <button className="hy-link" onClick={onClose}>
           おわる

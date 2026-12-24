@@ -8,6 +8,8 @@ import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, ITEM_IDS, MAX_LV, STAGE_WEAPONS, T
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
 import { isKnown, type ProgressMap, type WordProgress } from "./progress";
+import { dueWords, type RecallMap } from "./recall";
+import { reviewPool } from "./review";
 import { addDays, dayKey, parseDayKey } from "./streak";
 import { weightedByProgress } from "./weight";
 import { headwords, shuffle, splitMean, type BookId, type Word } from "./words";
@@ -415,22 +417,31 @@ export const ONCE_BOOST = 2;
 export const typable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
 /** 例文の戦いで使える語（古文は、例文の中の〈 〉で囲んだ語の意味を答える） */
 export const hasEx = (w: Word) => w.means.length > 0 && !!w.ex?.yaku;
-export type HandKind = "" | "weak" | "ghost" | "ex";
+export type HandKind = "" | "weak" | "ghost" | "ex" | "recall";
+/** 忘れかけの語（忘れかけ復習で今日出る語）で戦うときの攻撃の倍率 */
+export const RECALL_BOOST = 1.2;
+/** 忘れかけの語のうち、戦いに出せるもの（忘れかけている順）。範囲は、ふつうの画面の忘れかけ復習と同じ */
+export function recallIn(book: BookId, rel: boolean, progress: ProgressMap, recall: RecallMap | null, today: string, typed: boolean): Word[] {
+  return recall ? dueWords(reviewPool(book, book === "kobun315" && rel, progress), recall, today).filter((w) => (typed ? typable(w) : w.means.length > 0)) : [];
+}
 /**
  * 1戦の語（ふつうは10語、強敵は15語）。苦手3割・番号順でまだの語5割・しばらく見ていない覚えた語2割 を目安に、足りない分はまだの語から先に補う。
- * 苦手の中に怨霊がいれば、2語まで先に出す（souls＝今日まだ正解していない怨霊）。typed は、意味をタイプできる語だけにする
+ * 苦手の中に怨霊がいれば、2語まで先に出す（souls＝今日まだ正解していない怨霊）。覚えた語は、忘れかけの語（due）から先に出す。typed は、意味をタイプできる語だけにする
  */
-export function pickHand(book: BookId, progress: ProgressMap, { kind = "", size = HAND, typed = false, souls = [] }: { kind?: HandKind; size?: number; typed?: boolean; souls?: Word[] } = {}): Word[] {
+export function pickHand(book: BookId, progress: ProgressMap, { kind = "", size = HAND, typed = false, souls = [], due = [] }: { kind?: HandKind; size?: number; typed?: boolean; souls?: Word[]; due?: Word[] } = {}): Word[] {
   const ok = (w: Word) => (kind === "ex" ? hasEx(w) : typed ? typable(w) : w.means.length > 0);
   const gs = shuffle(souls.filter(ok));
   if (kind === "ghost") return gs.slice(0, size);
+  if (kind === "recall") return shuffle(due.slice(0, size));
   const all = headwords(book).filter(ok);
   const weak = weightedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
   if (kind === "weak") return weak.slice(0, size);
   const top = gs.slice(0, 2);
   const rest = weak.filter((w) => !top.includes(w));
   const fresh = all.filter((w) => !isKnown(progress.get(w.n)) && !progress.get(w.n)?.is_weak);
-  const known = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !top.includes(w)), progress);
+  const old = new Set(due);
+  const learned = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !top.includes(w)), progress);
+  const known = [...learned.filter((w) => old.has(w)), ...learned.filter((w) => !old.has(w))];
   const a = Math.round(size * 0.3) - top.length;
   const b = Math.round(size * 0.5);
   const c = size - a - b - top.length;

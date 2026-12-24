@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
@@ -23,7 +23,7 @@ const FONT_ID = "hy-font";
 const FONT = "https://fonts.googleapis.com/css2?family=Yuji+Boku&display=swap";
 
 /** 戦いの画面の名前（?v=…）と、戦い方 */
-const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi" };
+const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi" };
 
 /** 百鬼夜行モードのトップ。戦い・武器・図鑑・出題範囲も、この中で切り替える（端末の「戻る」で一つ前に戻る） */
 export default function Hyakki() {
@@ -106,8 +106,8 @@ export default function Hyakki() {
 }
 
 function Home({ open }: { open: (v: string) => void }) {
-  const { progress, loading, days, prefs, todayAnswers } = useProgress();
-  const [{ currentBook, hyakkiType }] = useSettings();
+  const { progress, recall, loading, days, prefs, todayAnswers } = useProgress();
+  const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
   const { s } = useHyakki();
   const fight = useFight();
   const y = yokaiAt(s.stage);
@@ -116,6 +116,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const streak = days ? computeStreak(days).current : 0;
   const goal = prefs?.daily_goal ?? 0;
   const today = dayKey();
+  const due = useMemo(() => (loading ? 0 : recallIn(currentBook, includeRelated, progress, recall, today, hyakkiType).length), [currentBook, hyakkiType, includeRelated, loading, progress, recall, today]);
   const free = freeDraw(s, today);
   const foes = BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from);
   const raid = raidNow(s, today);
@@ -167,10 +168,13 @@ function Home({ open }: { open: (v: string) => void }) {
               退治に行く<small>10語</small>
             </button>
           )}
-          <div className="hy-two">
+          <div className="hy-two hy-picks">
             <button onClick={() => open("range")}>{BOOKS.find((b) => b.id === currentBook)?.name}</button>
             <button disabled={loading || weak === 0} onClick={() => open("weak")}>
-              {loading ? "苦手で戦う" : weak > 0 ? `苦手${weak}語で戦う` : "苦手はなし"}
+              苦手<small>{loading ? "" : weak > 0 ? `${weak}語` : "なし"}</small>
+            </button>
+            <button disabled={due === 0} onClick={() => open("recall")}>
+              忘れかけ<small>{loading || !recall ? "" : due > 0 ? `${due}語` : "なし"}</small>
             </button>
           </div>
           <nav className="hy-nav">
