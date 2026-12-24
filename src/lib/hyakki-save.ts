@@ -6,11 +6,13 @@
 export type YokaiId = "kitsune" | "nekomata" | "oni" | "tsuchigumo" | "tengu";
 export type WeaponId =
   | "yumi" | "higekiri" | "kogitsune" | "hizamaru" | "onimaru" | "kogarasu" | "shishio" | "dojigiri" | "kusanagi"
-  | "uzuchi" | "kuwa" | "yoshitsune" | "iwatoshi" | "yoichi" | "nukemaru" | "raijodo" | "juzumaru" | "odenta" | "mikazuki" | "futsu" | "ohabari" | "nuboko";
+  | "uzuchi" | "kuwa" | "yoshitsune" | "iwatoshi" | "yoichi" | "nukemaru" | "raijodo" | "juzumaru" | "odenta" | "mikazuki" | "futsu" | "ohabari" | "nuboko"
+  | "azusa" | "ayame" | "yagen" | "tonbo" | "nikkari" | "shichishi" | "heshikiri" | "ikutachi" | "makako";
 export type BossId = "nue" | "shuten" | "orochi";
 export type TreasureId =
   | "hiogi" | "kai" | "misu" | "fumi" | "biwa" | "kozuchi" | "hagoromo" | "eda" | "hachi" | "kawagoromo" | "tama" | "koyasu"
-  | "takimono" | "sai" | "mari" | "saeda" | "fusego" | "kakuremino" | "sessho" | "seizan" | "kagami" | "magatama" | "kusuri";
+  | "takimono" | "sai" | "mari" | "saeda" | "fusego" | "kakuremino" | "sessho" | "seizan" | "kagami" | "magatama" | "kusuri"
+  | "suzuri" | "yugao" | "karagoromo" | "tosa" | "tamate" | "tobiume" | "nyoi" | "tokusa";
 export type ItemId = WeaponId | TreasureId;
 export type QuestId = "learn" | "redo" | "combo" | "crit" | "ougi" | "kill" | "typed" | "ex" | "raid";
 /** 怨霊になった語の記録：[日をあけて正解した回数の合計, 最後に正解した日, 成仏したときのまちがいの数] */
@@ -30,6 +32,8 @@ export type HyakkiSave = {
   eqAt: number;
   /** 2本目の武器（選んだ時刻は eqAt と同じ） */
   eq2: WeaponId | "";
+  /** おまかせ：1なら、戦うたびに相手に合わせて装備を選ぶ（選んだ時刻は eqAt と同じ） */
+  auto: number;
   /** 覚醒した武器は1 */
   aw: Record<WeaponId, number>;
   /** 百物語を何話まで終えたか */
@@ -56,8 +60,9 @@ export type HyakkiSave = {
   top: number;
   /** 無料のおみくじを最後に引いた日 */
   free: string;
-  /** 身につけている宝物と、選んだ時刻 */
+  /** 身につけている宝物（2つまで。先に選んだほうが tq）と、選んだ時刻 */
   tq: TreasureId | "";
+  tq2: TreasureId | "";
   tqAt: number;
   /** 最大の連 */
   best: number;
@@ -71,11 +76,14 @@ export const STAGE_WEAPONS: WeaponId[] = ["yumi", "higekiri", "kogitsune", "hiza
 export const BOSS_WEAPON: Record<BossId, WeaponId> = { nue: "shishio", shuten: "dojigiri", orochi: "kusanagi" };
 export const BOSS_IDS: BossId[] = ["nue", "shuten", "orochi"];
 /** おみくじでしか手に入らない武器 */
-export const DRAW_WEAPONS: WeaponId[] = ["uzuchi", "kuwa", "yoshitsune", "iwatoshi", "yoichi", "nukemaru", "raijodo", "juzumaru", "odenta", "mikazuki", "futsu", "ohabari", "nuboko"];
+export const DRAW_WEAPONS: WeaponId[] = ["uzuchi", "kuwa", "yoshitsune", "iwatoshi", "yoichi", "nukemaru", "raijodo", "juzumaru", "odenta", "mikazuki", "futsu", "ohabari", "nuboko",
+  "azusa", "ayame", "yagen", "tonbo", "nikkari", "shichishi", "heshikiri", "ikutachi", "makako",
+];
 export const WEAPON_IDS: WeaponId[] = [...STAGE_WEAPONS, ...BOSS_IDS.map((b) => BOSS_WEAPON[b]), ...DRAW_WEAPONS];
 export const TREASURE_IDS: TreasureId[] = [
   "hiogi", "kai", "misu", "fumi", "takimono", "sai", "mari", "biwa", "kozuchi", "hagoromo", "saeda", "fusego", "kakuremino",
   "eda", "hachi", "kawagoromo", "tama", "koyasu", "sessho", "seizan", "kagami", "magatama", "kusuri",
+  "suzuri", "yugao", "karagoromo", "tosa", "tamate", "tobiume", "nyoi", "tokusa",
 ];
 export const ITEM_IDS: ItemId[] = [...WEAPON_IDS, ...TREASURE_IDS];
 export const MAX_LV = 10;
@@ -114,7 +122,8 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   STAGE_WEAPONS.forEach((id, k) => k <= stage && (lv[id] = Math.max(1, lv[id])));
   for (const b of BOSS_IDS) if (boss[b] > 0) lv[BOSS_WEAPON[b]] = Math.max(1, lv[BOSS_WEAPON[b]]);
   for (const id of WEAPON_IDS) if (wd[id] > 0) lv[id] = Math.max(1, lv[id]);
-  const tq = TREASURE_IDS.includes(r.tq as TreasureId) && tr[r.tq as TreasureId] > 0 ? (r.tq as TreasureId) : "";
+  const worn = (id: unknown): id is TreasureId => TREASURE_IDS.includes(id as TreasureId) && tr[id as TreasureId] > 0;
+  const [tq = "", tq2 = ""] = [...new Set([r.tq, r.tq2])].filter(worn);
   const has = (id: unknown): id is WeaponId => WEAPON_IDS.includes(id as WeaponId) && lv[id as WeaponId] > 0;
   const eq = has(r.eq) ? r.eq : "yumi";
   const aw = nums(WEAPON_IDS, r.aw);
@@ -129,6 +138,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     eq,
     eqAt: num(r.eqAt, 1e15),
     eq2: has(r.eq2) && r.eq2 !== eq ? r.eq2 : "",
+    auto: num(r.auto, 1),
     aw,
     tower: num(r.tower, TOWER_TOP),
     rk: num(r.rk, 99),
@@ -145,6 +155,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     top: num(r.top),
     free: day(r.free),
     tq,
+    tq2,
     tqAt: num(r.tqAt, 1e15),
     best: num(r.best),
     day: day(r.day),
@@ -180,10 +191,12 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     top: Math.max(a.top, b.top),
     free: a.free > b.free ? a.free : b.free,
     tq: t.tq,
+    tq2: t.tq2,
     tqAt: t.tqAt,
     eq: e.eq,
     eqAt: e.eqAt,
     eq2: e.eq2,
+    auto: e.auto,
     aw: maxOf(WEAPON_IDS, a.aw, b.aw),
     tower: Math.max(a.tower, b.tower),
     rk: Math.max(a.rk, b.rk),

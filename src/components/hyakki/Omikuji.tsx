@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, itemOf, ownItem, powerText, trPower, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, itemOf, ownItem, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
@@ -58,7 +58,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
   const left = Math.max(1, PITY - (s.draws - s.big));
   const leftTop = Math.max(1, PITY_TOP - (s.draws - s.top));
   const have = ITEM_IDS.filter((id) => ownItem(s, id)).length;
-  const using = res && (s.eq === res.id || s.tq === res.id);
+  const using = res && (s.eq === res.id || s.tq === res.id || s.tq2 === res.id);
 
   return (
     <>
@@ -78,9 +78,11 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
                 {isWeapon(res.id) ? "武器" : "宝物"}　{res.refund ? `もう最高の段なので、霊玉${REFUND}になった` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}
               </p>
               <p>
-                <b>{isWeapon(res.id) ? `攻撃${weaponAtk(s, res.id)}、${WEAPONS[res.id].power}` : powerText(trPower(s, res.id))}</b>
+                <b>{isWeapon(res.id) ? `攻撃${weaponAtk(s, res.id)}、${WEAPONS[res.id].power}` : trText(s, res.id)}</b>
               </p>
-              {!using && (
+              {s.auto ? (
+                <p>合う相手のときに、おまかせで装備します</p>
+              ) : !using && (
                 <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
                   {isWeapon(res.id) ? "装備する" : "身につける"}
                 </button>

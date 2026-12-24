@@ -12,10 +12,10 @@ export type Power = { atk?: number; pct?: number; crit?: number; back?: number; 
 
 /* ---------- 弱点：装備の1本目か2本目がこれなら、攻撃が2倍 ---------- */
 export const WEAK_MUL = 2;
-const BOWS: WeaponId[] = ["yumi", "kuwa", "yoshitsune", "yoichi", "raijodo"];
+const BOWS: WeaponId[] = ["yumi", "kuwa", "yoshitsune", "yoichi", "raijodo", "azusa", "makako"];
 export const WEAK: Record<FoeId, { ids: WeaponId[]; name: string; why: string }> = {
   kitsune: { ids: BOWS, name: "弓", why: "玉藻前は、那須野で武士の矢に射られた。能『殺生石』" },
-  nekomata: { ids: ["uzuchi", "yumi"], name: "卯槌・桃の弓", why: "退治した話はないので、魔よけの道具が効く" },
+  nekomata: { ids: ["uzuchi", "yumi", "ayame"], name: "卯槌・桃の弓・菖蒲の太刀", why: "退治した話はないので、魔よけの道具が効く" },
   oni: { ids: ["higekiri", "onimaru"], name: "髭切・鬼丸", why: "渡辺綱が、羅生門の鬼の腕を斬った。能『羅生門』" },
   tsuchigumo: { ids: ["hizamaru"], name: "膝丸", why: "源頼光が斬り、刀は「蜘蛛切」とよばれた。『平家物語』剣巻" },
   tengu: { ids: ["juzumaru", "yoshitsune"], name: "数珠丸・義経の弓", why: "仏の力に負ける話が多い。能『鞍馬天狗』では、牛若（義経）に兵法を教えた" },
@@ -25,12 +25,12 @@ export const WEAK: Record<FoeId, { ids: WeaponId[]; name: string; why: string }>
   mukade: { ids: BOWS, name: "弓", why: "俵藤太が、三本目の矢で眉間を射ぬいた。『俵藤太物語』" },
   dojoji: { ids: ["juzumaru", "nukemaru"], name: "数珠丸・抜丸", why: "僧が法華経で救った。抜丸は、大蛇を追いはらった刀" },
   ushioni: { ids: ["higekiri", "uzuchi"], name: "髭切・卯槌", why: "鬼を斬った刀と、魔よけの槌が効く" },
-  andon: { ids: ["mikazuki", "kuwa"], name: "三日月宗近・桑の弓", why: "退治した話はないので、月の光と魔よけの矢が効く" },
+  andon: { ids: ["mikazuki", "kuwa", "nikkari"], name: "三日月宗近・桑の弓・にっかり青江", why: "退治した話はないので、月の光と魔よけの矢、幽霊を斬った刀が効く" },
 };
 
 /* ---------- しかけ：ふつうの妖怪の、戦い方のちがい ---------- */
 export const TRICK: Record<YokaiId, { name: string; text: string }> = {
-  kitsune: { name: "化ける", text: "とちゅうで意味を問うてくる。見破ると、攻撃が1.3倍" },
+  kitsune: { name: "化ける", text: "とちゅうで、前に覚えた語を4択で問うてくる。見破ると、攻撃が1.5倍" },
   nekomata: { name: "闇にひそむ", text: "3連より前は攻撃が8割。3連からは1.3倍" },
   oni: { name: "かたい皮", text: "会心は1.4倍きくが、ふつうの攻撃は9割" },
   tsuchigumo: { name: "糸", text: "糸がからんで攻撃が7割。3連で断つと、そのあと1.3倍" },
@@ -55,6 +55,8 @@ const OUGI: Record<WeaponId, [string, Kind]> = {
   hizamaru: ["蜘蛛切", "mamori"], dojigiri: ["大江山", "ichi"], kusanagi: ["草薙ぎ", "sue"], uzuchi: ["魔よけ", "mamori"], iwatoshi: ["薙ぎ払い", "ran"],
   nukemaru: ["ひとり抜き", "ichi"], juzumaru: ["念珠", "sue"], odenta: ["病ばらい", "iyashi"], mikazuki: ["月の光", "yumi"], futsu: ["神の目ざめ", "ran"],
   ohabari: ["火神斬り", "tame"], nuboko: ["国生み", "sue"],
+  azusa: ["弦打ち", "yumi"], ayame: ["菖蒲打ち", "mamori"], yagen: ["薬研通し", "iyashi"], tonbo: ["蜻蛉返り", "ren"], nikkari: ["灯籠斬り", "ichi"],
+  shichishi: ["七つの枝", "ran"], heshikiri: ["棚ごと圧し切り", "tame"], ikutachi: ["根の国", "sue"], makako: ["返し矢", "tame"],
 };
 /** up＝覚醒した武器は、奥義も強くなる */
 export function ougiOf(id: WeaponId, up: boolean): Ougi {
@@ -86,6 +88,11 @@ export const SETS: SetDef[] = [
   { id: "heike", name: "平家の楽の音", ids: ["saeda", "seizan"], power: { gem: 12 }, src: "敦盛の笛と、経正の琵琶。『平家物語』" },
   { id: "tsuki", name: "月の都", ids: ["hagoromo", "kusuri"], power: { pct: 12, guard: 1 }, src: "かぐや姫をむかえに来た天人が持っていた。『竹取物語』" },
   { id: "izanagi", name: "イザナギの神代", ids: ["nuboko", "ohabari"], power: { pct: 15 }, src: "国を生んだ矛と、火の神を斬った剣。『古事記』" },
+  { id: "ise", name: "伊勢物語", ids: ["azusa", "karagoromo"], power: { pct: 6 }, src: "二十四段の「梓弓」の歌と、東下りの「唐衣」の歌" },
+  { id: "nikki", name: "日記と随筆", ids: ["suzuri", "tosa"], power: { gem: 8 }, src: "『徒然草』の書き出しの硯と、『土佐日記』" },
+  { id: "nobunaga", name: "信長の愛刀", ids: ["yagen", "heshikiri"], power: { pct: 8 }, src: "どちらも、織田信長が持っていたと伝わる" },
+  { id: "ryugu", name: "竜宮の宝", ids: ["tamate", "nyoi"], power: { pct: 12 }, src: "竜宮のみやげの箱と、龍王が持つとされた玉" },
+  { id: "amakuni", name: "神々の授け物", ids: ["ikutachi", "makako"], power: { pct: 15 }, src: "スサノオのもとから持ち帰った太刀と、天の神から授かった弓。『古事記』" },
   { id: "nandai", name: "五つの難題", ids: ["hachi", "eda", "kawagoromo", "tama", "koyasu"], power: { pct: 25, crit: 0.5 }, src: "かぐや姫が五人の求婚者に求めた宝。『竹取物語』" },
   { id: "tenka", name: "天下五剣", ids: ["dojigiri", "mikazuki", "odenta", "juzumaru", "onimaru"], power: { pct: 30, crit: 0.3 }, src: "名刀の中でも、とくにすぐれているとされた五本" },
   { id: "jingi", name: "三種の神器", ids: ["kusanagi", "kagami", "magatama"], power: { pct: 40, guard: 1 }, src: "天皇の位のしるしとして伝わる宝" },
@@ -114,3 +121,13 @@ export const QUESTS: Quest[] = [
 ];
 export const QUEST_GEM = 10;
 export const QUEST_ALL = 20;
+
+/* ---------- 武器の種類（装備の画面のしぼりこみ） ---------- */
+export type Bent = "hit" | "grow" | "word" | "guard" | "foe";
+export const STYLES: Record<Bent, { name: string; text: string; ids: WeaponId[] }> = {
+  hit: { name: "一撃", text: "会心や、すばやい答えで大きく当てる", ids: ["yumi", "higekiri", "dojigiri", "kuwa", "yoshitsune", "azusa", "makako", "kogarasu"] },
+  grow: { name: "積み重ね", text: "連や正解を重ねるほど強くなる", ids: ["kusanagi", "raijodo", "juzumaru", "mikazuki", "nukemaru", "futsu", "tonbo", "heshikiri", "yagen"] },
+  word: { name: "語で変わる", text: "苦手・新しい語・覚えた語など、出る語で強くなる", ids: ["onimaru", "nuboko", "ikutachi", "nikkari", "ayame", "shichishi"] },
+  guard: { name: "まちがえても強い", text: "「まだ」のあとも連を守ったり、取り戻したりする", ids: ["hizamaru", "uzuchi", "odenta", "kogitsune"] },
+  foe: { name: "大物・とどめ", text: "強敵や、弱った相手に強い", ids: ["shishio", "ohabari", "yoichi", "iwatoshi"] },
+};

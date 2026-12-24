@@ -2,13 +2,8 @@
 import type { ItemId, TreasureId, WeaponId } from "@/lib/hyakki-save";
 import { WEAPON_ART, katana } from "./art";
 import { TREASURE_ART, WEAPON_ART2 } from "./art2";
-
-const bow = (wood: string, wrap: string, string = "#fff") =>
-  `<path d="M22 104C74 100 102 70 104 18" stroke="${wood}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M52 96C58 92 68 84 74 77" stroke="${wrap}" stroke-width="9" fill="none"/><path d="M34 102L42 100M84 62L90 54M97 40L100 32" stroke="${wrap}" stroke-width="7"/><path d="M22 104L104 18" stroke="${string}" stroke-width="1.8"/>`;
-const arrow = (shaft: string, tip: string, feather: string) =>
-  `<path d="M20 30L92 94" stroke="${shaft}" stroke-width="4" stroke-linecap="round"/><path d="M99 101L78 94 90 81Z" fill="${tip}"/><path d="M20 30L18 45 30 52 33 41ZM20 30L35 26 43 37 33 41Z" fill="${feather}"/>`;
-const diag = (inner: string) => `<g transform="rotate(-45 60 60)">${inner}</g>`;
-const beads = (pts: number[][], r: number, fill: string) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join("");
+import { arrow, beads, bow, diag } from "./art-parts";
+import { TREASURES4, WEAPONS4 } from "./art4";
 
 const WEAPONS3: Partial<Record<WeaponId, string>> = {
   uzuchi: `<g transform="rotate(-20 60 50)"><path d="M56 50H66V104H56Z" fill="#c98443"/><rect x="24" y="20" width="74" height="38" rx="8" fill="#e8b27a"/><path d="M24 28C24 22 28 20 32 20V58C28 58 24 56 24 50ZM98 28C98 22 94 20 90 20V58C94 58 98 56 98 50Z" fill="#a9623a"/><path d="M44 20V58M78 20V58" stroke="#e0263f" stroke-width="6"/></g><path d="M62 62C40 70 34 88 24 112M66 62C58 80 58 96 52 114M70 62C78 80 82 96 84 114M72 60C92 70 98 88 106 106" stroke-width="4.5" fill="none" stroke-linecap="round" stroke="#ffc94d"/><path d="M64 62C48 76 46 94 38 114M71 61C86 76 92 94 96 112" stroke-width="4" fill="none" stroke-linecap="round" stroke="#46b8a8"/>`,
@@ -40,7 +35,7 @@ const TREASURES3: Partial<Record<TreasureId, string>> = {
   kusuri: `<path d="M4 116L38 72 48 80 60 66 72 80 82 72 116 116Z" fill="#46548f"/><path d="M38 72L48 80 60 66 72 80 82 72 74 62H46Z" fill="#eaf2ff"/><path d="M60 62C44 46 74 36 58 20 50 10 62 4 60 -4" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".6"/><path d="M48 30H72V42C90 48 94 66 88 80 84 90 74 94 60 94S36 90 32 80C26 66 30 48 48 42Z" fill="#fff0cf"/><path d="M33 62C46 70 74 70 87 62 91 76 84 90 60 90S29 76 33 62Z" fill="#c46bff"/><path d="M46 24H74V34H46Z" fill="#e0263f"/><path d="M44 36H76" stroke="#ffc94d" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="76" r="4" fill="#fff" opacity=".8"/><circle cx="68" cy="72" r="3" fill="#fff" opacity=".8"/>`,
 };
 
-export const ITEM_ART = { ...WEAPON_ART, ...WEAPON_ART2, ...WEAPONS3, ...TREASURE_ART, ...TREASURES3 } as Record<ItemId, string>;
+export const ITEM_ART = { ...WEAPON_ART, ...WEAPON_ART2, ...WEAPONS3, ...WEAPONS4, ...TREASURE_ART, ...TREASURES3, ...TREASURES4 } as Record<ItemId, string>;
 
 const LUM = `<feColorMatrix type="matrix" values=".34 .5 .16 0 0 .34 .5 .16 0 0 .34 .5 .16 0 0 0 0 0 1 0"/>`;
 const ramp = (r: string, g: string, b: string) => `<feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer>`;

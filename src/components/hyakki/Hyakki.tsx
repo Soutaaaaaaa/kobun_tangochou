@@ -5,15 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  AWAKE, BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, GHOST, MAX_LV, MAX_TR, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, SETS, STAGE_WEAPONS, TOWER, TOWER_TOP, TREASURES, TREASURE_IDS, TRICK, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, isWeakTo, learnedTotal, loadout, lvOf, ougiOf, ownItem, powerText, questCount, questsOf, raidNow, rankOf, setFull, towerAt, trLv, trPower,
-  typable, upCost, useHyakki, vrOf, weaponAtk, weaponName, yokaiAt, type FoeId, type WeaponId,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
+import Arms, { GearTip } from "./Arms";
 import Battle, { type BattleKind } from "./Battle";
 import Omikuji from "./Omikuji";
 import { ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
@@ -127,7 +126,7 @@ function Home({ open }: { open: (v: string) => void }) {
               体力 {left}/{y.max}
             </span>
           </div>
-          <FoeNote foe={y.id} open={open} />
+          <GearTip trick={TRICK[y.id].text} />
           <RankBar progress={progress} />
           <ModeSwitch />
           <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
@@ -180,24 +179,6 @@ function Home({ open }: { open: (v: string) => void }) {
   );
 }
 
-/** 今の妖怪の弱点としかけ。弱点の武器を持っているのに装備していなければ、装備の画面へ行ける */
-function FoeNote({ foe, open }: { foe: FoeId; open: (v: string) => void }) {
-  const { s } = useHyakki();
-  const on = isWeakTo(s, foe);
-  const can = !on && WEAK[foe].ids.some((id) => s.lv[id] > 0);
-  const t = TRICK[foe as keyof typeof TRICK];
-  return (
-    <p className="hy-foenote">
-      <span className={on ? "hy-sharp" : ""}>
-        弱点　{WEAK[foe].name}
-        {on && `（攻撃${WEAK_MUL}倍）`}
-      </span>
-      {can && <button onClick={() => open("arms")}>持ちかえる</button>}
-      {t && <span className="hy-trick">しかけ　{t.text}</span>}
-    </p>
-  );
-}
-
 function Quests({ onClose }: { onClose: () => void }) {
   const { s } = useHyakki();
   const today = dayKey();
@@ -223,203 +204,6 @@ function Quests({ onClose }: { onClose: () => void }) {
       </p>
     </Sheet>
   );
-}
-
-const TABS = [["w", "武器"], ["t", "宝物"], ["s", "組"]] as const;
-function Arms({ onClose }: { onClose: () => void }) {
-  const { s, equip, second, forge, awaken, wear } = useHyakki();
-  const gems = gemsOf(s);
-  const [tab, setTab] = useState<"w" | "t" | "s">("w");
-  const [done, setDone] = useState<WeaponId | null>(null);
-  const kit = loadout(s);
-  const foe = yokaiAt(s.stage);
-  const good = (id: WeaponId) => WEAK[foe.id].ids.includes(id);
-  // 並びは開いたときに決める（今の装備が先頭、次に今の妖怪の弱点、あとは強い順）。押すたびに動かないように
-  const [ws] = useState(() => {
-    const top = (id: WeaponId) => (id === s.eq ? 3 : id === s.eq2 ? 2 : good(id) ? 1 : 0);
-    return WEAPON_IDS.filter((id) => s.lv[id] > 0).sort((a, b) => top(b) - top(a) || weaponAtk(s, b) - weaponAtk(s, a));
-  });
-  const [ts] = useState(() => TREASURE_IDS.filter((id) => s.tr[id] > 0).reverse().sort((a, b) => Number(b === s.tq) - Number(a === s.tq)));
-  const yet = WEAPON_IDS.filter((id) => s.lv[id] === 0 && !DRAW_WEAPONS.includes(id));
-  const sets = SETS.filter((x) => setFull(s, x)).length;
-  return (
-    <Sheet title="装備" right={<b>霊玉 {gems}</b>} onClose={onClose}>
-      <div className="hy-now-set">
-        <p>
-          今の攻撃 <b>{kit.atk}</b>
-        </p>
-        <p>
-          {weaponName(s, s.eq)}
-          {s.eq2 && `と${weaponName(s, s.eq2)}`}
-          {s.tq && `、${TREASURES[s.tq].name}`}
-        </p>
-        <p>
-          武器と宝物{kit.plain}、蔵の力+{kit.store}%{kit.set > 0 && `、組+${kit.set}%`}
-        </p>
-      </div>
-      <div className="hy-tabs hy-tabs3">
-        {TABS.map(([k, name]) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
-            {name} <small>{k === "w" ? ws.length : k === "t" ? ts.length : `${sets}/${SETS.length}`}</small>
-          </button>
-        ))}
-      </div>
-      {tab === "w" && (
-        <ul className="hy-arms">
-          {ws.map((id) => {
-            const w = WEAPONS[id];
-            const lv = lvOf(s, id);
-            const on = s.eq === id;
-            const on2 = s.eq2 === id;
-            const cost = upCost(s.lv[id]);
-            const v = vrOf(s, id);
-            const up = awake(s, id);
-            const o = ougiOf(id, up);
-            return (
-              <li key={id} className={on || on2 ? "hy-on" : ""}>
-                <ItemIcon id={id} v={v} up={up} />
-                <div>
-                  <h2 className="hy-brush">
-                    {weaponName(s, id)}
-                    <VBadge v={v} />
-                    <small>{w.yomi}</small>
-                  </h2>
-                  <p className="hy-atk">
-                    攻撃 <b key={`${lv}${up}`} className={done === id ? "hy-up" : ""}>{weaponAtk(s, id)}</b>
-                    <span>
-                      {w.luck}　{up ? "覚醒" : lv === MAX_LV ? "最高の段" : `${lv}段`}
-                    </span>
-                  </p>
-                  {good(id) && <p className="hy-good">今の妖怪（{foe.name}）の弱点</p>}
-                  <p>
-                    <b className="hy-kata">{w.kata}</b>
-                    <b>{w.power}{up && `。会心の倍率+${AWAKE.crit}`}</b>
-                  </p>
-                  <p>
-                    奥義「{o.name}」　{o.text}
-                  </p>
-                  <p className="hy-src">{w.src}</p>
-                </div>
-                <div className="hy-two hy-three">
-                  <button aria-pressed={on} disabled={on} onClick={() => equip(id)}>
-                    1本目
-                  </button>
-                  <button aria-pressed={on2} disabled={on} onClick={() => second(id)}>
-                    2本目
-                  </button>
-                  {lv < MAX_LV ? (
-                    <button
-                      disabled={gems < cost}
-                      onClick={() => {
-                        forge(id);
-                        setDone(id);
-                      }}
-                    >
-                      強化 +2<small>霊玉 {cost}</small>
-                    </button>
-                  ) : (
-                    <button
-                      disabled={up || gems < AWAKE.cost}
-                      onClick={() => {
-                        awaken(id);
-                        setDone(id);
-                      }}
-                    >
-                      {up ? "覚醒した" : "覚醒"}
-                      {!up && <small>霊玉 {AWAKE.cost}</small>}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-          {yet.map((id) => (
-            <li key={id} className="hy-locked">
-              <ItemIcon id={id} dark />
-              <div>
-                <h2 className="hy-brush">？？？</h2>
-                <p>{dropper(id)}を倒すと手に入る</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {tab === "t" && (
-        <ul className="hy-arms hy-trs">
-          {ts.map((id) => {
-            const x = TREASURES[id];
-            const on = s.tq === id;
-            const v = vrOf(s, id);
-            return (
-              <li key={id} className={on ? "hy-on" : ""}>
-                <ItemIcon id={id} v={v} />
-                <div>
-                  <h2 className="hy-brush">
-                    {x.name}
-                    <VBadge v={v} />
-                    <small>{x.yomi}</small>
-                  </h2>
-                  <p>
-                    {x.luck}　{trLv(s, id) === MAX_TR ? "最高の段" : `${trLv(s, id)}段`}
-                  </p>
-                  <p>
-                    <b>{powerText(trPower(s, id))}</b>
-                  </p>
-                  <p className="hy-src">{x.src}</p>
-                  <button className="hy-line" aria-pressed={on} disabled={on} onClick={() => wear(id)}>
-                    {on ? "身につけている" : "身につける"}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-          {ts.length === 0 && <li className="hy-none">宝物は、おみくじで手に入ります。1つ身につけると強くなります。</li>}
-        </ul>
-      )}
-      {tab === "s" && (
-        <ul className="hy-sets">
-          {[...SETS].sort((a, b) => Number(setFull(s, b)) - Number(setFull(s, a))).map((x) => {
-            const n = x.ids.filter((id) => ownItem(s, id)).length;
-            const ok = n === x.ids.length;
-            return (
-              <li key={x.id} className={ok ? "hy-on" : ""}>
-                <h2 className="hy-brush">
-                  {x.name}
-                  <small>{ok ? "そろった" : `${n}/${x.ids.length}`}</small>
-                </h2>
-                <p>
-                  <b>{powerText(x.power)}</b>
-                </p>
-                <div>
-                  {x.ids.map((id) => (
-                    <figure key={id} className={ownItem(s, id) ? "" : "hy-locked"}>
-                      <ItemIcon id={id} v={vrOf(s, id)} dark={!ownItem(s, id)} />
-                      <figcaption>{id in WEAPONS ? WEAPONS[id as WeaponId].name : TREASURES[id as keyof typeof TREASURES].name}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-                <p className="hy-src">{x.src}</p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="hy-hint">
-        {tab === "w"
-          ? "攻撃の数字は1本目のものを使い、強みは2本とも効きます。奥義は1本目のものです。どちらかが弱点の武器なら、攻撃が2倍になります。蔵の力は、武器か宝物を1種類持つごとに1%上がります（金の版はさらに1%、ダイヤの版は2%）。"
-          : tab === "t"
-            ? "身につけられる宝物は1つです。おみくじで同じ宝物が出ると、段が上がります。"
-            : "全部持っていれば、装備していなくても力が付きます。いくつそろえても、全部足されます。"}
-      </p>
-      {tab === "w" && <p className="hy-hint">霊玉は、覚えた1語で2個、妖怪を倒すと30個、その日の最初の戦いで20個もらえます。強敵・百物語・大妖怪・依頼でももらえます。</p>}
-    </Sheet>
-  );
-}
-
-/** その武器を落とす相手の名前 */
-function dropper(id: WeaponId) {
-  const b = BOSS_IDS.find((x) => BOSS_WEAPON[x] === id);
-  return b ? BOSSES[b].name : YOKAI[STAGE_WEAPONS.indexOf(id) - 1].name;
 }
 
 /** 挑戦：百物語・大妖怪・怨霊・例文・強敵 */
@@ -453,10 +237,7 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
                 第{n}話　{foeInfo(next.id).name}　体力 {next.max}
               </b>
             </p>
-            <p>
-              弱点　{WEAK[next.id].name}
-              {isWeakTo(s, next.id) && "（装備中）"}
-            </p>
+            <GearTip kind="tower" />
             <p className="hy-src">
               1話終えるごとに灯が1つ消えて、妖怪が強くなります。1戦10語のうちに倒しきれば次の話へ。負けても失うものはありません。答え方は「タイプ」だけです。
             </p>
@@ -493,10 +274,7 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
             体力 {raid.max - raid.dmg}/{raid.max}
           </span>
         </div>
-        <p>
-          弱点　{WEAK[raid.foe.id].name}
-          {isWeakTo(s, raid.foe.id) && "（装備中）"}
-        </p>
+        {raid.dead ? <p>弱点　{WEAK[raid.foe.id].name}</p> : <GearTip kind="raid" />}
         <p className="hy-src">{raid.foe.src}</p>
         {raid.dead ? (
           <p>
@@ -572,10 +350,7 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
                       <b>体力 {bossMax(b, n)}</b>
                       {n > 0 && `　${n}回 退治`}
                     </p>
-                    <p>
-                      弱点　{WEAK[id].name}
-                      {isWeakTo(s, id) && "（装備中）"}
-                    </p>
+                    <GearTip kind={id} />
                     <p>{b.skill}</p>
                     <p className="hy-src">{b.src}</p>
                     <p className="hy-drop">
