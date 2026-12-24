@@ -5,6 +5,7 @@ import { CLOUD_SYNCED, mergeFromCloud, setCloudPusher, type CloudRow } from "@/l
 import { createClient } from "@/lib/supabase/client";
 import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
+import { stepRecall, type RecallMap } from "@/lib/recall";
 import { dayKey, type DayMap } from "@/lib/streak";
 
 /** 1日の目標と毎日の通知（Supabase の kg_prefs。アカウントごと） */
@@ -24,6 +25,9 @@ type Ctx = {
   progress: ProgressMap;
   /** 日ごとの学習数（カレンダー・連続日数）。読み込み前は null */
   days: DayMap | null;
+  /** 語ごとの覚え具合（忘れかけ復習）。読み込み前と、読み込めなかったとき（recallFailed）は null */
+  recall: RecallMap | null;
+  recallFailed: boolean;
   loading: boolean;
   error: string | null;
   record: (wordNo: number, correct: boolean, mode: StudyMode) => void;
@@ -86,6 +90,8 @@ export default function ProgressProvider({
   const [progress, setProgress] = useState<ProgressMap>(new Map());
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState<DayMap | null>(null);
+  const [recall, setRecall] = useState<RecallMap | null>(null);
+  const [recallFailed, setRecallFailed] = useState(false);
 
   useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Tokyo";
@@ -93,6 +99,13 @@ export default function ProgressProvider({
       // 0005 の SQL が未実行でも他の機能は動くよう、失敗時は空のまま
       const rows = error ? [] : ((data ?? []) as { day: string; answers: number; wrong: number }[]);
       setDays(new Map(rows.map((r) => [r.day, { answers: r.answers, wrong: r.wrong }])));
+    });
+    // 0033 の SQL が未実行なら、忘れかけ復習だけが使えない
+    supabase.rpc("kg_recall", { p_tz: tz }).then(({ data, error }) => {
+      if (error) {
+        console.error("kg_recall", error);
+        setRecallFailed(true);
+      } else setRecall(new Map(Object.entries((data ?? {}) as Record<string, [number, string]>).map(([n, r]) => [Number(n), r])));
     });
   }, [supabase]);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +157,7 @@ export default function ProgressProvider({
         next.set(k, { answers: cur.answers + 1, wrong: cur.wrong + (correct ? 0 : 1) });
         return next;
       });
+      setRecall((prev) => prev && new Map(prev).set(wordNo, stepRecall(prev.get(wordNo), correct, dayKey())));
       supabase
         .rpc("record_answer", { p_word_no: wordNo, p_correct: correct, p_mode: mode })
         .then(({ data, error }) => {
@@ -287,7 +301,9 @@ export default function ProgressProvider({
     const push = (row: CloudRow) => {
       pending.set(row.key, row.value);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(flush, 1200);
+      // 「終えた・やめた」印は待たずに送る（すぐ画面を閉じると、終わった学習が「中断中」に戻ってしまうため）
+      if ((row.value as { deleted?: boolean } | null)?.deleted) flush();
+      else timer = setTimeout(flush, 1200);
     };
 
     // 0031 の SQL が未実行（表がない）なら、この端末だけに保存する
@@ -359,8 +375,8 @@ export default function ProgressProvider({
   }, [celebrate]);
 
   const value = useMemo(
-    () => ({ userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers }),
-    [userId, username, isAdmin, progress, days, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers],
+    () => ({ userId, username, isAdmin, progress, days, recall, recallFailed, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers }),
+    [userId, username, isAdmin, progress, days, recall, recallFailed, loading, error, record, setWeak, setKnown, prefs, savePrefs, todayAnswers],
   );
 
   return (

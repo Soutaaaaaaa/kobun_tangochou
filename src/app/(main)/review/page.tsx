@@ -5,19 +5,15 @@ import AppBar, { Page } from "@/components/AppBar";
 import FlashCards from "@/components/FlashCards";
 import { useProgress } from "@/components/ProgressProvider";
 import Quiz, { type QuizFormat, type QuizItem } from "@/components/Quiz";
-import { REVIEW_SIZE, buildTodayReview } from "@/lib/review";
+import { REVIEW_SIZE, buildTodayReview, reviewPool } from "@/lib/review";
 import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, loadSession, type Saved } from "@/lib/session-store";
 import { getSettings, useSettings } from "@/lib/settings";
-import { BOOK_WORDS, isBookId, quizzable, type BookId } from "@/lib/words";
-import type { ProgressMap } from "@/lib/progress";
+import { isBookId, type BookId } from "@/lib/words";
 import { BOOKS } from "@/lib/books";
 
 /** 中断の保存キー（古文単語400 は従来どおり "review"） */
 const saveKeyOf = (b: BookId) => (b === "kobun400" ? "review" : `review-${b}`);
-/** 復習に出す語。おまけ（慣用句など）は、一度でも学習したものだけ */
-const poolOf = (b: BookId, rel: boolean, progress: ProgressMap) =>
-  BOOK_WORDS[b].filter((w) => quizzable(w) && (rel || !w.rel) && (!w.extra || progress.has(w.n)));
 
 export default function ReviewPage() {
   const { progress, loading } = useProgress();
@@ -83,7 +79,7 @@ export default function ReviewPage() {
 
   // 学習記録が読み込まれたら一度だけ組み立てる
   useEffect(() => {
-    if (!loading && items === null) setItems(buildTodayReview(progress, REVIEW_SIZE, Date.now(), poolOf(book, rel, progress)));
+    if (!loading && items === null) setItems(buildTodayReview(progress, REVIEW_SIZE, Date.now(), reviewPool(book, rel, progress)));
   }, [loading, progress, items, book, rel]);
 
   const counts = items
@@ -98,7 +94,7 @@ export default function ReviewPage() {
     <button
       className="btn"
       onClick={() => {
-        setItems(buildTodayReview(progress, REVIEW_SIZE, Date.now(), poolOf(book, rel, progress)));
+        setItems(buildTodayReview(progress, REVIEW_SIZE, Date.now(), reviewPool(book, rel, progress)));
         clearSession(SAVE_KEY);
         setSaved(null);
         setResume(null);

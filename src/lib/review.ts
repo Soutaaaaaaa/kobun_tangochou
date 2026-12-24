@@ -1,8 +1,12 @@
 import { daysSince, type ProgressMap } from "./progress";
 import { difficultyWeight, weightedShuffle } from "./weight";
-import { WORDS400, shuffle, type Word } from "./words";
+import { BOOK_WORDS, WORDS400, quizzable, shuffle, type BookId, type Word } from "./words";
 
 export type ReviewItem = { word: Word; reason: string; kind: "priority" | "normal" };
+
+/** 復習に出す語。おまけ（慣用句など）は、一度でも学習したものだけ */
+export const reviewPool = (b: BookId, rel: boolean, progress: ProgressMap) =>
+  BOOK_WORDS[b].filter((w) => quizzable(w) && (rel || !w.rel) && (!w.extra || progress.has(w.n)));
 
 export const REVIEW_SIZE = 40;
 /** 40問のうち優先枠の割合（残りは普通の単語を織り込む） */

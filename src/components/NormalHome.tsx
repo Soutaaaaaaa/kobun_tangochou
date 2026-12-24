@@ -9,17 +9,19 @@ import StreakCard from "@/components/StreakCard";
 import WordSearch from "@/components/WordSearch";
 import { ago, isKnown } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
-import { REVIEW_SIZE } from "@/lib/review";
+import { dueWords } from "@/lib/recall";
+import { REVIEW_SIZE, reviewPool } from "@/lib/review";
 import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, listSessions } from "@/lib/session-store";
 import { useSettings } from "@/lib/settings";
+import { dayKey } from "@/lib/streak";
 import { bookCats, bookSections, catWords, headwords, sectionGroups, sectionWords, type BookId } from "@/lib/words";
 
 /** ふつうの単語帳のトップ。百鬼夜行モードのときは「単語帳」（/words）から開く */
 export default function NormalHome() {
-  const { username, isAdmin, progress, loading } = useProgress();
+  const { username, isAdmin, progress, recall, loading } = useProgress();
   const [paused, setPaused] = useState<ReturnType<typeof listSessions>>([]);
-  const [{ resumeMode, currentBook: book, hyakki }, setSettings] = useSettings();
+  const [{ resumeMode, currentBook: book, hyakki, includeRelated }, setSettings] = useSettings();
   useEffect(() => {
     setPaused(listSessions());
     // ほかの端末の中断中の学習を読み込んだら（cloud-store）読み直す
@@ -46,6 +48,10 @@ export default function NormalHome() {
       ),
     }),
     [knownOf, progress, book],
+  );
+  const due = useMemo(
+    () => (recall && !loading ? dueWords(reviewPool(book, book === "kobun315" && includeRelated, progress), recall, dayKey()).length : null),
+    [recall, loading, book, includeRelated, progress],
   );
   const bookName = BOOKS.find((b) => b.id === book)?.name ?? "";
 
@@ -143,6 +149,16 @@ export default function NormalHome() {
             </span>
             <span className="flex items-center gap-1 text-[13px] font-medium opacity-85">
               {REVIEW_SIZE}問
+              <Icon.chev />
+            </span>
+          </Link>
+          <Link prefetch href="/recall" className="btn min-h-[54px] justify-between rounded-2xl px-4 text-[15px]">
+            <span className="flex items-center gap-2.5">
+              <Icon.clock />
+              忘れかけ復習
+            </span>
+            <span className="flex items-center gap-1 text-[13px] font-medium text-muted">
+              {due === null ? "" : due > 0 ? <b className="tabular-nums text-shu">今日 {due}語</b> : "今日の分はなし"}
               <Icon.chev />
             </span>
           </Link>
@@ -319,6 +335,12 @@ const svg = (d: React.ReactNode, cls = "h-5 w-5") => {
   return C;
 };
 const Icon = {
+  clock: svg(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>,
+  ),
   refresh: svg(
     <>
       <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
