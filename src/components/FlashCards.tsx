@@ -9,6 +9,7 @@ import { prewarmSimilar, similarWords } from "@/lib/similar";
 import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
 import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
+import Marked from "./Marked";
 import { InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -31,23 +32,6 @@ type Props = {
 };
 
 /** 句法の例文：白文・書き下し・訳 */
-/** 例文の〈 〉で囲んだ語を目立たせる */
-function Marked({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/〈(.*?)〉/).map((t, i) =>
-        i % 2 ? (
-          <b key={i} className="rounded-sm bg-ai-soft px-0.5 font-bold text-ai">
-            {t}
-          </b>
-        ) : (
-          t
-        ),
-      )}
-    </>
-  );
-}
-
 /** 例文（漢文は白文・書き下し・訳、古文は本文・訳） */
 export function KanbunExample({ ex, label }: { ex: NonNullable<Word["ex"]>; label?: string }) {
   const kobun = !ex.kudashi;

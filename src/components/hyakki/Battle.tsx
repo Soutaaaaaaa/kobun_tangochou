@@ -6,6 +6,7 @@ import {
   isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
+import { noteMix } from "@/lib/drill-store";
 import { clearFight, loadFight, saveFight, type FightSave } from "@/lib/hyakki-fight";
 import { warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
@@ -335,6 +336,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       if (!c.riddle || c.riddle.pick >= 0) return;
       const ok = k === c.riddle.ok;
       buzz(ok ? [15, 40, 30] : 60);
+      if (!ok) noteMix(c.riddle.words[c.riddle.ok].n, c.riddle.words[k].n);
       put({ riddle: { ...c.riddle, pick: k }, broke: ok, ...(ok ? { pose: "hit" as const, poseKey: c.poseKey + 1 } : {}) });
       keep(ahead(ref.current, ref.current.hp));
       later(() => {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { distractors, type QuizDir } from "@/lib/distractors";
+import { noteMix } from "@/lib/drill-store";
 import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type QuizSave } from "@/lib/session-store";
 import { buzz, useSettings } from "@/lib/settings";
@@ -50,7 +51,7 @@ const fromSave = (r: QuizSave): QuizItem[] =>
   });
 
 /** 問題文（漢文は読み・意味・句法で変える） */
-function promptOf(t: Word) {
+export function promptOf(t: Word) {
   if (t.book === "taikei") return "この句型の意味は？";
   if (t.book === "goho") return "この語の意味は？";
   if (t.book !== "kanbun") return "この古語の意味は？";
@@ -59,7 +60,7 @@ function promptOf(t: Word) {
 }
 
 /** 選択肢に出す答え（漢文の読みの問題は読み、それ以外は意味） */
-function Answer({ w }: { w: Word }) {
+export function Answer({ w }: { w: Word }) {
   if (w.book === "kanbun" && w.ask === "yomi") return <span className="font-word text-lg font-bold">{w.yomi}</span>;
   return <QuizMean w={w} />;
 }
@@ -230,6 +231,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
     const ok = n === t.n;
     buzz(ok ? 25 : [60, 50, 60]);
     record(t.n, ok, recordMode);
+    if (!ok) noteMix(t.n, n);
     const nextScore = score + (ok ? 1 : 0);
     const nextMissed = ok ? missed : [...missed, q.item];
     setScore(nextScore);

@@ -165,6 +165,7 @@ export default function NormalHome() {
           <div className="home-tiles grid grid-cols-2 gap-2">
             <Tile href="/random" icon={<Icon.dice />} label="ランダム出題" sub="範囲を選んで" />
             <Tile href="/weak" icon={<Icon.flag />} label="苦手リスト" sub={loading ? "–" : `${weak}語`} tone="shu" />
+            <Tile href="/mix" icon={<Icon.split />} label="見分けドリル" sub="似た語を2択で" />
             <Tile href="/timeattack" icon={<span aria-hidden className="text-lg leading-none">💣</span>} label="タイムアタック" sub="時間内に答える" />
             <Tile href="/calendar" icon={<Icon.cal />} label="カレンダー" sub="学習の記録" />
           </div>
@@ -341,6 +342,7 @@ const Icon = {
       <path d="M12 7v5l3.5 2" />
     </>,
   ),
+  split: svg(<path d="M8 4v16M16 4v16M3 9l5-5M21 9l-5-5" />),
   refresh: svg(
     <>
       <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />

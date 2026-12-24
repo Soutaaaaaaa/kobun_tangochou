@@ -276,11 +276,12 @@ export default function ProgressProvider({
 
     const send = (rows: CloudRow[]) => {
       if (rows.length === 0) return;
-      // ゲームの記録は別に送る（0032 の SQL が未実行だと断られるので、ほかの記録まで巻きこまないように）
-      const game = rows.filter((r) => r.key.startsWith("game:"));
-      if (game.length > 0 && game.length < rows.length) {
-        send(game);
-        rows = rows.filter((r) => !r.key.startsWith("game:"));
+      // ゲームとドリルの記録は別に送る（0032・0033 の SQL が未実行だと断られるので、ほかの記録まで巻きこまないように）
+      for (const p of ["game:", "drill:"]) {
+        const part = rows.filter((r) => r.key.startsWith(p));
+        if (part.length === 0 || part.length === rows.length) continue;
+        send(part);
+        rows = rows.filter((r) => !r.key.startsWith(p));
       }
       const at = new Date().toISOString();
       supabase
