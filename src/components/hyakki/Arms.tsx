@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  advise, awake, gemsOf, guess, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
-  type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type TreasureId, type WeaponId,
+  advise, awake, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { useProgress } from "../ProgressProvider";
+import { BarKey, Bars, Diff, Mark, bentOf } from "./Gauge";
 import { ItemIcon, Sheet, VBadge } from "./parts";
 
 const nameOf = (id: ItemId) => (isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name);
@@ -24,7 +25,7 @@ function useAdvice(kind: FoeKind, goals: string) {
   const typed = kind === "tower" || hyakkiType;
   const st = useMemo(() => styleOf(typed, hyakkiOnce, streak), [typed, hyakkiOnce, streak]);
   const foe = useMemo(() => targetOf(s, kind, today), [s, kind, today]);
-  const now = useMemo(() => guess(s, foe, st), [s, foe, st]);
+  const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);
   useEffect(() => {
     if (loading) return;
@@ -93,6 +94,12 @@ function Four({ gear, s }: { gear: Gear; s: ReturnType<typeof useHyakki>["s"] })
           <small>{label}</small>
           {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) && awake(s, id)} /> : <i aria-hidden="true" />}
           <span>{id ? nameOf(id) : "なし"}</span>
+          {id && isWeapon(id) && (
+            <em>
+              <Mark bent={bentOf(id)} />
+              {STYLES[bentOf(id)].name}
+            </em>
+          )}
         </li>
       ))}
     </ul>
@@ -133,6 +140,9 @@ export default function Arms({ onClose }: { onClose: () => void }) {
         </p>
         <p>{!foe.kind && now.slain ? `${now.slain}体くらい退治できそうです` : now.slain ? "倒しきれそうです" : foe.kind === "raid" ? "傷は1週間残るので、何日かに分けて倒せます" : foe.kind ? "今の装備では、倒しきれなさそうです" : "傷は次の戦いにも残ります"}</p>
         <Four gear={s} s={s} />
+        <Bars look={now} />
+        <BarKey />
+        <p className="hy-src">棒は1枚ごとのダメージ。すき間の右は、「まだ」にした語を取り返したとき</p>
         <p>
           攻撃 {kit.atk}（武器と宝物{kit.plain}、蔵の力+{kit.store}%{kit.set > 0 && `、組+${kit.set}%`}）
         </p>
@@ -150,17 +160,17 @@ export default function Arms({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      {tab === "r" && (list ? <Picks list={list} now={now.dmg} s={s} foe={foe} /> : <p className="hy-none">計算中</p>)}
-      {tab === "w" && <Weapons key={kind} s={s} foe={foe} st={st} gems={gems} equip={equip} second={second} forge={forge} awaken={awaken} />}
-      {tab === "t" && <Treasures key={kind} s={s} foe={foe} st={st} wear={wear} />}
+      {tab === "r" && (list ? <Picks list={list} now={now} s={s} foe={foe} st={st} /> : <p className="hy-none">計算中</p>)}
+      {tab === "w" && <Weapons key={kind} now={now} s={s} foe={foe} st={st} gems={gems} equip={equip} second={second} forge={forge} awaken={awaken} />}
+      {tab === "t" && <Treasures key={kind} now={now} s={s} foe={foe} st={st} wear={wear} />}
       {tab === "s" && <Sets s={s} />}
     </Sheet>
   );
 }
 
-type Ctx = Pick<ReturnType<typeof useAdvice>, "s" | "foe" | "st">;
+type Ctx = Pick<ReturnType<typeof useAdvice>, "s" | "foe" | "st"> & { now: Look };
 
-function Picks({ list, now, s, foe }: { list: Advice[]; now: number } & Pick<Ctx, "s" | "foe">) {
+function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
   // 中身が同じおすすめは、1つにまとめる
   const cards: { goals: Goal[]; a: Advice }[] = [];
   for (const a of list) {
@@ -180,9 +190,16 @@ function Picks({ list, now, s, foe }: { list: Advice[]; now: number } & Pick<Ctx
               <Four gear={a.gear} s={s} />
               <p>
                 1戦で約<b className="hy-num">{a.dmg}</b>
-                {!on && <span className={a.dmg > now ? "hy-good" : ""}>今の{times(a.dmg, now)}倍</span>}
+                {!on && <span className={a.dmg > now.dmg ? "hy-good" : ""}>今の{times(a.dmg, now.dmg)}倍</span>}
                 {goals.includes("gem") && a.gem > 0 && <span>霊玉 およそ+{a.gem}</span>}
               </p>
+              {!on && (
+                <>
+                  <Diff label="今の装備と" now={now.dmg} then={a.dmg} />
+                  <Bars look={lookAt(s, foe, st, a.gear)} now={now} />
+                  <BarKey ghost />
+                </>
+              )}
               <dl>
                 {reasons(a.gear, foe).map(([n, t]) => (
                   <div key={n}>
@@ -212,12 +229,13 @@ function Picks({ list, now, s, foe }: { list: Advice[]; now: number } & Pick<Ctx
 }
 
 const BENTS = Object.keys(STYLES) as Bent[];
-function Weapons({ s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gems: number } & Pick<ReturnType<typeof useHyakki>, "equip" | "second" | "forge" | "awaken">) {
+function Weapons({ now, s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gems: number } & Pick<ReturnType<typeof useHyakki>, "equip" | "second" | "forge" | "awaken">) {
   const [done, setDone] = useState<WeaponId | null>(null);
   const [only, setOnly] = useState<Bent | "weak" | "">("");
   const good = (id: WeaponId) => WEAK[foe.id].ids.includes(id);
   // その武器を1本目に持ちかえたときの目安。並びは開いたときに決める（押すたびに動かないように）
-  const est = (id: WeaponId) => guess(s, foe, st, { ...s, eq: id, eq2: s.eq2 === id ? s.eq : s.eq2 }).dmg;
+  const first = (id: WeaponId): Gear => ({ ...s, eq: id, eq2: s.eq2 === id ? s.eq : s.eq2 });
+  const est = (id: WeaponId) => guess(s, foe, st, first(id)).dmg;
   const [ws] = useState(() => {
     const top = (id: WeaponId) => (id === s.eq ? 2 : id === s.eq2 ? 1 : 0);
     const e = new Map(WEAPON_IDS.map((id) => [id, s.lv[id] > 0 ? est(id) : 0]));
@@ -231,6 +249,7 @@ function Weapons({ s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gem
       <div className="hy-chipset hy-sub-chips" role="group" aria-label="しぼりこみ">
         {tags.map(([k, name]) => (
           <button key={k} aria-pressed={only === k} onClick={() => setOnly(k)}>
+            {k && k !== "weak" && <Mark bent={k} />}
             {name}
           </button>
         ))}
@@ -261,12 +280,13 @@ function Weapons({ s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gem
                   </span>
                 </p>
                 <p>
-                  <b className="hy-kata">{w.kata}</b>
+                  <b className="hy-kata">
+                    <Mark bent={bentOf(id)} />
+                    {w.kata}
+                  </b>
                   <b>{w.power}{up && `。会心の倍率+${AWAKE.crit}`}</b>
                 </p>
-                <p className={good(id) ? "hy-good" : "hy-src"}>
-                  {good(id) && `弱点で${WEAK_MUL}倍　`}1本目にすると1戦で約{est(id)}
-                </p>
+                {good(id) && <p className="hy-good">弱点で{WEAK_MUL}倍</p>}
                 <details>
                   <summary>奥義と由来</summary>
                   <p>
@@ -275,6 +295,17 @@ function Weapons({ s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gem
                   <p className="hy-src">{w.yomi}。{w.src}</p>
                 </details>
               </div>
+              {!on && (
+                <div className="hy-gauge">
+                  <Diff label="1本目にすると" now={now.dmg} then={est(id)} />
+                  {!on2 && <Diff label="2本目にすると" now={now.dmg} then={guess(s, foe, st, { ...s, eq2: id }).dmg} />}
+                  <details>
+                    <summary>1枚ごとのダメージ（1本目にしたとき）</summary>
+                    <Bars look={lookAt(s, foe, st, first(id))} now={now} />
+                    <BarKey ghost />
+                  </details>
+                </div>
+              )}
               <div className="hy-two hy-three">
                 <button aria-pressed={on} disabled={on} onClick={() => equip(id)}>
                   1本目
@@ -328,7 +359,7 @@ function Weapons({ s, foe, st, gems, equip, second, forge, awaken }: Ctx & { gem
   );
 }
 
-function Treasures({ s, foe, st, wear }: Ctx & Pick<ReturnType<typeof useHyakki>, "wear">) {
+function Treasures({ now, s, foe, st, wear }: Ctx & Pick<ReturnType<typeof useHyakki>, "wear">) {
   const worn = (id: TreasureId) => s.tq === id || s.tq2 === id;
   /** 今の武器で、その宝物を足したときの目安（2つ身につけているときは、先に選んだほうと替える） */
   const est = (id: TreasureId) => guess(s, foe, st, worn(id) ? s : { ...s, tq: id, tq2: s.tq2 || s.tq }).dmg;
@@ -357,7 +388,7 @@ function Treasures({ s, foe, st, wear }: Ctx & Pick<ReturnType<typeof useHyakki>
                 <p>
                   <b>{trText(s, id)}</b>
                 </p>
-                {!on && <p className="hy-src">身につけると1戦で約{est(id)}</p>}
+                {!on && <Diff label="つけると" now={now.dmg} then={est(id)} />}
                 <details>
                   <summary>由来</summary>
                   <p className="hy-src">{x.yomi}。{x.src}</p>

@@ -168,7 +168,7 @@ function Home({ open }: { open: (v: string) => void }) {
               退治に行く<small>10語</small>
             </button>
           )}
-          <div className="hy-two hy-picks">
+          <div className="hy-two hy-from">
             <button onClick={() => open("range")}>{BOOKS.find((b) => b.id === currentBook)?.name}</button>
             <button disabled={loading || weak === 0} onClick={() => open("weak")}>
               苦手<small>{loading ? "" : weak > 0 ? `${weak}語` : "なし"}</small>

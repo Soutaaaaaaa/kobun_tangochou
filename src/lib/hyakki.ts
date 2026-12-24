@@ -630,11 +630,13 @@ const SAMPLE = "wffkwffwkf";
 const SAMPLE_MEANS = [2, 1, 3, 2, 1, 4, 2, 3, 1, 2];
 /** 10語のうち何枚目が「まだ」か：ふつうは2語、まちがえやすいときは5語 */
 const SLIPS = { usual: [4, 8], often: [1, 3, 5, 7, 8] };
+/** 目安の1枚ぶん（装備画面の棒グラフ用） */
+export type Blow = { dmg: number; big: boolean; miss: boolean; back: boolean };
 /**
  * その装備で1戦したときの目安。dmg＝与えるダメージ、gem＝武器・宝物で増える霊玉、slain＝倒せる数。
  * 実際の戦いと同じ計算を、決まった10語（強敵は15語）でなぞる。くじの要素はないので、同じ装備ならいつも同じ数字になる
  */
-export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = false): { dmg: number; gem: number; slain: number } {
+export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = false, log?: Blow[]): { dmg: number; gem: number; slain: number } {
   const slips = often ? SLIPS.often : SLIPS.usual;
   const atk = k.atk * st.power;
   let foe = first;
@@ -663,6 +665,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
       const heal = Math.min(foe.heal * (1 - k.ward), foe.max - hp);
       hp += heal;
       dmg -= heal;
+      log?.push({ dmg: 0, big: false, miss: true, back });
       return;
     }
     combo = comboFrom(k, combo, saved) + 1;
@@ -675,6 +678,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     const angry = foe.armor && hp <= foe.max / 2;
     const hit = strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(k, at), mul: (big) => foe.boost * foeMul(k, foe, { weak, combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) });
     dmg += hit.dmg;
+    log?.push({ dmg: hit.dmg, big: hit.big, miss: false, back });
     hp -= hit.dmg;
     if (hp <= 0) {
       slain++;
@@ -698,6 +702,12 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
 }
 /** 今の装備（gear を渡せばその装備）での目安 */
 export const guess = (s: HyakkiSave, foe: Target, st: Style, gear: Gear = s) => trial(loadout(s, gear), gear, foe, st);
+/** 目安に、1枚ごとのダメージを付けたもの */
+export type Look = ReturnType<typeof trial> & { blows: Blow[] };
+export function lookAt(s: HyakkiSave, foe: Target, st: Style, gear: Gear = s): Look {
+  const blows: Blow[] = [];
+  return { ...trial(loadout(s, gear), gear, foe, st, false, blows), blows };
+}
 
 export type Goal = "max" | "safe" | "gem";
 export const GOALS: Record<Goal, { name: string; text: string }> = {

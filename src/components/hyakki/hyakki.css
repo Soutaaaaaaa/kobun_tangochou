@@ -264,7 +264,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-chipset button[aria-pressed="true"] { background: #ffd9a0; color: #2b1238; box-shadow: none; }
 .hy-sub-chips { padding: 8px 0; }
 .hy-sub-chips button { padding: 0 12px; font-size: 14px; }
-.hy-four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.hy-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .hy-four li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .28); font-size: 12px; line-height: 1.3; text-align: center; }
 .hy-four small { font-size: 11px; color: #cbbfd9; }
 .hy-four svg, .hy-four i { width: 56px; height: 56px; }
@@ -279,9 +279,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-picks dd { color: #e6dcef; }
 .hy-arms summary { width: fit-content; padding: 10px 0; margin: -4px 0; color: #ffd9a0; cursor: pointer; }
 /* トップの「単語帳・苦手・忘れかけ」 */
-.hy-two.hy-picks { grid-template-columns: 1.15fr 1fr 1.1fr; gap: 8px; }
-.hy-picks button { padding: 4px 4px; font-size: 14px; }
-.hy-picks small { display: block; margin: 1px 0 0; }
+.hy-two.hy-from { grid-template-columns: 1.15fr 1fr 1.1fr; gap: 8px; }
+.hy-from button { padding: 4px 4px; font-size: 14px; }
+.hy-from small { display: block; margin: 1px 0 0; }
 .hy-two.hy-three { grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; }
 .hy-three button { padding: 4px 6px; font-size: 14px; }
 .hy-three button[aria-pressed="true"] { opacity: 1; background: #ffd9a0; color: #2b1238; box-shadow: none; }
@@ -397,3 +397,29 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 @media (prefers-reduced-motion: reduce) { .hy-say span, .hy-dmg, .hy-note { animation: none; } .hy-dmg, .hy-note { transform: translateX(-50%); } }
 html[data-motion="reduce"] .hy-say span, html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { animation: none; }
 html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transform: translateX(-50%); }
+
+/* 装備を選ぶ画面のグラフ：1枚ごとのダメージ・今の装備との差・得意の印 */
+.hy-mark { display: inline-block; width: 1.15em; height: 1.15em; margin-right: 4px; vertical-align: -.2em; }
+.hy-four em { font-style: normal; font-size: 11px; color: #ffd9a0; }
+.hy-four .hy-mark { width: 13px; height: 13px; margin-right: 2px; }
+.hy-bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; margin-top: 10px; padding-top: 20px; border-bottom: 1px solid rgba(255, 255, 255, .3); }
+.hy-bars > span { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.hy-bars > .hy-gap { margin-left: 10px; }
+.hy-bars i { position: relative; width: 62%; max-width: 20px; min-height: 2px; border-radius: 4px 4px 0 0; background: #8d7fe6; }
+.hy-bars i.hy-crit, .hy-key i.hy-crit { background: #cc8a10; }
+.hy-bars i.hy-ghost { position: absolute; bottom: 0; width: 100%; max-width: 30px; background: rgba(255, 255, 255, .2); }
+.hy-bars em { font-style: normal; font-size: 13px; line-height: 18px; color: #cbbfd9; }
+.hy-bars b, .hy-now-set .hy-bars b { position: absolute; left: 50%; translate: -50%; font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.hy-key { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 0; font-size: 12px; color: #cbbfd9; }
+.hy-picks .hy-key span, .hy-now-set .hy-key span { margin: 0; font-size: 12px; font-weight: 500; }
+.hy-key i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 3px; background: #8d7fe6; }
+.hy-key i.hy-ghost { background: rgba(255, 255, 255, .3); }
+.hy-diff { display: grid; grid-template-columns: 7.2em 1fr 4.4em; align-items: center; gap: 8px; min-height: 26px; font-size: 13px; }
+.hy-diff > span { color: #cbbfd9; }
+.hy-diff > div { display: flex; gap: 2px; height: 10px; }
+.hy-diff i { border-radius: 0 4px 4px 0; background: #8d7fe6; }
+.hy-diff i.hy-plus { background: #2aa57a; }
+.hy-diff i.hy-minus { background: #ee4f6e; }
+.hy-diff b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hy-gauge { grid-column: 1 / 3; }
+.hy-trs .hy-diff { grid-template-columns: 4.4em 1fr 4em; }
