@@ -121,6 +121,22 @@ export const DUOS: Duo[] = [
 ];
 export const duoText = (d: Duo) => [`${DUO_AT}連で、${d.mul}倍の会心`, d.guard && `連が切れない回数+${d.guard}`, d.ki && `気+${d.ki}`, d.gem && `霊玉+${d.gem}`].filter(Boolean).join("、");
 
+/* ---------- 物語のおみくじ：3日ごとに入れかわる ---------- */
+export type Tale = { id: string; name: string; ids: ItemId[]; text: string };
+export const TALE_DAYS = 3;
+/** 運（大吉など）が決まったあと、その物語の物になる割合 */
+export const TALE_RATE = 0.5;
+export const TALES: Tale[] = [
+  { id: "genji", name: "源氏物語", ids: ["yugao", "mari", "takimono", "misu", "fusego"], text: "紫式部が書いた、五十四帖の長い物語。平安時代の中ごろにできた" },
+  { id: "heike", name: "平家物語", ids: ["kuwa", "yoshitsune", "sai", "yoichi", "saeda", "higekiri", "hizamaru", "seizan", "kogarasu", "shishio"], text: "平家が栄えて滅びるまでをえがいた、鎌倉時代の軍記物語。琵琶法師が語って広めた" },
+  { id: "taketori", name: "竹取物語", ids: ["hagoromo", "eda", "hachi", "kawagoromo", "tama", "koyasu", "kusuri"], text: "作者はわからない。『源氏物語』で「物語の出で来はじめの祖」とよばれた" },
+  { id: "bushi", name: "武士の物語", ids: ["iwatoshi", "nukemaru", "raijodo", "onimaru", "dojigiri"], text: "『平治物語』『源平盛衰記』『太平記』『義経記』など、武士の戦いや活躍をえがいた物語" },
+  { id: "zuihitsu", name: "随筆と日記", ids: ["misu", "uzuchi", "suzuri", "tosa", "biwa"], text: "清少納言の『枕草子』、兼好法師の『徒然草』、紀貫之の『土佐日記』" },
+  { id: "kojiki", name: "古事記", ids: ["kusanagi", "ohabari", "nuboko", "futsu", "ikutachi", "makako", "kagami", "magatama"], text: "712年に太安万侶がまとめた、神々と天皇の物語。ゆかりの物は、超大吉ばかり" },
+  { id: "uta", name: "歌の物語", ids: ["azusa", "karagoromo", "tobiume"], text: "歌を中心に語る『伊勢物語』と、菅原道真の歌ものせる歴史物語『大鏡』" },
+  { id: "mukashi", name: "昔話と説話", ids: ["biwa", "kozuchi", "kakuremino", "tamate", "sessho", "nyoi"], text: "平安時代の終わりごろの『今昔物語集』や、室町時代ごろの『御伽草子』など" },
+];
+
 /* ---------- 週がわりの大妖怪 ---------- */
 export type Raid = { id: RaidId; name: string; yomi: string; src: string };
 export const RAIDS: Raid[] = [

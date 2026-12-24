@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, itemOf, ownItem, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, inBox, itemOf, ownItem, taleNow, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
@@ -15,6 +15,9 @@ import { calm, ItemIcon, Sheet, VBadge } from "./parts";
 export default function Omikuji({ onClose }: { onClose: () => void }) {
   const { s, wear, equip } = useHyakki();
   const today = dayKey();
+  const { tale, left: days, next } = taleNow(today);
+  /** 物語のおみくじを引くか、いつものおみくじを引くか */
+  const [story, setStory] = useState(true);
   const [shake, setShake] = useState(false);
   const [res, setRes] = useState<Drawn | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -34,7 +37,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
   const draw = () => {
     if (shake || !ok) return;
     // 先に引いて保存しておく（振っている途中で閉じても、引いた物は残る）
-    const d = drawOmikuji(today);
+    const d = drawOmikuji(today, story ? tale : null);
     if (!d) return;
     setRes(null);
     setShake(true);
@@ -64,6 +67,19 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
     <>
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
       <Sheet title="おみくじ" right={<b>霊玉 {gemsOf(s)}</b>} onClose={onClose}>
+        <div className="hy-tabs hy-tale-tabs">
+          {([[true, "物語のおみくじ"], [false, "いつもの"]] as const).map(([k, name]) => (
+            <button key={name} aria-pressed={story === k} disabled={shake} onClick={() => setStory(k)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        {story && (
+          <p className="hy-tale">
+            <b className="hy-brush">{tale.name}</b>
+            <span>{days === 1 ? "今日まで" : `あと${days}日`}</span>
+          </p>
+        )}
         <div className="hy-draw" role="status">
           {res && t ? (
             <div key={s.draws} className={`hy-got hy-luck-${luckNo(res.luck)}`}>
@@ -102,6 +118,29 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
         </p>
         <p className="hy-hint">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>
 
+        {story && (
+          <section className="hy-tier">
+            <h3>「{tale.name}」ゆかりの物</h3>
+            <p className="hy-src">{tale.text}。</p>
+            <p className="hy-src">引いた運の中の半分が、ゆかりの物になります。その運にゆかりの物がなければ、いつもと同じです。大吉などの出やすさと霊玉は、いつものおみくじと変わりません。</p>
+            <ul>
+              {tale.ids.map((id) => {
+                const own = ownItem(s, id);
+                return (
+                  <li key={id}>
+                    <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
+                    <span>{itemOf(id).name}</span>
+                    <i>{itemOf(id).luck}</i>
+                    {!inBox(s, id) && <i>妖怪から</i>}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="hy-src">
+              {TALE_DAYS}日ごとに入れかわります。次は「{next.name}」。
+            </p>
+          </section>
+        )}
         <h2 className="hy-sub">
           集めた物<small>{have}/{ITEM_IDS.length}</small>
         </h2>

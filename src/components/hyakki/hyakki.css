@@ -434,3 +434,10 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-dwell .hy-in-w i { margin-left: 6px; font-style: normal; color: #cbbfd9; }
 .hy-dwell .hy-asleep { opacity: .7; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); }
 .hy-dwell .hy-add-w { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); font-size: 13px; font-weight: 700; }
+
+/* 物語のおみくじ */
+.hy-tabs.hy-tale-tabs { grid-template-columns: 1.4fr 1fr; margin-top: 12px; }
+.hy-tale { display: flex; align-items: baseline; justify-content: center; gap: 12px; padding-top: 6px; }
+.hy-tale b { font-size: 28px; font-weight: 400; }
+.hy-tale span { color: #ffd9a0; font-weight: 700; }
+.hy-tier p + ul { margin-top: 12px; }

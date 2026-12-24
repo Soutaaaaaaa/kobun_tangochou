@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
 import { judgeAnswer } from "./answer-match";
-import { DUOS, DUO_AT, KI, QUESTS, QUEST_ALL, QUEST_GEM, RAIDS, SETS, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type FoeId, type Ougi, type Power, type Quest, type SetDef } from "./hyakki-data";
+import { DUOS, DUO_AT, KI, QUESTS, QUEST_ALL, QUEST_GEM, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type FoeId, type Ougi, type Power, type Quest, type SetDef, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
@@ -273,7 +273,15 @@ export const itemOf = (id: ItemId): Weapon | Treasure => (isWeapon(id) ? WEAPONS
 export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] : s.tr[id]) > 0;
 /** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
 export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number };
-export function drawOmikuji(today: string): Drawn | null {
+/** 今日の物語と、残りの日数（今日を入れて）・次の物語。日付だけで決まるので、どの端末でも同じ */
+export function taleNow(today: string): { tale: Tale; left: number; next: Tale } {
+  const d = parseDayKey(today);
+  const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const k = Math.floor(n / TALE_DAYS);
+  return { tale: TALES[k % TALES.length], left: TALE_DAYS - (n % TALE_DAYS), next: TALES[(k + 1) % TALES.length] };
+}
+/** tale＝物語のおみくじ。運の決まり方は同じで、その中の半分が物語の物になる */
+export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | null {
   let res: Drawn | null = null;
   updateHyakki((s) => {
     if (!canDraw(s, today)) return {};
@@ -285,7 +293,9 @@ export function drawOmikuji(today: string): Drawn | null {
       : r < LUCK["超大吉"] + LUCK["大吉"] || n - s.big >= PITY ? "大吉"
       : r < 100 - LUCK["小吉"] ? "吉" : "小吉";
     const pool = ITEM_IDS.filter((id) => itemOf(id).luck === luck && inBox(s, id));
-    const id = pool[Math.floor(Math.random() * pool.length)];
+    const mine = tale ? pool.filter((id) => tale.ids.includes(id)) : [];
+    const from = mine.length > 0 && Math.random() < TALE_RATE ? mine : pool;
+    const id = from[Math.floor(Math.random() * from.length)];
     const q = Math.random() * 100;
     const v: Variant = q < VARIANTS[2].rate ? 2 : q < VARIANTS[2].rate + VARIANTS[1].rate ? 1 : 0;
     const w = isWeapon(id);
