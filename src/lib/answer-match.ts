@@ -598,6 +598,15 @@ function sameWord(input: string, a: string, b: string): boolean {
 }
 
 /**
+ * その語にだけ認める言い換え：意味の欄の全体 → 意味 → それと同じとみる意味。
+ * 類義語の表に入れると、同じ訳語をもつほかの語（嘆く＝かこつ など）まで正解になってしまうときに使う
+ */
+const ONLY: Record<string, Record<string, string>> = {
+  // 古文単語315 わぶ
+  "困る|嘆く|〜しかねる": { 嘆く: "つらいと思う" },
+};
+
+/**
  * 答えを判定する。answered: もう答えた意味の番号（よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
  * - fresh: 新しく当たった意味の番号
  * - already: 答え済みの意味にだけ当たったかけらがある
@@ -625,13 +634,14 @@ export function judgeAnswer(
     });
     return at;
   };
+  const only = ONLY[means.join("|")];
   const kinds = means.map((m) => meanAsk(m).kind);
   const some = kinds.some((k) => k);
   const pair = kinds.includes("反語") && kinds.includes("疑問");
 
   const pick = (s: string, taken: ReadonlySet<number>): number => {
     const q = readSaid(s);
-    const sc = (m: string) => askScore(s, m, q, pair);
+    const sc = (m: string) => Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0);
     const i = best(sc, (k) => !taken.has(k));
     if (i < 0 || !some || !taken.size) return i;
     // もう答えた疑問の意味をもう一度打っただけなら、ほかの意味とはみなさない
