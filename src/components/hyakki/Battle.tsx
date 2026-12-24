@@ -11,7 +11,7 @@ import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { CIRC, homographHint, isKanbunLike, type Word } from "@/lib/words";
+import { CIRC, homographHint, type Word } from "@/lib/words";
 import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Scene, sceneScale, type Pose } from "./Scene";
@@ -759,7 +759,7 @@ function Marked({ text }: { text: string }) {
 function Card({ w, ex, flipped, cardRef, flip, judge, flipAt }: { w: Word; ex: boolean; flipped: boolean; cardRef: React.RefObject<HTMLDivElement | null>; flip: () => void; judge: (ok: boolean) => void; flipAt: React.RefObject<number> }) {
   const [{ showTips }] = useSettings();
   const from = useRef<{ x: number; y: number; axis: "" | "x" | "y" } | null>(null);
-  const tip = showTips && !isKanbunLike(w.book) ? TIPS.get(w.n) : undefined;
+  const tip = showTips ? TIPS.get(w.n) : undefined;
   const hint = homographHint(w);
   const exs = useMemo(() => w.exs ?? (w.ex ? [w.ex] : []), [w]);
   const n = [...w.word].length;
@@ -869,7 +869,19 @@ function Card({ w, ex, flipped, cardRef, flip, judge, flipAt }: { w: Word; ex: b
               {e.yaku && <p className="hy-yaku">{e.yaku}</p>}
             </div>
           ))}
-          {(tip || w.note) && <p className="hy-tip">{tip || w.note}</p>}
+          {tip && (
+            <div className="hy-tip">
+              <p className={tip.means.length ? "hy-core" : undefined}>{tip.core}</p>
+              {tip.means.map((m, k) => (
+                <p key={k} className="hy-tipm">
+                  <span>{CIRC[k]}</span>
+                  {m}
+                </p>
+              ))}
+              {tip.note && <p className="hy-yaku">＋ {tip.note}</p>}
+            </div>
+          )}
+          {w.note && <p className="hy-tip">{w.note}</p>}
         </div>
       </div>
     </div>

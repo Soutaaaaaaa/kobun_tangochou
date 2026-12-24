@@ -301,7 +301,7 @@ export default function SettingsPage() {
           <Toggle
             id="show-tips"
             label="覚え方のコツを表示"
-            desc="単語カードをめくったときと、クイズで間違えたときに、語源や見分け方などのコツを表示します。"
+            desc="単語カードをめくったときと、クイズで間違えたときに、意味ごとの覚え方のコツを表示します。"
             checked={settings.showTips}
             onChange={(v) => setSettings({ showTips: v })}
           />

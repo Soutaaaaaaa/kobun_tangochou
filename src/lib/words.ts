@@ -392,7 +392,7 @@ export const wordsInRanges = (rs: Range[], book: BookId = "kobun400", includeRel
   BOOK_WORDS[book].filter((w) => (includeRelated || !w.rel) && rs.some(([a, b]) => Math.floor(w.head) >= a && Math.floor(w.head) <= b));
 
 /* ---------- 表示用 ---------- */
-export const CIRC = "①②③④⑤⑥⑦⑧";
+export const CIRC = "①②③④⑤⑥⑦⑧⑨⑩";
 
 export type MeanPart = { tag?: string; text: string };
 /** "[尊・本]お思いになる" → { tag: "尊・本", text: "お思いになる" } */

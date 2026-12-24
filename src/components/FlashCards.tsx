@@ -6,10 +6,9 @@ import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type CardSave } from "@/lib/session-store";
 import { buzz, useSettings } from "@/lib/settings";
 import { prewarmSimilar, similarWords } from "@/lib/similar";
-import { TIPS } from "@/lib/tips";
-import TipBox from "./TipBox";
+import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, isKanbunLike, noLabel, type Word } from "@/lib/words";
+import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
 import { InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -372,7 +371,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                   <div className="mt-0.5 text-[13px] text-muted">
                     <InlineMeans w={w} />
                   </div>
-                  {showTips && TIPS.get(w.n) && <p className="mt-1.5 rounded-lg bg-ai-soft px-2.5 py-1.5 text-[13px] leading-relaxed text-ink"><b className="mr-1 text-ai">コツ</b>{TIPS.get(w.n)}</p>}
+                  {showTips && <TipSmall w={w} />}
                 </div>
               ))}
             </div>
@@ -518,7 +517,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
 
 
       {/* めくったらすぐ、カードのすぐ下に覚え方のコツ */}
-      {showTips && flipped && !isKanbunLike(w.book) && <TipBox key={w.n} w={w} className="-mt-1" />}
+      {showTips && flipped && <TipBox key={w.n} w={w} className="-mt-1" />}
 
       <p className="whitespace-pre-line text-center text-xs text-muted">
         {flipped

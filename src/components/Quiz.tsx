@@ -6,8 +6,7 @@ import { distractors, type QuizDir } from "@/lib/distractors";
 import type { StudyMode } from "@/lib/progress";
 import { clearSession, saveSession, type QuizSave } from "@/lib/session-store";
 import { buzz, useSettings } from "@/lib/settings";
-import { TIPS } from "@/lib/tips";
-import TipBox from "./TipBox";
+import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
 import { prewarmSimilar } from "@/lib/similar";
 import { BYNUM, REL_LABEL, catOf, homographHint, isKanbunLike, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
@@ -209,7 +208,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
                   <div className="mt-0.5 text-[13px] text-muted">
                     <InlineMeans w={w} />
                   </div>
-                  {showTips && TIPS.get(w.n) && <p className="mt-1.5 rounded-lg bg-ai-soft px-2.5 py-1.5 text-[13px] leading-relaxed text-ink"><b className="mr-1 text-ai">コツ</b>{TIPS.get(w.n)}</p>}
+                  {showTips && <TipSmall w={w} />}
                 </div>
               ))}
             </div>
@@ -377,7 +376,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       <p className={`min-h-[1.6em] text-center font-bold ${right ? "text-take" : "text-shu"}`}>
         {answered && (right ? "正解！" : `不正解　正解は「${isKanbunLike(t.book) && t.ask === "yomi" ? t.yomi : t.word}」`)}
       </p>
-      {answered && !right && showTips && <TipBox w={t} className="-mt-2" />}
+      {answered && !right && showTips && <TipBox w={t} note className="-mt-2" />}
       {answered && (
         <button ref={nextRef} className="btn btn-primary relative overflow-hidden" onClick={next}>
           {i + 1 < questions.length ? "次の問題" : "結果を見る"}
