@@ -59,6 +59,27 @@ export function clearSession(key: string) {
   } catch {}
 }
 
+/*
+ * 百鬼夜行の戦いの続き（hyakki-fight.ts）。同じ仕組みで保存するが、中断中の学習の一覧には出さない。
+ * i: 0 は、更新前のアプリが開いている端末でも、一覧に変な行が出ないようにするため
+ */
+const GAME = "game-";
+export function loadGameSession(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(PREFIX + key) || "null");
+  } catch {
+    return null;
+  }
+}
+export function saveGameSession(key: string, value: object) {
+  const v = { ...value, i: 0, total: 1, at: Date.now() };
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(v));
+  } catch {}
+  cloudMirror(PREFIX + key, v);
+}
+export const clearGameSession = (key: string) => clearSession(key);
+
 /** 中断中の学習の一覧（新しい順） */
 export function listSessions(): (Saved & { key: string })[] {
   const out: (Saved & { key: string })[] = [];
@@ -66,7 +87,7 @@ export function listSessions(): (Saved & { key: string })[] {
     const names: string[] = [];
     for (let k = 0; k < localStorage.length; k++) names.push(localStorage.key(k) ?? "");
     for (const name of names) {
-      if (!name.startsWith(PREFIX)) continue;
+      if (!name.startsWith(PREFIX) || name.startsWith(PREFIX + GAME)) continue;
       const key = name.slice(PREFIX.length);
       const s = loadSession(key);
       if (s) out.push({ ...s, key });

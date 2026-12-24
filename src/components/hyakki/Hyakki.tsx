@@ -7,13 +7,14 @@ import { BOOKS } from "@/lib/books";
 import {
   BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
+import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Arms, { GearTip } from "./Arms";
-import Battle, { type BattleKind } from "./Battle";
+import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
 import Omikuji from "./Omikuji";
 import { ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { Portrait, Scene } from "./Scene";
@@ -27,9 +28,17 @@ const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak
 /** 百鬼夜行モードのトップ。戦い・武器・図鑑・出題範囲も、この中で切り替える（端末の「戻る」で一つ前に戻る） */
 export default function Hyakki() {
   const view = useSearchParams().get("v") ?? "";
-  const kind = FIGHTS[view];
   const pushed = useRef(0);
   const [round, setRound] = useState(0);
+  // 続きから戦うとき（?v=resume）と、戦いのとちゅうで画面が読み込み直されたとき（iPhone でほかのアプリから戻ったときなど）は、残っている続きを使う
+  const from = useRef<{ key: string; fight: SavedFight | null }>({ key: "", fight: null });
+  const key = `${view}${round}`;
+  if (from.current.key !== key) {
+    const again = view === "resume" || (from.current.key === "" && view in FIGHTS);
+    const fight = again && typeof window !== "undefined" ? savedFight() : null;
+    from.current = { key, fight: fight && (view === "resume" || FIGHTS[view] === fight.kind) ? fight : null };
+  }
+  const kind = view === "resume" ? (from.current.fight?.kind ?? "") : FIGHTS[view];
 
   const open = useCallback((v: string) => {
     pushed.current++;
@@ -65,7 +74,18 @@ export default function Hyakki() {
   return (
     <div className="hy">
       {kind !== undefined ? (
-        <Battle key={`${view}${round}`} kind={kind} onAgain={() => setRound((r) => r + 1)} onClose={close} />
+        <Battle
+          key={key}
+          kind={kind}
+          from={from.current.fight}
+          onAgain={() => {
+            // 続きの戦いのあとは、同じ種類の新しい戦いにする
+            const v = Object.keys(FIGHTS).find((k) => FIGHTS[k] === kind) ?? "battle";
+            if (view === "resume") window.history.replaceState(null, "", `/?v=${v}`);
+            setRound((r) => r + 1);
+          }}
+          onClose={close}
+        />
       ) : view === "boss" ? (
         <Challenge onClose={close} open={open} />
       ) : view === "quest" ? (
@@ -89,6 +109,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const { progress, loading, days, prefs, todayAnswers } = useProgress();
   const [{ currentBook, hyakkiType }] = useSettings();
   const { s } = useHyakki();
+  const fight = useFight();
   const y = yokaiAt(s.stage);
   const left = Math.max(1, y.max - s.dmg);
   const weak = useMemo(() => headwords(currentBook).filter((x) => (hyakkiType ? typable(x) : x.means.length > 0) && progress.get(x.n)?.is_weak).length, [currentBook, hyakkiType, progress]);
@@ -129,9 +150,23 @@ function Home({ open }: { open: (v: string) => void }) {
           <GearTip trick={TRICK[y.id].text} />
           <RankBar progress={progress} />
           <ModeSwitch />
-          <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
-            退治に行く<small>10語</small>
-          </button>
+          {fight ? (
+            <div className="hy-go">
+              <button className="hy-big" disabled={loading} onClick={() => open("resume")}>
+                続きから
+                <small>
+                  {fight.foe}　残り{fight.left}枚
+                </small>
+              </button>
+              <button className="hy-new" disabled={loading} onClick={() => open("battle")}>
+                新しく<small>10語</small>
+              </button>
+            </div>
+          ) : (
+            <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
+              退治に行く<small>10語</small>
+            </button>
+          )}
           <div className="hy-two">
             <button onClick={() => open("range")}>{BOOKS.find((b) => b.id === currentBook)?.name}</button>
             <button disabled={loading || weak === 0} onClick={() => open("weak")}>

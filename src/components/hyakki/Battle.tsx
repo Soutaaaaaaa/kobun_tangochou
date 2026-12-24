@@ -4,14 +4,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, ghostOf, ghostToday, ghostsIn, hitRaid,
   isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
-  type BossId, type EdgeAt, type FoeId, type FoeKind, type HandKind, type Ougi, type QuestId, type Riddle, type WeaponId,
+  type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
+import { clearFight, loadFight, saveFight, type FightSave } from "@/lib/hyakki-fight";
 import { warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { CIRC, homographHint, type Word } from "@/lib/words";
+import { BYNUM, CIRC, homographHint, type Word } from "@/lib/words";
 import { MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Scene, sceneScale, type Pose } from "./Scene";
@@ -79,16 +80,42 @@ type G = {
   dmg: { text: string; k: number; big: boolean } | null;
 };
 
-export default function Battle({ kind, onAgain, onClose }: { kind: BattleKind; onAgain: () => void; onClose: () => void }) {
+/** 続きから戦うときに戻すもの（札は単語の番号で残す） */
+type Keep0 = Omit<G, "deck" | "got" | "lost" | "freed" | "riddle" | "say" | "dmg" | "coming" | "pose" | "poseKey" | "busy" | "flipped" | "ended"> & { deck: number[]; got: number[]; lost: number[]; freed: number[]; hand: number[]; gear: Gear; streak: number; rank: number };
+export type SavedFight = FightSave<BattleKind, Keep0>;
+export const savedFight = () => loadFight<BattleKind, Keep0>();
+const wordsOf = (ns: number[]) => ns.flatMap((n) => BYNUM.get(n) ?? []);
+
+/** 札を1枚答えたあとの、次の札が出たところの様子（もう札がなければ null）。hp は答えたあとの体力 */
+function ahead(c: G, hp: number): G | null {
+  const g: G = { ...c, hp, busy: false, flipped: false, ...(c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, hits: 0 } : {}) };
+  if (c.i + 1 < c.deck.length) return { ...g, i: c.i + 1 };
+  if (c.phase === 1 && c.lost.length > 0) return { ...g, phase: 2, deck: c.lost, lost: [], i: 0, combo: 0, saved: 0 };
+  return null;
+}
+
+/** 続きの相手。やめているあいだに、ほかの戦いで体力や順番が変わっていることがある */
+function meet(foe: Foe, hp: number, s: HyakkiSave, today: string): Foe {
+  if (foe.raid) {
+    const r = raidNow(s, today);
+    return r.dead || r.foe.id !== foe.id || r.max !== foe.max ? yokaiFoe(s.stage, s.dmg) : { ...foe, hp: Math.max(1, Math.min(hp, r.max - r.dmg)) };
+  }
+  if (foe.stage >= 0) return foe.stage === s.stage ? { ...foe, hp: Math.max(1, Math.min(hp, foe.max - s.dmg)) } : yokaiFoe(s.stage, s.dmg);
+  return { ...foe, hp, prize: foe.boss && s.boss[foe.boss] > 0 ? null : foe.prize };
+}
+
+export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: BattleKind; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
+  const kind = from?.kind ?? kind0;
   const { progress, loading } = useProgress();
   const [{ currentBook, hyakkiType }] = useSettings();
   const { s } = useHyakki();
   const boss = kind in BOSSES;
   // 百物語は、合っているかをアプリが見る「タイプ」だけ。例文は、意味が文によって変わるので「カード」だけ
-  const typed = kind === "tower" || (kind !== "ex" && hyakkiType);
+  const typed = from ? from.typed : kind === "tower" || (kind !== "ex" && hyakkiType);
   const ready = !loading;
   // 出す語は、記録を読み終わったときに一度だけ決める（答えるたびに変わらないように）
   const hand = useRef<Word[] | null>(null);
+  if (ready && !hand.current && from) hand.current = wordsOf(from.start.hand);
   if (ready && !hand.current) {
     const today = dayKey();
     const souls = ghostsIn(s, currentBook, progress).filter((x) => !ghostToday(s, x.w.n, today)).map((x) => x.w);
@@ -104,24 +131,25 @@ export default function Battle({ kind, onAgain, onClose }: { kind: BattleKind; o
         </button>
       </div>
     );
-  return <Fight hand={hand.current} kind={kind} typed={typed} onAgain={onAgain} onClose={onClose} />;
+  return <Fight hand={hand.current} kind={kind} typed={typed} from={from} onAgain={onAgain} onClose={onClose} />;
 }
 
-function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; kind: BattleKind; typed: boolean; onAgain: () => void; onClose: () => void }) {
+function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { hand: Word[]; kind: BattleKind; typed: boolean; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
   const { progress, record, days } = useProgress();
   const [{ currentBook, hyakkiOnce }] = useSettings();
   // 戦い方は、始めたときのものを最後まで使う
   const [typed] = useState(typed0);
-  const [once] = useState(typed0 && hyakkiOnce);
+  const [from] = useState(from0);
+  const [once] = useState(from ? from.once : typed0 && hyakkiOnce);
   const [started, setStarted] = useState(false);
   const { s, equip } = useHyakki();
   // 武器・位・相手は、始めたときのものを最後まで使う
   const [start] = useState(() => {
     const today = dayKey();
-    const streak = days ? computeStreak(days).current : 0;
+    const streak = from ? from.start.streak : days ? computeStreak(days).current : 0;
     const style = styleOf(typed, once, streak);
     // おまかせなら、相手に合う装備をここで選ぶ
-    const gear = s.auto ? advise(s, targetOf(s, foeKind(kind), today), style, ["max"])[0].gear : gearOf(s);
+    const gear = from ? from.start.gear : s.auto ? advise(s, targetOf(s, foeKind(kind), today), style, ["max"])[0].gear : gearOf(s);
     const kit = loadout(s, gear);
     let foe = yokaiFoe(s.stage, s.dmg);
     let boost = 1;
@@ -136,6 +164,10 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
       if (!r.dead) foe = { id: r.foe.id, name: r.foe.name, max: r.max, hp: r.max - r.dmg, heal: 0, armor: false, raid: true, stage: -1, prize: null };
       if (r.day !== today) boost = RAID.first;
     }
+    if (from) {
+      foe = meet(from.start.foe, from.start.hp, s, today);
+      boost = from.boost;
+    }
     // 怨霊の数は、戦いのとちゅうで変わらないように覚えておく
     const souls = new Map(hand.flatMap((w) => {
       const d = ghostOf(s, progress.get(w.n));
@@ -144,20 +176,21 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
     return {
       foe, boost, souls, gear, streak, ...kit,
       atk: kit.atk * style.power * (kind === "ex" ? EX_BOOST : 1),
-      rank: rankOf(learnedTotal(progress)).i,
+      rank: from ? from.start.rank : rankOf(learnedTotal(progress)).i,
       ougi: ougiOf(gear.eq, awake(s, gear.eq)),
       sharp: (id: FoeId) => isWeakTo(gear, id),
     };
   });
   const { weapon } = start;
   useEffect(() => {
-    if (s.auto && !sameGear(s, start.gear)) putOn(start.gear, 1);
+    if (s.auto && !from && !sameGear(s, start.gear)) putOn(start.gear, 1);
     // 始めたときに1回だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [g, setG] = useState<G>(() => ({
     deck: hand, i: 0, phase: 1, flipped: false, busy: false, combo: 0, best: 0, guard: weapon.guard, right: 0, hits: 0, saved: 0, crits: 0, lastCrit: false, got: [], lost: [],
     foe: start.foe, hp: start.foe.hp, coming: null, slain: [], gems: 0, ki: 0, art: null, broke: false, asked: false, riddle: null, freed: [], quests: [], ended: false, pose: "", poseKey: 0, say: null, dmg: null,
+    ...(from ? resumed(from.start, start.foe) : {}),
   }));
   // 素早い操作でも古い値を見ないように、判定は ref の値で行う
   const ref = useRef(g);
@@ -165,6 +198,18 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
     ref.current = { ...ref.current, ...p };
     setG(ref.current);
   }, []);
+
+  /** とちゅうでやめても続けられるように残す。c は次の札が出たところの様子（null なら、もう札がないので消す） */
+  const keep = useCallback(
+    (c: G | null) => {
+      if (!c) return clearFight();
+      const { coming: _c, riddle: _r, say: _s, dmg: _d, pose: _p, poseKey: _k, busy: _b, flipped: _f, ended: _e, ...rest } = c;
+      const nos = (ws: Word[]) => ws.map((w) => w.n);
+      const state: Keep0 = { ...rest, deck: nos(c.deck), got: nos(c.got), lost: nos(c.lost), freed: nos(c.freed), hand: nos(hand), gear: start.gear, streak: start.streak, rank: start.rank };
+      saveFight({ kind, typed, once, boost: start.boost, foe: c.foe.name, left: c.deck.length - c.i, start: state });
+    },
+    [hand, kind, once, start, typed],
+  );
 
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -291,12 +336,13 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
       const ok = k === c.riddle.ok;
       buzz(ok ? [15, 40, 30] : 60);
       put({ riddle: { ...c.riddle, pick: k }, broke: ok, ...(ok ? { pose: "hit" as const, poseKey: c.poseKey + 1 } : {}) });
+      keep(ahead(ref.current, ref.current.hp));
       later(() => {
         put({ riddle: null });
         next();
       }, ok ? 1200 : 2400);
     },
-    [later, next, put],
+    [keep, later, next, put],
   );
 
   const flip = useCallback(() => {
@@ -323,7 +369,9 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
     const { now } = start.ougi;
     const combo = c.combo + (now?.combo ?? 0);
     put({ ki: kiAfter(start), art: start.ougi, combo, best: Math.max(c.best, combo), guard: c.guard + (now?.guard ?? 0), gems: c.gems + gain, quests: [...c.quests, ...done], say: { text: start.ougi.name, k: Date.now() } });
-  }, [put, start, weapon.color]);
+    // まだ1枚も答えていないうちは、残さない（前の続きを消さないように）
+    if (c.i > 0 || c.phase === 2) keep(ref.current);
+  }, [keep, put, start, weapon.color]);
 
   const judge = useCallback(
     (ok: boolean) => {
@@ -412,6 +460,7 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
         busy: true, combo, best, guard: kept && !guarded ? c.guard - 1 : c.guard, right: c.right + (ok ? 1 : 0), hits: c.hits + (ok ? 1 : 0), saved: ok ? 0 : kept ? c.saved : Math.max(c.combo, c.saved), crits: c.crits + (hit?.crit ? 1 : 0), lastCrit: !!hit?.crit, got: ok ? [...c.got, w] : c.got, lost: ok ? c.lost : [...c.lost, w], gems: c.gems + gain, coming, slain: killed ? [...c.slain, y] : c.slain,
         ki: ok ? Math.min(KI, c.ki + (start.ids.includes("futsu") ? 2 : 1)) : c.ki, art: art && left > 0 ? { ...art, left } : null, broke, freed: freed ? [...c.freed, w] : c.freed, quests: [...c.quests, ...done],
       });
+      keep(ahead(ref.current, hp));
 
       const p = place();
       const e = card.current;
@@ -441,7 +490,7 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
       later(next, killed ? 1400 : ok && !hit?.big && !roused && !freed && !cut ? 640 : 1000);
       return true;
     },
-    [kind, later, next, progress, put, record, s.dmg, s.stage, start, typed, weapon],
+    [keep, kind, later, next, progress, put, record, s.dmg, s.stage, start, typed, weapon],
   );
   const solve = useCallback(() => void judge(true), [judge]);
   /** 今の語を ok で終えたあと、まだ次の語があるか（最後の語のあとはキーボードを出さない） */
@@ -528,7 +577,7 @@ function Fight({ hand, kind, typed: typed0, onAgain, onClose }: { hand: Word[]; 
           </div>
           <div className="hy-ui">
             <div className="hy-row">
-              <button className="hy-x" onClick={onClose} aria-label="やめる">
+              <button className="hy-x" onClick={onClose} aria-label="中断する（続きはトップから）">
                 ×
               </button>
               <div className="hy-meter hy-hp" role="img" aria-label={`${y.name}の体力 ${g.hp}/${y.max}`}>
@@ -711,6 +760,14 @@ function Result({
       </div>
     </div>
   );
+}
+
+/** 残しておいた様子から、続きの G を作る */
+function resumed(k: Keep0, foe: Foe): Partial<G> {
+  const { deck, got, lost, freed, hand: _h, gear: _g, streak: _s, rank: _r, foe: old, hp: _p, ...rest } = k;
+  // 相手が変わっていたら、しかけと「今の相手に当てた数」は最初から
+  const same = old.id === foe.id && old.max === foe.max;
+  return { ...rest, deck: wordsOf(deck), got: wordsOf(got), lost: wordsOf(lost), freed: wordsOf(freed), foe, hp: foe.hp, ...(same ? {} : { broke: false, asked: false, hits: 0 }) };
 }
 
 /** 例文の戦いの攻撃の倍率 */
