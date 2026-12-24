@@ -423,3 +423,14 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-diff b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hy-gauge { grid-column: 1 / 3; }
 .hy-trs .hy-diff { grid-template-columns: 4.4em 1fr 4em; }
+
+/* 武器に宿した語 */
+.hy-dwell { grid-column: 1 / 3; display: grid; gap: 6px; }
+.hy-dwell > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hy-dwell span { font-size: 13px; color: #cbbfd9; }
+.hy-dwell button { min-height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .1); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hy-dwell button b { margin-right: 6px; font-size: 15px; }
+.hy-dwell .hy-in-w { box-shadow: inset 0 0 0 1.5px #ffd9a0; }
+.hy-dwell .hy-in-w i { margin-left: 6px; font-style: normal; color: #cbbfd9; }
+.hy-dwell .hy-asleep { opacity: .7; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); }
+.hy-dwell .hy-add-w { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); font-size: 13px; font-weight: 700; }

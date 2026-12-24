@@ -98,6 +98,29 @@ export const SETS: SetDef[] = [
   { id: "jingi", name: "三種の神器", ids: ["kusanagi", "kagami", "magatama"], power: { pct: 40, guard: 1 }, src: "天皇の位のしるしとして伝わる宝" },
 ];
 
+/* ---------- 相棒の技：決まった2本を装備して5連すると、1戦に1回だけ出る。組み合わせは自分で見つける ---------- */
+export type Duo = { id: string; name: string; ids: [WeaponId, WeaponId]; mul: number; gem?: number; guard?: number; ki?: number; hint: string; src: string };
+export const DUO_AT = 5;
+/** はじめて見つけたときの霊玉 */
+export const DUO_GEM = 30;
+export const DUOS: Duo[] = [
+  { id: "mayoke", name: "魔よけの弓", ids: ["yumi", "kuwa"], mul: 2.5, guard: 1, hint: "鬼を追う弓と、天地四方を射る弓", src: "桃の弓は大晦日の追儺に、桑の弓は男の子の誕生に使われた" },
+  { id: "sekku", name: "節の守り", ids: ["uzuchi", "ayame"], mul: 2, guard: 2, hint: "正月の卯の日と、五月五日", src: "卯槌も菖蒲も、節目の日に悪いものをはらうとされた" },
+  { id: "genji", name: "源氏の兄弟", ids: ["higekiri", "hizamaru"], mul: 3, guard: 1, hint: "いっしょに作られた、源氏の二本の刀", src: "源満仲がいっしょに作らせた。『平家物語』剣巻" },
+  { id: "shuju", name: "弁慶と牛若", ids: ["yoshitsune", "iwatoshi"], mul: 3, ki: 2, hint: "主君の弓と、家来の薙刀", src: "武蔵坊弁慶は、義経に最後まで付き従った。『義経記』" },
+  { id: "yashima", name: "屋島の風", ids: ["yoshitsune", "yoichi"], mul: 3, hint: "海に落とした弓と、扇を射た弓", src: "どちらも屋島の戦いの話。『平家物語』巻十一" },
+  { id: "munechika", name: "三条宗近", ids: ["kogitsune", "mikazuki"], mul: 3.5, ki: 2, hint: "同じ刀鍛冶が打った、狐と月", src: "どちらも、平安時代の刀鍛冶、三条宗近の作と伝わる" },
+  { id: "heike", name: "平家の宝刀", ids: ["kogarasu", "nukemaru"], mul: 3, gem: 10, hint: "烏が運んだ刀と、ひとりでに抜ける刀", src: "どちらも平家に代々伝わった刀とされる" },
+  { id: "nobunaga", name: "天下布武", ids: ["yagen", "heshikiri"], mul: 3.5, hint: "織田信長のもとにあった二本", src: "どちらも、織田信長が持っていたと伝わる" },
+  { id: "yorimasa", name: "鵺退治", ids: ["shishio", "raijodo"], mul: 3.5, ki: 2, hint: "鵺を射た弓と、そのほうび", src: "源頼政が鵺を射た弓と、ほうびにもらった刀" },
+  { id: "raiko", name: "頼光の二振り", ids: ["hizamaru", "dojigiri"], mul: 4, guard: 1, hint: "土蜘蛛を斬った刀と、大江山の鬼を斬った刀", src: "どちらも、源頼光の化け物退治の刀と伝わる" },
+  { id: "onikiri", name: "鬼斬り", ids: ["onimaru", "dojigiri"], mul: 4, hint: "夢の小鬼と、大江山の鬼", src: "どちらも鬼を斬ったと伝わり、天下五剣に数えられる" },
+  { id: "isonokami", name: "石上の神宝", ids: ["futsu", "shichishi"], mul: 4, ki: 3, hint: "奈良の、同じ神宮にゆかりのある二本", src: "どちらも石上神宮に伝わる" },
+  { id: "kuniumi", name: "国生みと火の神", ids: ["nuboko", "ohabari"], mul: 4.5, hint: "島を生んだ矛と、父神の怒りの剣", src: "どちらもイザナギの話に出てくる。『古事記』" },
+  { id: "susanoo", name: "スサノオの試練", ids: ["kusanagi", "ikutachi"], mul: 4.5, guard: 1, hint: "大蛇の尾から出た剣と、根の国から持ち帰った太刀", src: "どちらもスサノオの話に出てくる。『古事記』" },
+];
+export const duoText = (d: Duo) => [`${DUO_AT}連で、${d.mul}倍の会心`, d.guard && `連が切れない回数+${d.guard}`, d.ki && `気+${d.ki}`, d.gem && `霊玉+${d.gem}`].filter(Boolean).join("、");
+
 /* ---------- 週がわりの大妖怪 ---------- */
 export type Raid = { id: RaidId; name: string; yomi: string; src: string };
 export const RAIDS: Raid[] = [

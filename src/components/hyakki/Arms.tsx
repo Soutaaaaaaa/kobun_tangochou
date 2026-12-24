@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  advise, awake, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  advise, awake, duoOf, duoText, dwell, dwellMul, dwelling, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
+import { isKnown } from "@/lib/progress";
+import { DWELL } from "@/lib/hyakki-save";
 import { computeStreak, dayKey } from "@/lib/streak";
+import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { BarKey, Bars, Diff, Mark, bentOf } from "./Gauge";
 import { ItemIcon, Sheet, VBadge } from "./parts";
@@ -106,7 +109,7 @@ function Four({ gear, s }: { gear: Gear; s: ReturnType<typeof useHyakki>["s"] })
   );
 }
 
-const TABS = [["r", "おすすめ"], ["w", "武器"], ["t", "宝物"], ["s", "組"]] as const;
+const TABS = [["r", "おすすめ"], ["w", "武器"], ["t", "宝物"], ["s", "組と技"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** 装備：相手を選ぶと、1戦の目安とおすすめが出る */
@@ -140,6 +143,11 @@ export default function Arms({ onClose }: { onClose: () => void }) {
         </p>
         <p>{!foe.kind && now.slain ? `${now.slain}体くらい退治できそうです` : now.slain ? "倒しきれそうです" : foe.kind === "raid" ? "傷は1週間残るので、何日かに分けて倒せます" : foe.kind ? "今の装備では、倒しきれなさそうです" : "傷は次の戦いにも残ります"}</p>
         <Four gear={s} s={s} />
+        {kit.met && kit.duo && (
+          <p className="hy-good">
+            相棒の技「{kit.duo.name}」　{duoText(kit.duo)}
+          </p>
+        )}
         <Bars look={now} />
         <BarKey />
         <p className="hy-src">棒は1枚ごとのダメージ。すき間の右は、「まだ」にした語を取り返したとき</p>
@@ -156,7 +164,7 @@ export default function Arms({ onClose }: { onClose: () => void }) {
         {TABS.map(([k, name]) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
             {name}
-            {k !== "r" && <small>{k === "s" ? `${sets}/${SETS.length}` : owned[k]}</small>}
+            {k !== "r" && <small>{k === "s" ? sets + s.pl.length : owned[k]}</small>}
           </button>
         ))}
       </div>
@@ -207,6 +215,15 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
                     <dd>{t}</dd>
                   </div>
                 ))}
+                {(() => {
+                  const d = duoOf(a.gear);
+                  return d && s.pl.includes(d.id) ? (
+                    <div>
+                      <dt>相棒の技</dt>
+                      <dd>「{d.name}」{duoText(d)}</dd>
+                    </div>
+                  ) : null;
+                })()}
                 {[a.gear.tq, a.gear.tq2].map((id) => id && (
                   <div key={id}>
                     <dt>{TREASURES[id].name}</dt>
@@ -295,6 +312,7 @@ function Weapons({ now, s, foe, st, gems, equip, second, forge, awaken }: Ctx & 
                   <p className="hy-src">{w.yomi}。{w.src}</p>
                 </details>
               </div>
+              <Dwell id={id} s={s} />
               {!on && (
                 <div className="hy-gauge">
                   <Diff label="1本目にすると" now={now.dmg} then={est(id)} />
@@ -356,6 +374,65 @@ function Weapons({ now, s, foe, st, gems, equip, second, forge, awaken }: Ctx & 
       </p>
       <p className="hy-hint">霊玉は、覚えた1語で2個、妖怪を倒すと30個、その日の最初の戦いで20個もらえます。強敵・百物語・大妖怪・依頼でももらえます。</p>
     </>
+  );
+}
+
+/** 武器に宿した語と、宿す語をえらぶ一覧 */
+const DWELL_LIST = 30;
+function Dwell({ id, s }: { id: WeaponId } & Pick<Ctx, "s">) {
+  const { progress } = useProgress();
+  const [{ currentBook }] = useSettings();
+  const [open, setOpen] = useState(false);
+  const ws = s.yd[id]?.ws ?? [];
+  const full = ws.length >= DWELL;
+  const list = useMemo(() => {
+    if (!open) return [];
+    const used = dwelling(s);
+    const miss = (n: number) => progress.get(n)?.wrong_count ?? 0;
+    return headwords(currentBook)
+      .filter((w) => w.means.length > 0 && isKnown(progress.get(w.n)) && !used.has(w.n))
+      .sort((a, b) => miss(b.n) - miss(a.n))
+      .slice(0, DWELL_LIST)
+      .map((w) => ({ w, miss: miss(w.n) }));
+  }, [open, s, currentBook, progress]);
+  return (
+    <div className="hy-dwell">
+      <div>
+        <span>宿した語</span>
+        {ws.map(([n, miss]) => {
+          const awakeWord = isKnown(progress.get(n));
+          return (
+            <button key={n} className={awakeWord ? "hy-in-w" : "hy-in-w hy-asleep"} onClick={() => dwell(id, n, 0)} aria-label={`${BYNUM.get(n)?.word}を外す`}>
+              <b className="font-word">{BYNUM.get(n)?.word}</b>
+              {awakeWord ? `${dwellMul(miss)}倍` : "眠っている"}
+              <i aria-hidden="true">×</i>
+            </button>
+          );
+        })}
+        {(!full || open) && (
+          <button className="hy-add-w" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "閉じる" : `語を宿す ${ws.length}/${DWELL}`}
+          </button>
+        )}
+      </div>
+      {open && (
+        <>
+          <p className="hy-src">
+            {full ? `${DWELL}つ宿しました。入れかえるときは、上の語を押して外してください。` : list.length ? "この武器を装備して、宿した語に正解すると大ダメージ。前にまちがえた語ほど強くなります。" : "宿せるのは、覚えた語だけです。まずは1語、覚えましょう。"}
+          </p>
+          {!full && (
+            <div>
+              {list.map(({ w, miss }) => (
+                <button key={w.n} onClick={() => dwell(id, w.n, miss)}>
+                  <b className="font-word">{w.word}</b>
+                  {dwellMul(miss)}倍
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -437,6 +514,46 @@ function Sets({ s }: Pick<Ctx, "s">) {
         })}
       </ul>
       <p className="hy-hint">全部持っていれば、装備していなくても力が付きます。いくつそろえても、全部足されます。</p>
+      <h2 className="hy-sub">
+        相棒の技
+        <small>
+          {s.pl.length}/{DUOS.length}
+        </small>
+      </h2>
+      <p className="hy-src">
+        決まった2本の武器をいっしょに装備して{DUO_AT}連すると、1戦に1回、合体技が出ます。ヒントから組み合わせを見つけてください。はじめて出すと霊玉+{DUO_GEM}。
+      </p>
+      <ul className="hy-sets">
+        {[...DUOS].sort((a, b) => Number(s.pl.includes(b.id)) - Number(s.pl.includes(a.id))).map((d) => {
+          const ok = s.pl.includes(d.id);
+          return (
+            <li key={d.id} className={ok ? "hy-on" : ""}>
+              <h2 className="hy-brush">
+                {ok ? d.name : "？？？"}
+                {ok && <small>見つけた</small>}
+              </h2>
+              {ok ? (
+                <>
+                  <p>
+                    <b>{duoText(d)}</b>
+                  </p>
+                  <div>
+                    {d.ids.map((id) => (
+                      <figure key={id}>
+                        <ItemIcon id={id} v={vrOf(s, id)} />
+                        <figcaption>{nameOf(id)}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                  <p className="hy-src">{d.src}</p>
+                </>
+              ) : (
+                <p>ヒント　{d.hint}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

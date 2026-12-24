@@ -18,6 +18,10 @@ export type QuestId = "learn" | "redo" | "combo" | "crit" | "ougi" | "kill" | "t
 /** 怨霊になった語の記録：[日をあけて正解した回数の合計, 最後に正解した日, 成仏したときのまちがいの数] */
 export type Ghost = [number, string, number];
 
+/** 武器に宿した語：[選んだ時刻, [単語の番号, 宿したときのまちがいの回数]…（3つまで）] */
+export type Dwell = { at: number; ws: [number, number][] };
+export const DWELL = 3;
+
 export type HyakkiSave = {
   /** 倒した妖怪の数（次に出る妖怪もこれで決まる） */
   stage: number;
@@ -45,6 +49,10 @@ export type HyakkiSave = {
   q: { d: string; c: Record<QuestId, number> };
   /** 怨霊（単語の番号ごと） */
   gh: Record<string, Ghost>;
+  /** 武器に宿した語（武器ごとに、選んだ時刻の新しいほうを残す） */
+  yd: Partial<Record<WeaponId, Dwell>>;
+  /** 見つけた相棒の技（組の名前） */
+  pl: string[];
   /** 強敵を倒した回数 */
   boss: Record<BossId, number>;
   /** おみくじ：宝物ごとの引いた回数（段になる）、引いた合計、そのうち霊玉で引いた数、最後に大吉以上が出たのは何回目か */
@@ -104,6 +112,21 @@ function ghosts(v: unknown): Record<string, Ghost> {
   for (const [k, e] of Object.entries(obj(v))) if (/^\d{1,7}$/.test(k) && Array.isArray(e) && num(e[0]) > 0) out[k] = [num(e[0]), day(e[1]), num(e[2])];
   return out;
 }
+/** 全部外したときも、時刻は残す（ほかの端末の古い組み合わせに戻らないように） */
+function dwells(v: unknown): HyakkiSave["yd"] {
+  const r = obj(v);
+  const out: HyakkiSave["yd"] = {};
+  for (const id of WEAPON_IDS) {
+    const e = obj(r[id]);
+    const at = num(e.at, 1e15);
+    if (!at || !Array.isArray(e.ws)) continue;
+    const ws = new Map<number, number>();
+    for (const w of e.ws) if (Array.isArray(w) && num(w[0]) > 0 && ws.size < DWELL) ws.set(num(w[0]), num(w[1], 99));
+    out[id] = { at, ws: [...ws] };
+  }
+  return out;
+}
+const names = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[a-z]{1,12}$/.test(x)))].sort().slice(0, 60) : []);
 const maxOf = <K extends string>(ids: K[], a: Record<K, number>, b: Record<K, number>) => Object.fromEntries(ids.map((k) => [k, Math.max(a[k], b[k])])) as Record<K, number>;
 
 /** 保存された値を今の形に直す。項目の順番もそろえる（比べるときのため） */
@@ -145,6 +168,8 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     raid: { w: day(raid.w), lv: num(raid.lv, 99), dmg: num(raid.dmg), day: day(raid.day) },
     q: { d: day(q.d), c: nums(QUEST_IDS, q.c) },
     gh: ghosts(r.gh),
+    yd: dwells(r.yd),
+    pl: names(r.pl),
     boss,
     tr,
     wd,
@@ -176,6 +201,11 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     const x = gh[k];
     gh[k] = x ? [Math.max(x[0], y[0]), later(x[1], y[1]), Math.max(x[2], y[2])] : y;
   }
+  const yd = { ...a.yd };
+  for (const id of WEAPON_IDS) {
+    const y = b.yd[id];
+    if (y && y.at > (yd[id]?.at ?? 0)) yd[id] = y;
+  }
   return cleanHyakki({
     stage: Math.max(a.stage, b.stage),
     dmg: a.stage === b.stage ? Math.max(a.dmg, b.dmg) : a.stage > b.stage ? a.dmg : b.dmg,
@@ -203,6 +233,8 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     raid,
     q,
     gh,
+    yd,
+    pl: [...a.pl, ...b.pl],
     best: Math.max(a.best, b.best),
     day: a.day > b.day ? a.day : b.day,
   });
