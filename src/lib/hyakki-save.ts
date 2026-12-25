@@ -7,7 +7,8 @@ export type YokaiId = "kitsune" | "nekomata" | "oni" | "tsuchigumo" | "tengu";
 export type WeaponId =
   | "yumi" | "higekiri" | "kogitsune" | "hizamaru" | "onimaru" | "kogarasu" | "shishio" | "dojigiri" | "kusanagi"
   | "uzuchi" | "kuwa" | "yoshitsune" | "iwatoshi" | "yoichi" | "nukemaru" | "raijodo" | "juzumaru" | "odenta" | "mikazuki" | "futsu" | "ohabari" | "nuboko"
-  | "azusa" | "ayame" | "yagen" | "tonbo" | "nikkari" | "shichishi" | "heshikiri" | "ikutachi" | "makako";
+  | "azusa" | "ayame" | "yagen" | "tonbo" | "nikkari" | "shichishi" | "heshikiri" | "ikutachi" | "makako"
+  | "makuragami" | "noto" | "nata" | "senbon" | "moroya" | "totsuka" | "michinaga" | "hari";
 export type BossId = "nue" | "shuten" | "orochi";
 export type TreasureId =
   | "hiogi" | "kai" | "misu" | "fumi" | "biwa" | "kozuchi" | "hagoromo" | "eda" | "hachi" | "kawagoromo" | "tama" | "koyasu"
@@ -70,6 +71,9 @@ export type HyakkiSave = {
   big: number;
   /** 最後に超大吉が出たのは何回目か */
   top: number;
+  /** 物語のおみくじを引いた回数と、最後に限定の武器が出たのはその何回目か */
+  sd: number;
+  sl: number;
   /** 無料のおみくじを最後に引いた日 */
   free: string;
   /** 身につけている宝物（2つまで。先に選んだほうが tq）と、選んだ時刻 */
@@ -87,9 +91,11 @@ export const STAGE_WEAPONS: WeaponId[] = ["yumi", "higekiri", "kogitsune", "hiza
 /** 強敵を倒すと手に入る武器 */
 export const BOSS_WEAPON: Record<BossId, WeaponId> = { nue: "shishio", shuten: "dojigiri", orochi: "kusanagi" };
 export const BOSS_IDS: BossId[] = ["nue", "shuten", "orochi"];
-/** おみくじでしか手に入らない武器 */
+/** 物語のおみくじの限定の武器。その物語の期間にしか出ない（どの物語かは TALES の lim） */
+export const LIMITED: WeaponId[] = ["makuragami", "noto", "nata", "senbon", "moroya", "totsuka", "michinaga", "hari"];
+/** おみくじでしか手に入らない武器（限定も入れる） */
 export const DRAW_WEAPONS: WeaponId[] = ["uzuchi", "kuwa", "yoshitsune", "iwatoshi", "yoichi", "nukemaru", "raijodo", "juzumaru", "odenta", "mikazuki", "futsu", "ohabari", "nuboko",
-  "azusa", "ayame", "yagen", "tonbo", "nikkari", "shichishi", "heshikiri", "ikutachi", "makako",
+  "azusa", "ayame", "yagen", "tonbo", "nikkari", "shichishi", "heshikiri", "ikutachi", "makako", ...LIMITED,
 ];
 export const WEAPON_IDS: WeaponId[] = [...STAGE_WEAPONS, ...BOSS_IDS.map((b) => BOSS_WEAPON[b]), ...DRAW_WEAPONS];
 export const TREASURE_IDS: TreasureId[] = [
@@ -186,6 +192,8 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     paid: num(r.paid),
     big: num(r.big),
     top: num(r.top),
+    sd: num(r.sd),
+    sl: num(r.sl),
     free: day(r.free),
     tq,
     tq2,
@@ -228,6 +236,8 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     paid: Math.max(a.paid, b.paid),
     big: Math.max(a.big, b.big),
     top: Math.max(a.top, b.top),
+    sd: Math.max(a.sd, b.sd),
+    sl: Math.max(a.sl, b.sl),
     free: a.free > b.free ? a.free : b.free,
     tq: t.tq,
     tq2: t.tq2,

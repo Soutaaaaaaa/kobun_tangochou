@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isWeapon, inBox, itemOf, ownItem, taleNow, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
@@ -49,9 +49,9 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
         const c = canvas.current;
         if (!c) return;
         // 超大吉・ダイヤほど派手にする
-        const n = Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
+        const n = d.lim ? 14 : Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
         if (n > 1) buzz([40, 60, 160]);
-        const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
+        const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : d.lim ? [WEAPONS[tale.lim].color, "#fff", "#ffd34d", "#ff5d8f"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
         for (let i = 0; i < n; i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, n > 1 ? 60 : 26, cols, n > 1 ? 9 : 5), i * 200);
       },
       calm() ? 0 : 1150,
@@ -60,6 +60,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
   const t = res && itemOf(res.id);
   const left = Math.max(1, PITY - (s.draws - s.big));
   const leftTop = Math.max(1, PITY_TOP - (s.draws - s.top));
+  const leftLim = Math.max(1, LIMIT_PITY - (s.sd - s.sl));
   const have = ITEM_IDS.filter((id) => ownItem(s, id)).length;
   const using = res && (s.eq === res.id || s.tq === res.id || s.tq2 === res.id);
 
@@ -80,10 +81,20 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
             <span>{days === 1 ? "今日まで" : `あと${days}日`}</span>
           </p>
         )}
+        {story && !(res?.lim) && (
+          <div className="hy-lim">
+            <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
+            <div>
+              <em>この期間だけの武器{ownItem(s, tale.lim) && "　持っている"}</em>
+              <h2 className="hy-brush">{WEAPONS[tale.lim].name}</h2>
+              <p>{WEAPONS[tale.lim].power}</p>
+            </div>
+          </div>
+        )}
         <div className="hy-draw" role="status">
           {res && t ? (
-            <div key={s.draws} className={`hy-got hy-luck-${luckNo(res.luck)}`}>
-              <p className="hy-brush">{res.luck}</p>
+            <div key={s.draws} className={`hy-got hy-luck-${luckNo(res.luck)} ${res.lim ? "hy-got-lim" : ""}`}>
+              <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
               <ItemIcon id={res.id} v={res.v} />
               <h2 className="hy-brush">
                 {t.name}
@@ -113,6 +124,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           {!shake && <small>{free ? "今日は1回無料" : `霊玉 ${DRAW_COST}`}</small>}
         </button>
         <p className="hy-odds">
+          {story && <span>{leftLim === 1 ? "次は必ず限定の武器" : `あと${leftLim}回以内に必ず限定の武器`}</span>}
           <span>{left === 1 ? "次は必ず大吉以上" : `あと${left}回以内に必ず大吉以上`}</span>
           <span>{leftTop === 1 ? "次は必ず超大吉" : `あと${leftTop}回以内に必ず超大吉`}</span>
         </p>
@@ -122,7 +134,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           <section className="hy-tier">
             <h3>「{tale.name}」ゆかりの物</h3>
             <p className="hy-src">{tale.text}。</p>
-            <p className="hy-src">引いた運の中の半分が、ゆかりの物になります。その運にゆかりの物がなければ、いつもと同じです。大吉などの出やすさと霊玉は、いつものおみくじと変わりません。</p>
+            <p className="hy-src">限定の「{WEAPONS[tale.lim].name}」は{LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。この回数は、物語が入れかわっても引きつぎます。ほかは、引いた運の中の半分がゆかりの物になります。大吉などの出やすさと霊玉は、いつものおみくじと同じで、限定の分だけ小吉が減ります。</p>
             <ul>
               {tale.ids.map((id) => {
                 const own = ownItem(s, id);
@@ -137,7 +149,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
               })}
             </ul>
             <p className="hy-src">
-              {TALE_DAYS}日ごとに入れかわります。次は「{next.name}」。
+              {TALE_DAYS}日ごとに入れかわります。次は「{next.name}」で、限定は「{WEAPONS[next.lim].name}」。
             </p>
           </section>
         )}
@@ -147,6 +159,25 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
         <p className="hy-hint">
           どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />（攻撃+{VARIANTS[1].atk}）、{VARIANTS[2].rate}%で<VBadge v={2} />（攻撃+{VARIANTS[2].atk}）の特別な版になります。
         </p>
+        <section className="hy-tier">
+          <h3>
+            限定
+            <small>物語のおみくじだけ・{LIMIT_RATE}%で出る</small>
+          </h3>
+          <ul>
+            {LIMITED.map((id) => {
+              const { tale: t, days: d } = limitedIn(today, id);
+              return (
+                <li key={id}>
+                  <ItemIcon id={id} v={vrOf(s, id)} dark={!ownItem(s, id)} />
+                  <span>{WEAPONS[id].name}</span>
+                  <i>{t.name}</i>
+                  <i>{d ? `${d}日後` : "今だけ"}</i>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
         {LUCKS.map((k) => (
           <section key={k} className="hy-tier">
             <h3>
@@ -154,7 +185,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
               <small>{LUCK[k]}%で出る</small>
             </h3>
             <ul>
-              {ITEM_IDS.filter((id) => itemOf(id).luck === k).map((id) => {
+              {ITEM_IDS.filter((id) => itemOf(id).luck === k && !isLimited(id)).map((id) => {
                 const own = ownItem(s, id);
                 const name = isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name;
                 return (

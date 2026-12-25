@@ -12,16 +12,16 @@ export type Power = { atk?: number; pct?: number; crit?: number; back?: number; 
 
 /* ---------- 弱点：装備の1本目か2本目がこれなら、攻撃が2倍 ---------- */
 export const WEAK_MUL = 2;
-const BOWS: WeaponId[] = ["yumi", "kuwa", "yoshitsune", "yoichi", "raijodo", "azusa", "makako"];
+const BOWS: WeaponId[] = ["yumi", "kuwa", "yoshitsune", "yoichi", "raijodo", "azusa", "makako", "moroya", "michinaga"];
 export const WEAK: Record<FoeId, { ids: WeaponId[]; name: string; why: string }> = {
   kitsune: { ids: BOWS, name: "弓", why: "玉藻前は、那須野で武士の矢に射られた。能『殺生石』" },
   nekomata: { ids: ["uzuchi", "yumi", "ayame"], name: "卯槌・桃の弓・菖蒲の太刀", why: "退治した話はないので、魔よけの道具が効く" },
-  oni: { ids: ["higekiri", "onimaru"], name: "髭切・鬼丸", why: "渡辺綱が、羅生門の鬼の腕を斬った。能『羅生門』" },
+  oni: { ids: ["higekiri", "onimaru", "hari"], name: "髭切・鬼丸・針の刀", why: "渡辺綱が、羅生門の鬼の腕を斬った。能『羅生門』。針の刀は、一寸法師が鬼を追いはらった刀" },
   tsuchigumo: { ids: ["hizamaru"], name: "膝丸", why: "源頼光が斬り、刀は「蜘蛛切」とよばれた。『平家物語』剣巻" },
   tengu: { ids: ["juzumaru", "yoshitsune"], name: "数珠丸・義経の弓", why: "仏の力に負ける話が多い。能『鞍馬天狗』では、牛若（義経）に兵法を教えた" },
   nue: { ids: ["shishio", "raijodo"], name: "獅子王・雷上動", why: "射落とした源頼政にゆかりの刀と弓" },
-  shuten: { ids: ["dojigiri"], name: "童子切", why: "源頼光が首を斬ったと伝わる刀" },
-  orochi: { ids: ["kusanagi", "nukemaru"], name: "草薙剣・抜丸", why: "草薙剣は大蛇の尾から出た。抜丸は、ひとりでに抜けて大蛇を追いはらった" },
+  shuten: { ids: ["dojigiri", "hari"], name: "童子切・針の刀", why: "源頼光が首を斬ったと伝わる刀と、一寸法師が鬼を追いはらった刀" },
+  orochi: { ids: ["totsuka", "kusanagi", "nukemaru"], name: "十拳剣・草薙剣・抜丸", why: "スサノオが十拳剣で斬り、その尾から草薙剣が出た。抜丸は、ひとりでに抜けて大蛇を追いはらった" },
   mukade: { ids: BOWS, name: "弓", why: "俵藤太が、三本目の矢で眉間を射ぬいた。『俵藤太物語』" },
   dojoji: { ids: ["juzumaru", "nukemaru"], name: "数珠丸・抜丸", why: "僧が法華経で救った。抜丸は、大蛇を追いはらった刀" },
   ushioni: { ids: ["higekiri", "uzuchi"], name: "髭切・卯槌", why: "鬼を斬った刀と、魔よけの槌が効く" },
@@ -57,6 +57,8 @@ const OUGI: Record<WeaponId, [string, Kind]> = {
   ohabari: ["火神斬り", "tame"], nuboko: ["国生み", "sue"],
   azusa: ["弦打ち", "yumi"], ayame: ["菖蒲打ち", "mamori"], yagen: ["薬研通し", "iyashi"], tonbo: ["蜻蛉返り", "ren"], nikkari: ["灯籠斬り", "ichi"],
   shichishi: ["七つの枝", "ran"], heshikiri: ["棚ごと圧し切り", "tame"], ikutachi: ["根の国", "sue"], makako: ["返し矢", "tame"],
+  makuragami: ["紙燭の火", "mamori"], noto: ["死出の供", "ran"], nata: ["もと光る竹", "tama"], senbon: ["五条天神", "ren"], moroya: ["ただ一矢", "ichi"],
+  totsuka: ["切り散らし", "tame"], michinaga: ["延べの矢", "yumi"], hari: ["目から出る", "ichi"],
 };
 /** up＝覚醒した武器は、奥義も強くなる */
 export function ougiOf(id: WeaponId, up: boolean): Ougi {
@@ -143,19 +145,23 @@ export const CHARMS: Charm[] = [
 ];
 
 /* ---------- 物語のおみくじ：3日ごとに入れかわる ---------- */
-export type Tale = { id: string; name: string; ids: ItemId[]; text: string };
+/** ids＝ゆかりの物（いつものおみくじからも出る）、lim＝その期間だけ出る限定の武器 */
+export type Tale = { id: string; name: string; ids: ItemId[]; lim: WeaponId; text: string };
 export const TALE_DAYS = 3;
 /** 運（大吉など）が決まったあと、その物語の物になる割合 */
 export const TALE_RATE = 0.5;
+/** 限定の武器が出る割合（%。小吉から分ける）と、必ず出るまでの回数。回数は、物語が変わっても引きつぐ */
+export const LIMIT_RATE = 4;
+export const LIMIT_PITY = 30;
 export const TALES: Tale[] = [
-  { id: "genji", name: "源氏物語", ids: ["yugao", "mari", "takimono", "misu", "fusego"], text: "紫式部が書いた、五十四帖の長い物語。平安時代の中ごろにできた" },
-  { id: "heike", name: "平家物語", ids: ["kuwa", "yoshitsune", "sai", "yoichi", "saeda", "higekiri", "hizamaru", "seizan", "kogarasu", "shishio"], text: "平家が栄えて滅びるまでをえがいた、鎌倉時代の軍記物語。琵琶法師が語って広めた" },
-  { id: "taketori", name: "竹取物語", ids: ["hagoromo", "eda", "hachi", "kawagoromo", "tama", "koyasu", "kusuri"], text: "作者はわからない。『源氏物語』で「物語の出で来はじめの祖」とよばれた" },
-  { id: "bushi", name: "武士の物語", ids: ["iwatoshi", "nukemaru", "raijodo", "onimaru", "dojigiri"], text: "『平治物語』『源平盛衰記』『太平記』『義経記』など、武士の戦いや活躍をえがいた物語" },
-  { id: "zuihitsu", name: "随筆と日記", ids: ["misu", "uzuchi", "suzuri", "tosa", "biwa"], text: "清少納言の『枕草子』、兼好法師の『徒然草』、紀貫之の『土佐日記』" },
-  { id: "kojiki", name: "古事記", ids: ["kusanagi", "ohabari", "nuboko", "futsu", "ikutachi", "makako", "kagami", "magatama"], text: "712年に太安万侶がまとめた、神々と天皇の物語。ゆかりの物は、超大吉ばかり" },
-  { id: "uta", name: "歌の物語", ids: ["azusa", "karagoromo", "tobiume"], text: "歌を中心に語る『伊勢物語』と、菅原道真の歌ものせる歴史物語『大鏡』" },
-  { id: "mukashi", name: "昔話と説話", ids: ["biwa", "kozuchi", "kakuremino", "tamate", "sessho", "nyoi"], text: "平安時代の終わりごろの『今昔物語集』や、室町時代ごろの『御伽草子』など" },
+  { id: "genji", name: "源氏物語", ids: ["yugao", "mari", "takimono", "misu", "fusego"], lim: "makuragami", text: "紫式部が書いた、五十四帖の長い物語。平安時代の中ごろにできた" },
+  { id: "heike", name: "平家物語", ids: ["kuwa", "yoshitsune", "sai", "yoichi", "saeda", "higekiri", "hizamaru", "seizan", "kogarasu", "shishio"], lim: "noto", text: "平家が栄えて滅びるまでをえがいた、鎌倉時代の軍記物語。琵琶法師が語って広めた" },
+  { id: "taketori", name: "竹取物語", ids: ["hagoromo", "eda", "hachi", "kawagoromo", "tama", "koyasu", "kusuri"], lim: "nata", text: "作者はわからない。『源氏物語』で「物語の出で来はじめの祖」とよばれた" },
+  { id: "bushi", name: "武士の物語", ids: ["iwatoshi", "nukemaru", "raijodo", "onimaru", "dojigiri"], lim: "senbon", text: "『平治物語』『源平盛衰記』『太平記』『義経記』など、武士の戦いや活躍をえがいた物語" },
+  { id: "zuihitsu", name: "随筆と日記", ids: ["misu", "uzuchi", "suzuri", "tosa", "biwa"], lim: "moroya", text: "清少納言の『枕草子』、兼好法師の『徒然草』、紀貫之の『土佐日記』" },
+  { id: "kojiki", name: "古事記", ids: ["kusanagi", "ohabari", "nuboko", "futsu", "ikutachi", "makako", "kagami", "magatama"], lim: "totsuka", text: "712年に太安万侶がまとめた、神々と天皇の物語。ゆかりの物は、超大吉ばかり" },
+  { id: "uta", name: "歌の物語", ids: ["azusa", "karagoromo", "tobiume"], lim: "michinaga", text: "歌を中心に語る『伊勢物語』と、菅原道真の歌ものせる歴史物語『大鏡』" },
+  { id: "mukashi", name: "昔話と説話", ids: ["biwa", "kozuchi", "kakuremino", "tamate", "sessho", "nyoi"], lim: "hari", text: "平安時代の終わりごろの『今昔物語集』や、室町時代ごろの『御伽草子』など" },
 ];
 
 /* ---------- 週がわりの大妖怪 ---------- */
@@ -185,9 +191,9 @@ export const QUEST_ALL = 20;
 /* ---------- 武器の種類（装備の画面のしぼりこみ） ---------- */
 export type Bent = "hit" | "grow" | "word" | "guard" | "foe";
 export const STYLES: Record<Bent, { name: string; text: string; ids: WeaponId[] }> = {
-  hit: { name: "一撃", text: "会心や、すばやい答えで大きく当てる", ids: ["yumi", "higekiri", "dojigiri", "kuwa", "yoshitsune", "azusa", "makako", "kogarasu"] },
-  grow: { name: "積み重ね", text: "連や正解を重ねるほど強くなる", ids: ["kusanagi", "raijodo", "juzumaru", "mikazuki", "nukemaru", "futsu", "tonbo", "heshikiri", "yagen"] },
+  hit: { name: "一撃", text: "会心や、すばやい答えで大きく当てる", ids: ["yumi", "higekiri", "dojigiri", "kuwa", "yoshitsune", "azusa", "makako", "kogarasu", "noto", "moroya", "michinaga"] },
+  grow: { name: "積み重ね", text: "連や正解を重ねるほど強くなる", ids: ["kusanagi", "raijodo", "juzumaru", "mikazuki", "nukemaru", "futsu", "tonbo", "heshikiri", "yagen", "senbon", "makuragami", "totsuka", "nata"] },
   word: { name: "語で変わる", text: "苦手・新しい語・覚えた語など、出る語で強くなる", ids: ["onimaru", "nuboko", "ikutachi", "nikkari", "ayame", "shichishi"] },
   guard: { name: "まちがえても強い", text: "「まだ」のあとも連を守ったり、取り戻したりする", ids: ["hizamaru", "uzuchi", "odenta", "kogitsune"] },
-  foe: { name: "大物・とどめ", text: "強敵や、弱った相手に強い", ids: ["shishio", "ohabari", "yoichi", "iwatoshi"] },
+  foe: { name: "大物・とどめ", text: "強敵や、弱った相手に強い", ids: ["shishio", "ohabari", "yoichi", "iwatoshi", "hari"] },
 };

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, ghostOf, ghostToday, ghostsIn, hitRaid,
-  isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
+  isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
 import { DUO_GEM } from "@/lib/hyakki-data";
@@ -418,14 +418,16 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const duo = ok ? duoNow(start, at) : null;
       const fresh = !!duo && !s.pl.includes(duo.id);
       const hit = ok
-        ? strike(weapon, start.atk, {
+        ? pierce(start, strike(weapon, start.atk, {
             combo, idx: back ? 99 : c.i, back, sure: !!art?.sure,
             edge: edgeOf(start, at),
             mul: (big) => (y.raid ? start.boost : 1) * foeMul(start, y, { weak: start.sharp(y.id), combo, big, broke, fast, angry, art }),
-          })
+          }), c.hp)
         : null;
       const heal = !ok && !back ? Math.min(y.heal, y.max - c.hp) : 0;
-      const hp = hit ? Math.max(0, c.hp - hit.dmg) : c.hp + heal;
+      // 枕上の太刀を持っていれば、「まだ」でも物の怪が攻撃する
+      const ghost = ok ? 0 : haunt(start, start.atk, c.right, c.hp + heal);
+      const hp = hit ? Math.max(0, c.hp - hit.dmg) : c.hp + heal - ghost;
       const roused = y.armor && !angry && hp > 0 && hp <= y.max / 2;
       const killed = hp === 0;
       // 余ったダメージは次の妖怪に入る。強敵・大妖怪のあとは、いつもの妖怪の続き
@@ -455,7 +457,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
         }
         // ほかの端末で先に倒していたら、次の妖怪は傷つけない
         if (y.stage >= 0) {
-          if (x.stage === y.stage && hit) Object.assign(patch, coming ? { stage: coming.stage, dmg: coming.max - coming.hp } : { dmg: Math.max(x.dmg, y.max - hp) });
+          if (x.stage === y.stage && (hit || ghost)) Object.assign(patch, coming ? { stage: coming.stage, dmg: coming.max - coming.hp } : { dmg: Math.max(x.dmg, y.max - hp) });
         } else if (coming && coming.stage >= 0 && x.stage === coming.stage) patch.dmg = Math.max(x.dmg, coming.max - coming.hp);
         if (killed && y.boss) patch.boss = { ...x.boss, [y.boss]: x.boss[y.boss] + 1 };
         const soul = ok && was ? calmGhost(x, was, day) : null;
@@ -504,7 +506,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
             dmg: { text: String(hit.dmg), k: key, big: hit.big },
             say: duo ? { text: duo.name, k: key } : killed ? { text: "討ち取った", k: key } : roused ? { text: "本気", k: key } : freed ? { text: "成仏", k: key } : cut ? { text: "糸を断った", k: key } : back ? { text: "取り返した", k: key } : hit.big ? { text: "会心", k: key } : null,
           });
-        } else put({ hp, pose: "eat", poseKey: key, dmg: heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: kept ? "連を守った" : combo > 0 ? `${combo}連は残った` : "奪われた", k: key } });
+        } else put({ hp, pose: ghost ? "hit" : "eat", poseKey: key, dmg: ghost ? { text: String(ghost), k: key, big: false } : heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: ghost ? "物の怪" : kept ? "連を守った" : combo > 0 ? `${combo}連は残った` : "奪われた", k: key } });
       }, 300);
       later(next, killed || duo ? 1400 : ok && !hit?.big && !roused && !freed && !cut ? 640 : 1000);
       return true;

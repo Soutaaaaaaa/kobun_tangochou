@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
   advise, awake, duoOf, duoText, dwell, dwellMul, dwelling, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
@@ -335,7 +335,7 @@ function Weapons({ two, now, s, foe, st, gems, equip, second, forge, awaken }: C
   const [open, setOpen] = useState<WeaponId | null>(null);
   const good = (id: WeaponId) => WEAK[foe.id].ids.includes(id);
   /** その武器を、えらんでいる所（1本目か2本目）に入れたときの装備 */
-  const put = (id: WeaponId): Gear => (two ? (id === s.eq ? s : { ...s, eq2: id }) : { ...s, eq: id, eq2: s.eq2 === id ? s.eq : s.eq2 });
+  const put = (id: WeaponId): Gear => (two ? (id === s.eq ? s : { ...s, eq2: id }) : { ...s, eq: id, eq2: nextSecond(s, id) });
   const est = new Map(WEAPON_IDS.filter((id) => s.lv[id] > 0).map((id) => [id, guess(s, foe, st, put(id)).dmg]));
   const top = Math.max(now.dmg, ...est.values());
   // 並びは開いたときに決める（押すたびに動かないように）。装備中の物が先、あとは強い順
@@ -374,7 +374,7 @@ function Weapons({ two, now, s, foe, st, gems, equip, second, forge, awaken }: C
               <p className="hy-atk">
                 攻撃 <b key={`${lv}${up}`} className={done === id ? "hy-up" : ""}>{weaponAtk(s, id)}</b>
                 <span>
-                  {w.luck}　{up ? "覚醒" : lv === MAX_LV ? "最高の段" : `${lv}段`}
+                  {luckName(id)}　{up ? "覚醒" : lv === MAX_LV ? "最高の段" : `${lv}段`}
                 </span>
               </p>
               <div className="hy-two">
