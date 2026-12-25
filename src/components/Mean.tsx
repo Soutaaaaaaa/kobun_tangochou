@@ -1,5 +1,6 @@
 import { quizMeans } from "@/lib/quiz-mean";
-import { CIRC, splitMean, type Word } from "@/lib/words";
+import { useSettings } from "@/lib/settings";
+import { CIRC, formOf, splitMean, type Word } from "@/lib/words";
 
 export function MeanText({ m }: { m: string }) {
   const { tag, text } = splitMean(m);
@@ -63,5 +64,22 @@ export function QuizMean({ w }: { w: Word }) {
         </span>
       ))}
     </>
+  );
+}
+
+/** カードの表に出す、決まった形で使う意味の形（④「さま（を）変ふ」で）。設定がオフか、なければ何も出さない */
+export function FormHints({ w, className }: { w: Word; className: string }) {
+  const [{ showForms }] = useSettings();
+  const list = showForms ? w.means.map((m, i) => [CIRC[i], formOf(m)] as const).filter(([, f]) => f) : [];
+  if (!list.length) return null;
+  return (
+    <span className={className}>
+      {list.map(([c, f]) => (
+        <span key={c} className="block">
+          {w.means.length > 1 && c}
+          {f}
+        </span>
+      ))}
+    </span>
   );
 }

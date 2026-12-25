@@ -401,6 +401,12 @@ export function splitMean(m: string): MeanPart {
   return mm ? { tag: mm[1], text: mm[2] } : { text: m };
 }
 
+/** 決まった形で使うときだけの意味の、その形。"（「さま（を）変ふ」で）元服する" → "「さま（を）変ふ」で"。なければ null */
+export function formOf(m: string): string | null {
+  const hit = splitMean(m).text.match(/^（((?:[^（）]|（[^（）]*）)*)）/);
+  return hit && hit[1].includes("「") ? hit[1] : null;
+}
+
 export function shuffle<T>(a: readonly T[]): T[] {
   const b = a.slice();
   for (let i = b.length - 1; i > 0; i--) {

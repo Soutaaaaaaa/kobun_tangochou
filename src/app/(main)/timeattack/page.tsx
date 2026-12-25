@@ -12,7 +12,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
 import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
 import { createClient } from "@/lib/supabase/client";
-import { CIRC, bookCats, catWords, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
+import { CIRC, bookCats, catWords, formOf, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
 
 /* ---------- 難易度 ---------- */
 type Level = "easy" | "normal" | "hard" | "insane";
@@ -388,6 +388,7 @@ function Game({
     return () => clearTimeout(t);
   }, [toast]);
 
+  const [{ showForms }] = useSettings();
   const hint = homographHint(w);
   const showKanji = L.showKanji && w.kanji && w.book !== "kanbun";
 
@@ -499,7 +500,7 @@ function Game({
                     {text}
                   </span>
                 ) : (
-                  <span className="text-muted">？？？</span>
+                  <span className="text-muted">{(showForms && formOf(m)) || "？？？"}</span>
                 )}
               </li>
             );

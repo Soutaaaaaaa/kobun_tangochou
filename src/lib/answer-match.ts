@@ -114,7 +114,7 @@ function toKana(s: string): string[] {
  * 打ち消し（おもしろくない・知らない・〜ず）で終わるか。打ち消しの有無が違えば、似ていても別の意味。
  * 「切ない」「少ない」「はかない」のように、もともと「ない」で終わる語は打ち消しとみなさない
  */
-const NEG_RE = /(くな(い|く|かった)|[かさたなはまらわがばや]な(い|く|かった)|ず|ません)(だ|です|である)?$/;
+const NEG_RE = /(くな(い|く|かった)|[かさたなはまらわがばや]な(い|く|かった)|(?<!は|必|かなら)ず|ません)(だ|です|である)?$/;
 const NEG = { test: (s: string) => NEG_RE.test(s) && (/くな(い|く|かった)|ず|ません/.test(s) || s.length >= 5) };
 
 const kanjiOf = (s: string) => s.replace(/[^一-鿿々]/g, "");
@@ -150,7 +150,7 @@ let synsReady = false;
 /** 類義語の語幹。「ない」は落とさない（心配がない → 心配、はっきりしない → はっきり と取りちがえないように） */
 const synStem = (m: string) => (NEG.test(m) || m.endsWith("ない") ? m : stem(m));
 /** 語幹のあとの形が同じ種類か。名詞など（連れ・ころ・今すぐ）と、活用する語（連れる・ころす・います）は別の語 */
-const NOMINAL = /^(だ|です|である|な|に|)$/;
+const NOMINAL = /^(だ|です|である|な|に|の|)$/;
 const sameKind = (x: string, y: string) => x === y || NOMINAL.test(x) === NOMINAL.test(y);
 function ensureSyns() {
   if (synsReady) return;
@@ -214,7 +214,8 @@ function synonymsOf(alt: string): { whole: string[]; part: string[] } {
   const st = synStem(alt);
   for (const { stem: m, group, word } of SYNS) {
     // 語幹が同じでも、かな 2 文字の語幹は 3 文字めも同じときだけ（ようす と ようい は別）
-    const isWhole = alt === word || (st === m && sameKind(alt.slice(st.length), word.slice(m.length)) && (m.length >= 3 || KANJI.test(m) || alt[m.length] === word[m.length]));
+    // 漢字1字の名詞（主）は、語尾の付いた別の語（主に）と同じとみなさない
+    const isWhole = alt === word || (st === m && alt.length > 1 && sameKind(alt.slice(st.length), word.slice(m.length)) && (m.length >= 3 || KANJI.test(m) || alt[m.length] === word[m.length]));
     // 一部だけの置き換えは、3 文字以上か漢字を含む語だけ（かな 2 文字は別の語の一部のことが多い）
     if (!isWhole && (m.length < 3 && !KANJI.test(m) ? true : !alt.includes(m))) continue;
     const at = alt.indexOf(m);
@@ -241,8 +242,9 @@ function alts(mean: string): Alts {
   const put = (a: string, lv: Level) => {
     if (a && (res.get(a) ?? -1) < lv) res.set(a, lv);
   };
+  // 読みが表にある語は、漢字からの推測を使わない（天皇＝「てん」と推測して「点・場所」に当たっていた）
   // 単語帳に書いてある言い換えと、その読み（打ち間違いはこれとだけ比べる）
-  const base = [...new Set(literalAlternatives(mean).flatMap((a) => [a, ...readingsOf(a), ...toKana(a)]))];
+  const base = [...new Set(literalAlternatives(mean).flatMap((a) => (readingsOf(a).length ? [a, ...readingsOf(a)] : [a, ...toKana(a)])))];
   for (const a of base) put(a, 2);
   for (const a of base) {
     const { whole, part } = synonymsOf(a);
@@ -262,6 +264,13 @@ export const alternatives = (mean: string) => [...alts(mean).keys()];
 export function literalAlternatives(mean: string): string[] {
   const body = mean.replace(/\[[^\]]*\]/g, "").replace(/《[^》]*》/g, "");
   const out = new Set<string>();
+  // かっこを（中のかっこも）取ってから区切る。先に区切ると「出家する（僧の姿に変える・尼の…）」の「出家する」が残らない
+  let open = body;
+  for (let prev = ""; prev !== open; ) {
+    prev = open;
+    open = open.replace(/（[^（）]*）/g, "");
+  }
+  for (const part of open.split(/[・／]/)) if (normalize(part)) out.add(normalize(part));
   for (const part of body.split(/[・／]/)) {
     // かっこの中身は取っても残してもよい
     const without = normalize(part.replace(/（[^）]*）|\([^)]*\)/g, ""));
@@ -401,8 +410,62 @@ export function inputSynonyms(input: string): string[] {
   return out;
 }
 
-/** 意味 1 つに対する入力の近さ（言い換えのうち最も近いもの） */
+/* ---------- 書き方の揺れ ---------- */
+/** 漢字でもかなでも書く言葉（呆れる程＝呆れるほど、女の元へ＝女のもとへ） */
+const SPELL: [RegExp, string][] = [
+  [/(?<=[るいただなの])(程度|程|くらい|ぐらい|位)(?=.)/g, "ほど"],
+  [/(?<=の)(元|許|下)(?=[へにでを]|$)/g, "もと"],
+  [/(?<=[のいるたな])所/g, "ところ"],
+  [/(?<=[いるたな])事/g, "こと"],
+  [/(?<=[いるたな])(物|者)/g, "もの"],
+  [/(?<=[いるたなの])様(?=[なにだで]|$)/g, "よう"],
+  [/(?<=[いるたなの])時/g, "とき"],
+  [/の為/g, "のため"],
+  [/余り(?=に|.*ない)/g, "あまり"],
+  [/無い/g, "ない"],
+  [/出来(?=[るなたて])/g, "でき"],
+  [/(?<=[ぁ-ん])ちゃう$/g, "てしまう"],
+];
+/** 強めの言葉。付いていても意味は同じとみる（とてもひどい＝ひどい） */
+const VERY = /^(とても|すごく|凄く|非常に|ひじょうに|大変|たいへん|かなり|本当に|ほんとうに|なんとなく|何となく)(?=.{2})/;
+/** 「〜こと」「〜様子」など、意味を名詞の形で言い終えたもの（いやなこと＝いやだ、つらい様子＝つらい） */
+const AS_NOUN = /(?<=.[いなるた])(という)?(こと|もの|様子|ようす|さま|感じ|かんじ|状態|じょうたい|気持ち|きもち)(だ|である|です)?$/;
+/** くり返しの言葉（細々・こまごま）の「〜と」「〜とした」 */
+const REDUP = /^(.*(?:々|(..)\2))(と|とした|として|とする|した|な|に)?$/;
+/** 書き方や語尾をそろえた形。もとの形で当たらなかったときだけ使う */
+function plainer(input: string): string[] {
+  const out = new Set<string>();
+  const a = normalize(input);
+  let b = a;
+  for (const [re, to] of SPELL) b = b.replace(re, to);
+  out.add(b);
+  b = b.replace(VERY, "");
+  out.add(b);
+  b = b.replace(AS_NOUN, "").replace(/(?<=.)(?<!よう)な$/, "だ");
+  out.add(b);
+  // 言いさし・名詞にした形（よくて・よさ → よい、変で → 変だ）
+  if (/.くて?$/.test(b)) out.add(b.replace(/くて?$/, "い"));
+  if (/.さ$/.test(b)) out.add(b.replace(/さ$/, "い")).add(b.replace(/さ$/, "だ"));
+  if (/.[でに]$/.test(b) && !/(ところ|そこ|それ|これ)で$|よう[でに]$/.test(b)) out.add(b.replace(/[でに]$/, "だ"));
+  const m = REDUP.exec(b);
+  if (m) out.add(`${m[1]}している`).add(`${m[1]}としている`);
+  out.delete(a);
+  out.delete("");
+  return [...out];
+}
+
+/** 意味 1 つに対する入力の近さ。そのままで当たらなければ、書き方や語尾をそろえて比べる */
 export const meanScore = (input: string, mean: string) => {
+  let best = rawScore(input, mean);
+  if (best >= THRESHOLD) return best;
+  for (const x of plainer(input)) best = Math.max(best, Math.min(rawScore(x, mean), 0.9));
+  // 「（下に打消を伴って）まったく」は、「まったく〜ない」と打ってもよい
+  if (/打消/.test(mean) && /.ない$/.test(normalize(input))) best = Math.max(best, Math.min(rawScore(normalize(input).replace(/し?ない$/, ""), mean), 0.9));
+  return best;
+};
+
+/** 意味 1 つに対する入力の近さ（言い換えのうち最も近いもの） */
+const rawScore = (input: string, mean: string) => {
   let best = 0;
   for (const [alt, lv] of alts(mean)) {
     // 単語帳の言い換えとの一致を、類義語での一致より上にする（同じ点なら前の意味が選ばれるため）
@@ -604,6 +667,8 @@ function sameWord(input: string, a: string, b: string): boolean {
 const ONLY: Record<string, Record<string, string>> = {
   // 古文単語315 わぶ
   "困る|嘆く|〜しかねる": { 嘆く: "つらいと思う" },
+  // 古文単語400 いつしか
+  "早く|いつの間にか": { 早く: "早く〜したい" },
 };
 
 /**

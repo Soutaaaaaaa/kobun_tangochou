@@ -306,6 +306,14 @@ export default function SettingsPage() {
             onChange={(v) => setSettings({ showTips: v })}
           />
           <Divider />
+          <Toggle
+            id="show-forms"
+            label="決まった形を先に表示"
+            desc="「さま」の「さま（を）変ふ」のように、決まった形のときだけの意味に、答える前からその形を出します。単語カードの表・タイムアタック・百鬼夜行に出ます。"
+            checked={settings.showForms}
+            onChange={(v) => setSettings({ showForms: v })}
+          />
+          <Divider />
           <div className="grid gap-2">
             <span className="grid gap-0.5 text-sm">
               <span className="font-bold">中断した学習を開いたとき</span>

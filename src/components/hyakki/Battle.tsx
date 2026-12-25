@@ -15,7 +15,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
 import { BYNUM, CIRC, homographHint, type Word } from "@/lib/words";
-import { MeanText } from "../Mean";
+import { FormHints, MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Scene, sceneScale, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
@@ -922,6 +922,7 @@ function Card({ w, ex, flipped, cardRef, flip, judge, flipAt }: { w: Word; ex: b
           <small>
             {w.pos}
             {hint && `　${hint}`}
+            {!line && <FormHints w={w} className="block" />}
           </small>
         </div>
         <div className="hy-face hy-rear" aria-hidden={!flipped}>

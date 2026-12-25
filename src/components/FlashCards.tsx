@@ -10,7 +10,7 @@ import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
 import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
 import Marked from "./Marked";
-import { InlineMeans, MeanText } from "./Mean";
+import { FormHints, InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
 type Props = {
@@ -441,6 +441,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                     <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{homographHint(w)}</span>
                   )}
                 </span>
+                <FormHints w={w} className="text-[13px] leading-relaxed text-muted" />
               </div>
             </div>
             {/* 裏 */}

@@ -6,7 +6,8 @@ import { useAnswerInput } from "@/lib/answer-input";
 import { hangoLeft, judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { WIND } from "@/lib/hyakki-data";
-import { CIRC, homographHint, splitMean, type Word } from "@/lib/words";
+import { useSettings } from "@/lib/settings";
+import { CIRC, formOf, homographHint, splitMean, type Word } from "@/lib/words";
 import { Keep } from "./parts";
 
 /** 1語の持ち時間（秒）・言えた・まちがえたときの増減。タイムアタックの「普通」と同じ */
@@ -56,6 +57,7 @@ export default function TypePanel({
   const fresh = (): Turn => ({ turn, found: new Set(), left: limitOf(w, rush), full: limitOf(w, rush), missed: false });
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
+  const [{ showForms }] = useSettings();
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
   const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));
   // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
@@ -194,7 +196,7 @@ export default function TypePanel({
                 return (
                   <li key={k} className={ok ? "hy-hitm" : ""}>
                     {CIRC[k]}
-                    {ok && (tag ? `［${tag}］${text}` : text)}
+                    {ok ? (tag ? `［${tag}］${text}` : text) : showForms && formOf(m)}
                   </li>
                 );
               })}
