@@ -363,7 +363,8 @@ export function limitedIn(today: string, id: WeaponId): { tale: Tale; days: numb
 }
 /**
  * tale＝物語のおみくじ。運の決まり方は同じで、その中の半分が物語の物になる。
- * ほかに、小吉の一部が限定の武器に変わる。限定は超大吉として数え、LIMIT_PITY 回以内に必ず出る
+ * ほかに、小吉の一部が限定の武器に変わる。LIMIT_PITY 回以内に必ず出る。
+ * 限定は別に数えるので、引いても大吉以上・超大吉の「必ず出る」までの回数は戻さない
  */
 export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | null {
   let res: Drawn | null = null;
@@ -399,8 +400,8 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
       sd,
       sl: lim ? sd : s.sl,
       free: free ? today : s.free,
-      big: luck === "大吉" || luck === "超大吉" ? n : s.big,
-      top: luck === "超大吉" ? n : s.top,
+      big: !lim && (luck === "大吉" || luck === "超大吉") ? n : s.big,
+      top: !lim && luck === "超大吉" ? n : s.top,
       got: s.got + refund,
       // 身につける所が空いていれば、新しい宝物をそのまま身につける
       ...(w || (s.tq && s.tq2) || !fresh ? {} : { ...(s.tq ? { tq2: id } : { tq: id }), tqAt: Date.now() }),

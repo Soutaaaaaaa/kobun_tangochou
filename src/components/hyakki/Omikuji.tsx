@@ -231,7 +231,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           <section className="hy-tier">
             <h3>「{tale.name}」ゆかりの物</h3>
             <p className="hy-src">{tale.text}。</p>
-            <p className="hy-src">限定の「{WEAPONS[tale.lim].name}」は{LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。この回数は、物語が入れかわっても引きつぎます。ほかは、引いた運の中の半分がゆかりの物になります。大吉などの出やすさと霊玉は、いつものおみくじと同じで、限定の分だけ小吉が減ります。</p>
+            <p className="hy-src">限定の「{WEAPONS[tale.lim].name}」は{LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。この回数は、物語が入れかわっても引きつぎます。限定が出ても、大吉以上と超大吉の「あと何回」は戻りません（同じ回に重なったときは、次の1回で出ます）。ほかは、引いた運の中の半分がゆかりの物になります。大吉などの出やすさと霊玉は、いつものおみくじと同じで、限定の分だけ小吉が減ります。</p>
             <ul>
               {tale.ids.map((id) => {
                 const own = ownItem(s, id);
