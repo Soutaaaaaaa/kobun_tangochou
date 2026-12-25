@@ -772,5 +772,22 @@ export function judgeAnswer(
   return { fresh, already, wrong, half };
 }
 
+/**
+ * 見出しの語をそのまま書いただけの答えか（「ひねもす」に「ひねもす」「終日」）。昔と今で意味がちがう語が多いので、正解にもまちがいにもしない。
+ * 訳がその語と同じとき（「罪」に「つみ」、「いとま」に「暇」＝ひま）は、ふつうに判定する
+ */
+export function echoes(input: string, w: { word: string; kanji: string; means: string[] }): boolean {
+  // 「くもゐ」は「くもい」と打つので、同じとみる
+  const flat = (x: string) => normalize(x).replace(/ゐ/g, "い").replace(/ゑ/g, "え");
+  const n = flat(input);
+  const forms = [w.word, w.kanji].flatMap((x) => [x, ...x.split(/[・、／]/)]).map(flat);
+  if (!n || !forms.includes(n)) return false;
+  return !w.means.some((m) => {
+    const own = [...alts(m)].filter(([, lv]) => lv === 2).map(([a]) => a);
+    // かなだけの訳（だれ・ひま）は、漢字で書いたものと同じことが多い
+    return own.some((a) => a.includes(n) || (KANJI.test(n) && !KANJI.test(a) && literalAlternatives(m).includes(a) && a.length <= 4));
+  });
+}
+
 /** 調べる用：候補とその使い方 */
 export const alternativeLevels = (mean: string) => [...alts(mean)];

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
+import { echoes, judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -355,6 +355,7 @@ function Game({
   const submit = (input: string) => {
     // 記号だけ（「、」など）は答えとして数えない
     if (exploded || ended.current || !normalize(input)) return;
+    if (echoes(input, w)) return flash("見出しの語と同じです。意味で答えてください", false);
     const { fresh, already, wrong, half } = judgeAnswer(input, w.means, found);
     if (!fresh.length) {
       if ((already || half) && !wrong.length) {
