@@ -61,7 +61,6 @@ export default function WordSearch({ book }: { book: BookId }) {
         </svg>
         <input
           type="search"
-          value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setOpen(null);

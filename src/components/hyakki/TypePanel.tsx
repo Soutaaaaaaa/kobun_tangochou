@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
 import { echoes, judgeAnswer, normalize } from "@/lib/answer-match";
@@ -170,6 +170,26 @@ export default function TypePanel({
     requestAnimationFrame(() => open.current && focus());
   };
   const hint = w && homographHint(w);
+  // 残り時間などで描き直しても、欄には届かないようにする（answer-input.ts を参照）
+  const box = useMemo(
+    () => (
+      <input
+        key={key}
+        {...bind}
+        onBlur={(e) => {
+          if (!open.current || e.relatedTarget) return;
+          setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
+        }}
+        placeholder="意味をタイプ"
+        aria-label="意味"
+        enterKeyHint="send"
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+      />
+    ),
+    [key, bind, focus],
+  );
 
   return (
     <div className={`hy-type ${shown ? "hy-shown" : ""} ${hush ? "hy-hush" : ""}`}>
@@ -209,20 +229,7 @@ export default function TypePanel({
         </>
       )}
       <div className="hy-typein">
-        {!away && <input
-          key={key}
-          {...bind}
-          onBlur={(e) => {
-            if (!open.current || e.relatedTarget) return;
-            setTimeout(() => open.current && (document.activeElement === document.body || !document.activeElement) && focus(), 0);
-          }}
-          placeholder="意味をタイプ"
-          aria-label="意味"
-          enterKeyHint="send"
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-        />}
+        {!away && box}
         {!shown && !away && (
           <Keep className={`hy-ok ${composing ? "hy-wait-ok" : ""}`} onTap={answer}>
             {composing ? "確定が先" : "答える"}

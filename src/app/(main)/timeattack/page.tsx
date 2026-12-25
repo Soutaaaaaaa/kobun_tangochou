@@ -276,6 +276,30 @@ function Game({
     requestAnimationFrame(keepFocus);
   };
 
+  // 残り時間などで描き直しても、欄には届かないようにする（answer-input.ts を参照）
+  const box = useMemo(
+    () => (
+      <input
+        {...bind}
+        className="input"
+        onBlur={(e) => {
+          // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
+          if (exploded || e.relatedTarget) return;
+          keepFocus();
+          setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
+        }}
+        placeholder="意味をタイプ"
+        aria-label="意味"
+        autoFocus
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        readOnly={exploded}
+      />
+    ),
+    [bind, exploded, keepFocus],
+  );
+
   // 答えたあと・次の単語に進んだあとも、カーソルを答える欄に置いたままにする
   useEffect(() => {
     if (exploded) return;
@@ -427,23 +451,7 @@ function Game({
             form の送信は使わない（iPhone では送信のたびにキーボードが閉じることがある）。
             Enter とボタンで直接答え、入力欄からフォーカスを外さない
           */}
-          <input
-            {...bind}
-            className="input"
-            onBlur={(e) => {
-              // 答えている途中（爆発前）は、ほかの入力・ボタンに移ったのでなければフォーカスを入力欄に戻す
-              if (exploded || e.relatedTarget) return;
-              keepFocus();
-              setTimeout(() => (document.activeElement === document.body || !document.activeElement) && keepFocus(), 0);
-            }}
-            placeholder="意味をタイプ"
-            aria-label="意味"
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            readOnly={exploded}
-          />
+          {box}
           {/* ボタンを押してもキーボード（入力欄のフォーカス）が閉じないようにする */}
           <button
             ref={btnRef}
