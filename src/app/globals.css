@@ -522,3 +522,8 @@ html[data-goal="1"] .goal-ph { height: 84px; border-style: solid; border-radius:
 /* 百鬼夜行モードがオンのとき：ふつうのトップが一瞬見えないように、ゲームの画面が出るまで隠す（印は layout のスクリプトと ThemeSync） */
 .normal-home { display: contents; }
 html[data-hyakki="1"] .normal-home { visibility: hidden; }
+/* ゲームが出るまでの間。何も出さないと、明るい見た目では真っ白な画面に見える */
+html[data-hyakki="1"] .normal-home::before, .hy-boot::before {
+  content: "読み込み中"; visibility: visible; position: fixed; inset: 0; z-index: 41; display: grid; place-content: center;
+  background: #1b0f3d; color: #fff; font-size: 17px;
+}
