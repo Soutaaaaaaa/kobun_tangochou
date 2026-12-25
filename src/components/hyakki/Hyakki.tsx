@@ -112,9 +112,9 @@ export default function Hyakki() {
       ) : view === "quest" ? (
         <Quests onClose={close} />
       ) : view === "omikuji" ? (
-        <Omikuji onClose={close} />
+        <Omikuji at={params.get("at") ?? ""} open={open} onClose={close} />
       ) : view === "arms" ? (
-        <Arms onClose={close} />
+        <Arms at={params.get("at") ?? ""} open={open} onClose={close} />
       ) : view === "zukan" ? (
         <Zukan onClose={close} />
       ) : view === "range" ? (

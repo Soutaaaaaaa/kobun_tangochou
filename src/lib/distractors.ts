@@ -111,7 +111,7 @@ const hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c
  * 漢文ヤマのヤマ：同じカテゴリ（読み／意味／句法）の中から選ぶ。
  * 句法は同じ分類（否定形・疑問形など）を優先、読みは書き出しや長さが近い読みを優先する。
  */
-function kanbunDistractors(t: Word): Word[] {
+function kanbunDistractors(t: Word, n: number): Word[] {
   const tc = catOf(t.n);
   const ta = kbAnswer(t);
   const scored: [number, Word][] = [];
@@ -136,16 +136,16 @@ function kanbunDistractors(t: Word): Word[] {
   scored.sort((a, b) => b[0] - a[0]);
   const out: Word[] = [];
   for (const [, c] of scored) {
-    if (out.length === 3) break;
+    if (out.length === n) break;
     if (out.some((o) => kbAnswer(o) === kbAnswer(c) || o.word === c.word)) continue;
     out.push(c);
   }
   return out;
 }
 
-/** 正解 t に対する紛らわしい誤答を3つ選ぶ */
-export function distractors(t: Word, dir: QuizDir): Word[] {
-  if (t.book === "kanbun") return kanbunDistractors(t);
+/** 正解 t に対する紛らわしい誤答を選ぶ（ふつうは3つ） */
+export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
+  if (t.book === "kanbun") return kanbunDistractors(t, n);
   const tg = groupsOf(t);
   const tk = keysOf(t)[0];
   const scored: [number, Word][] = [];
@@ -175,12 +175,12 @@ export function distractors(t: Word, dir: QuizDir): Word[] {
   scored.sort((a, b) => b[0] - a[0]);
   const out: Word[] = [];
   const sameKey = (a: Word, b: Word) => keysOf(a).some((k) => keysOf(b).includes(k));
-  for (const c of shuffle(scored.slice(0, 7).map((x) => x[1]))) {
+  for (const c of shuffle(scored.slice(0, n + 4).map((x) => x[1]))) {
     if (out.every((o) => !conflicts(o, c) && !sameKey(o, c))) out.push(c);
-    if (out.length === 3) break;
+    if (out.length === n) break;
   }
   for (const [, c] of scored) {
-    if (out.length === 3) break;
+    if (out.length === n) break;
     if (keysOf(c).some((k) => out.some((o) => keysOf(o).includes(k)))) continue;
     if (!out.includes(c) && out.every((o) => !conflicts(o, c))) out.push(c);
   }

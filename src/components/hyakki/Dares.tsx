@@ -181,9 +181,11 @@ export function KimoBox({ open }: { open: Open }) {
     <>
       <p>闇夜の肝試し。兄たちは逃げ帰り、道長だけが大極殿の柱をけずって帰ってきた。『大鏡』</p>
       <Steps k={k} />
-      <p>正解するごとに霊玉が2倍。まちがえると、全部なくなる。</p>
+      <p>正解するごとに霊玉が2倍。まちがえると、全部なくなる。奥へ行くほど、問いは難しくなる。</p>
       <Rules>
-        <p>4つから意味を選びます。いつでも持ち帰れますが、まちがえるか{KIMO.sec}秒たつと全部なくなります。{KIMO.steps}語で最大{kimoPot(KIMO.steps)}個。1日1回です。</p>
+<p>
+          4つから意味を選ぶ、6つから選ぶ、意味から語を選ぶ、意味でないものを見つける、意味をすべて選ぶ（6つ・8つから）の順に進みます。2問目からは苦手な語が先に出ます。持ち時間は1問10〜18秒。いつでも持ち帰れますが、まちがえるか時間が切れると全部なくなります。{KIMO.steps}語で最大{kimoPot(KIMO.steps)}個。1日1回です。
+        </p>
       </Rules>
       <button className="hy-big" disabled={loading || k.end > 0} onClick={() => open("kimo")}>
         {k.end === 1 ? `今日は霊玉${kimoPot(k.n)}個を持ち帰った` : k.end === 2 ? "今日は逃げ帰った。また明日" : k.n > 0 ? `続きから（今、霊玉${kimoPot(k.n)}個）` : "闇の中へ進む"}
@@ -360,6 +362,7 @@ const nestLook = (s: ReturnType<typeof useHyakki>["s"]) => {
   return { id: f.id, name: `${s.su.run!.room === "boss" ? "巣の主・" : ""}${foeInfo(f.id).name}` };
 };
 
+const ASKS = { mean: "この語の意味はどれか", word: "この意味を持つ語はどれか", not: "この語の意味で「ない」ものはどれか", all: "この語の意味をすべて選べ" };
 /** 進んだ所と、そこで持ち帰れる霊玉 */
 function Steps({ k }: { k: { n: number; end: number } }) {
   return (
@@ -380,8 +383,11 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
   const [today] = useState(dayKey);
   const k = kimoToday(s, today);
   const [q, setQ] = useState<KimoQ | null>(null);
-  const [pick, setPick] = useState<number | null>(null);
-  const [left, setLeft] = useState<number>(KIMO.sec);
+  /** 答えた番号（まだなら null。時間切れは空） */
+  const [pick, setPick] = useState<number[] | null>(null);
+  /** 「すべて選ぶ」で、今えらんでいる番号 */
+  const [marks, setMarks] = useState<number[]>([]);
+  const [left, setLeft] = useState(0);
   const used = useRef<number[]>([]);
   // 答えを見せているあいだ（pick がある）は、前の問題のまま
   const live = !loading && pick === null && k.end === 0;
@@ -389,12 +395,14 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
     const next = kimoQuiz(currentBook, progress, today, k.n, used.current);
     if (!next) return;
     used.current.push(next.word.n);
-    setLeft(KIMO.sec);
+    setLeft(next.sec);
+    setMarks([]);
     setQ(next);
   };
-  const answer = (n: number) => {
+  const same = (a: number[], b: number[]) => a.length === b.length && a.every((n) => b.includes(n));
+  const answer = (n: number[]) => {
     if (!q || pick !== null || k.end) return;
-    const ok = n === q.ok;
+    const ok = same(n, q.ok);
     buzz(ok ? 15 : 60);
     setPick(n);
     record(q.word.n, ok, "quiz");
@@ -406,7 +414,7 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!ticking) return;
     let last = Date.now();
-    let rest: number = KIMO.sec;
+    let rest = q!.sec;
     const t = setInterval(() => {
       const now = Date.now();
       // アプリを閉じているあいだは進めない
@@ -415,13 +423,13 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
       setLeft(Math.max(0, rest));
       if (rest <= 0) {
         clearInterval(t);
-        late.current(-1);
+        late.current([]);
       }
     }, 100);
     return () => clearInterval(t);
   }, [ticking, q]);
   const pot = kimoPot(k.n);
-  const right = pick !== null && q && pick === q.ok;
+  const right = pick !== null && q && same(pick, q.ok);
   return (
     <Sheet title="道長の肝試し" right={<b>霊玉 {gemsOf(s)}</b>} onClose={onClose}>
       <section className="hy-chal hy-kimo">
@@ -430,24 +438,37 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
           <>
             {pick === null && (
               <div className="hy-meter" role="img" aria-label={`残り${Math.ceil(left)}秒`}>
-                <i style={{ width: `${(left / KIMO.sec) * 100}%`, transition: "none" }} />
+                <i style={{ width: `${(left / q.sec) * 100}%`, transition: "none" }} />
               </div>
             )}
-            <h2 className="font-word">{q.word.word}</h2>
-            <div className="hy-choices">
+            <p className="hy-asks">{ASKS[q.kind]}</p>
+            <h2 className={q.kind === "word" ? "hy-ask-mean" : "font-word"}>{q.ask}</h2>
+            <div className={`hy-choices ${q.choices.length > 4 ? "hy-choices-2" : ""}`}>
               {q.choices.map((c, n) => (
-                <Keep key={c} className={pick === null ? "" : n === q.ok ? "hy-right-one" : n === pick ? "hy-wrong-one" : ""} onTap={() => answer(n)} disabled={pick !== null}>
+                <Keep
+                  key={c}
+                  className={pick === null ? (marks.includes(n) ? "hy-marked" : "") : q.ok.includes(n) ? "hy-right-one" : pick.includes(n) ? "hy-wrong-one" : ""}
+                  onTap={() => (q.kind === "all" ? setMarks((m) => (m.includes(n) ? m.filter((x) => x !== n) : [...m, n])) : answer([n]))}
+                  pressed={q.kind === "all" ? (pick ?? marks).includes(n) : undefined}
+                  disabled={pick !== null}
+                >
                   {c}
                 </Keep>
               ))}
             </div>
+            {q.kind === "all" && pick === null && (
+              <button className="hy-big" disabled={!marks.length} onClick={() => answer(marks)}>
+                {marks.length ? `この${marks.length}つに決める` : "意味をすべて選ぶ"}
+              </button>
+            )}
+            {pick !== null && q.kind === "word" && !right && <p className="hy-src">正しいのは「{q.word.word}」</p>}
           </>
         ) : null}
         <div role="status">
           {k.end === 1 ? (
             <h2 className="hy-brush">霊玉{pot}個を持ち帰った</h2>
           ) : k.end === 2 ? (
-            <h2 className="hy-brush">{pick === -1 ? "時間切れ。" : ""}{pot > 0 ? `霊玉${pot}個を置いて逃げ帰った` : "何も持たずに逃げ帰った"}</h2>
+            <h2 className="hy-brush">{pick && !pick.length ? "時間切れ。" : ""}{pot > 0 ? `霊玉${pot}個を置いて逃げ帰った` : "何も持たずに逃げ帰った"}</h2>
           ) : right || !q ? (
             <h2 className="hy-brush">{k.n === 0 ? "闇の中へ、一歩ずつ" : `今、霊玉${pot}個`}</h2>
           ) : null}

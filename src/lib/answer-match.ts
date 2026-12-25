@@ -772,16 +772,23 @@ export function judgeAnswer(
   return { fresh, already, wrong, half };
 }
 
+/** 今は使わないか、今とは意味のちがう見出し（形や品詞からわからないもの） */
+const OLD_WORDS = new Set(
+  "ひねもす よもすがら 夜もすがら 日一日 わざと 態と くどく 口説く すき 好き ときめく ほだし 絆 男手 女手 託言 そこ そなた しかり いかで 如何で れいの こころばへ 心延へ 心ばへ ゆめ ゆめゆめ まうけのきみ まうけの君 海内 寡人 社稷 布衣 丈夫 百姓 潜く".split(" "),
+);
 /**
- * 見出しの語をそのまま書いただけの答えか（「ひねもす」に「ひねもす」「終日」）。昔と今で意味がちがう語が多いので、正解にもまちがいにもしない。
- * 訳がその語と同じとき（「罪」に「つみ」、「いとま」に「暇」＝ひま）は、ふつうに判定する
+ * 見出しの語をそのまま書いただけで、今の言葉としては通じない答えか（「ひねもす」に「ひねもす」）。正解にもまちがいにもしない。
+ * 「装束」「契り」「終日」のように今も同じ意味で使う語と、訳がその語と同じとき（「罪」に「つみ」）は、ふつうに判定する
  */
-export function echoes(input: string, w: { word: string; kanji: string; means: string[] }): boolean {
+export function echoes(input: string, w: { word: string; kanji: string; pos: string; means: string[] }): boolean {
   // 「くもゐ」は「くもい」と打つので、同じとみる
   const flat = (x: string) => normalize(x).replace(/ゐ/g, "い").replace(/ゑ/g, "え");
   const n = flat(input);
   const forms = [w.word, w.kanji].flatMap((x) => [x, ...x.split(/[・、／]/)]).map(flat);
   if (!n || !forms.includes(n)) return false;
+  // 昔だけの形：昔のかなづかい・「〜ふ」、形容詞・形容動詞の終止形、二段・変格の動詞、「さ・さて」のような見出し全体
+  const old = /[ゐゑ]|.[はひふへほ]/.test(normalize(input).replace(/[^ぁ-ん]+/g, "字")) || OLD_WORDS.has(input.trim()) || w.word.includes("・") || (/^形/.test(w.pos) && /[しり]$/.test(n)) || (/下二|上二|ナ変|ラ変/.test(w.pos) && !/四/.test(w.pos) && n !== "詠む") || /[〜〔]/.test(w.word);
+  if (!old && !(/[ゐゑ]/.test(w.word) && !KANJI.test(n))) return false;
   return !w.means.some((m) => {
     const own = [...alts(m)].filter(([, lv]) => lv === 2).map(([a]) => a);
     // かなだけの訳（だれ・ひま）は、漢字で書いたものと同じことが多い

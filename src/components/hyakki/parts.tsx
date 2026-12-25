@@ -53,9 +53,9 @@ export function OnceSwitch() {
   );
 }
 
-export function Sheet({ title, right, onClose, children }: { title: string; right?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, right, inert, onClose, children }: { title: string; right?: React.ReactNode; inert?: boolean; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="hy-sheet">
+    <div className="hy-sheet" inert={inert}>
       <header>
         <button onClick={onClose} className="hy-back">
           戻る
@@ -78,7 +78,7 @@ export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up }: { id: It
 export const VBadge = ({ v }: { v: Variant }) => (v ? <em className={`hy-v hy-v${v}`}>{VARIANTS[v].name}</em> : null);
 
 /** 押しても入力欄のフォーカスが外れない（キーボードが閉じない）ボタン。使えないときも、フォーカスを外さないために disabled にはしない */
-export function Keep({ onTap, className, disabled, children }: { onTap: () => void; className: string; disabled?: boolean; children: React.ReactNode }) {
+export function Keep({ onTap, className, disabled, pressed, children }: { onTap: () => void; className: string; disabled?: boolean; pressed?: boolean; children: React.ReactNode }) {
   const node = useRef<HTMLButtonElement | null>(null);
   // React の onTouchStart は preventDefault できないので、ここで直接止める
   const ref = useCallback((b: HTMLButtonElement | null) => {
@@ -92,6 +92,7 @@ export function Keep({ onTap, className, disabled, children }: { onTap: () => vo
       type="button"
       className={className}
       aria-disabled={disabled}
+      aria-pressed={pressed}
       onMouseDown={(e) => e.preventDefault()}
       onTouchEnd={(e) => {
         e.preventDefault();

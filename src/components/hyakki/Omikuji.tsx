@@ -3,16 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import {
   DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
-  type Drawn, type Luck,
+  type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { BOX_ART } from "./art2";
 import { makeFx, type Fx } from "./fx";
-import { calm, ItemIcon, Sheet, VBadge } from "./parts";
+import { gistOf } from "@/lib/hyakki-gist";
+import { Panel } from "./Panel";
+import { Hero } from "./Shelf";
+import { calm, ItemIcon, VBadge } from "./parts";
+
+const cedar = (x: number, y: number, k: number) => `<path d="M${x} ${y - 200 * k}L${x + 34 * k} ${y - 120 * k}H${x + 18 * k}L${x + 48 * k} ${y - 50 * k}H${x + 10 * k}V${y}H${x - 10 * k}V${y - 50 * k}H${x - 48 * k}L${x - 18 * k} ${y - 120 * k}H${x - 34 * k}Z"/>`;
+const lantern = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="46" fill="#ffbe6e" opacity=".2"/><path d="M${x - 17} ${y - 18}L${x} ${y - 34}L${x + 17} ${y - 18}ZM${x - 5} ${y + 16}H${x + 5}V${y + 74}H${x - 5}ZM${x - 16} ${y + 74}H${x + 16}V${y + 84}H${x - 16}ZM${x - 14} ${y + 12}H${x + 14}V${y + 18}H${x - 14}Z" fill="#1b0a2b"/><path d="M${x - 11} ${y - 18}H${x + 11}V${y + 12}H${x - 11}Z" fill="#ffd27d"/>`;
+/** 夜の社：月と杉、朱の鳥居、石段と灯籠 */
+const YASHIRO = `<defs><linearGradient id="hy-y-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b0f3d"/><stop offset=".7" stop-color="#6b2a63"/><stop offset="1" stop-color="#8a2f66"/></linearGradient></defs>
+<rect width="390" height="520" fill="url(#hy-y-sky)"/><circle cx="195" cy="150" r="96" fill="#ffb58a" opacity=".14"/><circle cx="195" cy="150" r="66" fill="#ffe6c4"/>
+<g fill="#2a1244">${cedar(30, 420, 1.5)}${cedar(362, 420, 1.55)}${cedar(100, 420, 1.05)}${cedar(296, 420, 1.1)}</g>
+<path d="M0 400Q195 372 390 400V520H0Z" fill="#2f1a4a"/><path d="M146 392H244L300 520H90Z" fill="#6b4a80"/><path d="M138 412H252M127 436H263M116 462H274M104 490H286" stroke="#2f1a4a" stroke-width="3"/>
+<path d="M36 74Q195 104 354 74L350 96Q195 122 40 96Z" fill="#1b0a2b"/><path d="M42 96Q195 122 348 96L345 112Q195 136 45 112Z" fill="#d92b48"/><path d="M58 150H332V168H58Z" fill="#c9304a"/><path d="M184 118H206V152H184Z" fill="#c9304a"/>
+<path d="M76 116H100L96 420H68ZM314 116H290L294 420H322Z" fill="#d92b48"/><path d="M66 402H98V420H64ZM292 402H324L326 420H292Z" fill="#1b0a2b"/>
+${lantern(38, 366)}${lantern(352, 366)}`;
 
 /** おみくじ：霊玉か、1日1回の無料で、武器か宝物を引く */
-export default function Omikuji({ onClose }: { onClose: () => void }) {
+export default function Omikuji({ at, open, onClose }: { at: string; open: (v: string) => void; onClose: () => void }) {
   const { s, wear, equip } = useHyakki();
   const today = dayKey();
   const { tale, left: days, next } = taleNow(today);
@@ -74,92 +88,145 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
   const have = ITEM_IDS.filter((id) => ownItem(s, id)).length;
   const using = res && (s.eq === res.id || s.tq === res.id || s.tq2 === res.id);
 
+  const meters: [string, number, number][] = [...(story ? [["限定", leftLim, LIMIT_PITY] as [string, number, number]] : []), ["大吉以上", left, PITY], ["超大吉", leftTop, PITY_TOP]];
+  const Eff = ({ id }: { id: ItemId }) => {
+    const e = gistOf(s, id);
+    return (
+      <small className="hy-eff">
+        {e.when} <b>{e.v}</b>
+      </small>
+    );
+  };
   return (
     <>
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
-      <Sheet title="おみくじ" right={<b>霊玉 {gemsOf(s)}</b>} onClose={onClose}>
+      <div className="hy-world hy-yashiro" inert={!!at}>
+        <svg className="hy-yashiro-bg" viewBox="0 0 390 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: YASHIRO }} />
+        <header>
+          <button onClick={onClose} className="hy-back">
+            戻る
+          </button>
+          <h1 className="hy-brush">おみくじ</h1>
+          <span className="hy-right">
+            <b>霊玉 {gemsOf(s)}</b>
+          </span>
+        </header>
         <div className="hy-tabs hy-tale-tabs">
-          {([[true, "物語のおみくじ"], [false, "いつもの"]] as const).map(([k, name]) => (
-            <button key={name} aria-pressed={story === k} disabled={shake} onClick={() => setStory(k)}>
+          {([[true, tale.name, days === 1 ? "今日まで" : `あと${days}日`], [false, "いつもの", ""]] as const).map(([k, name, sub]) => (
+            <button
+              key={name}
+              aria-pressed={story === k}
+              disabled={shake}
+              onClick={() => {
+                setStory(k);
+                setGot([]);
+              }}
+            >
               {name}
+              {sub && <small>{sub}</small>}
             </button>
           ))}
         </div>
-        {story && (
-          <p className="hy-tale">
-            <b className="hy-brush">{tale.name}</b>
-            <span>{days === 1 ? "今日まで" : `あと${days}日`}</span>
-          </p>
-        )}
-        {story && !ten && !res?.lim && (
-          <div className="hy-lim">
-            <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
-            <div>
-              <em>この期間だけの武器{ownItem(s, tale.lim) && "　持っている"}</em>
-              <h2 className="hy-brush">{WEAPONS[tale.lim].name}</h2>
-              <p>{WEAPONS[tale.lim].power}</p>
-            </div>
-          </div>
-        )}
-        <div className="hy-draw" role="status">
-          {ten && (
-            <ul key={s.draws} className="hy-ten">
-              {got.map((d, k) => (
-                <li key={k} style={{ animationDelay: `${k * 60}ms` }}>
-                  <button className={`hy-ten-${d.lim ? 5 : luckNo(d.luck)}`} aria-pressed={k === pick} onClick={() => setPick(k)}>
-                    <ItemIcon id={d.id} v={d.v} />
-                    <b>{d.lim ? "限定" : d.luck}</b>
-                    <small>{d.fresh ? "新しい" : d.refund ? `霊玉${REFUND}` : `${d.lv}段`}</small>
-                    <span className="sr-only">{itemOf(d.id).name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="hy-stage" role="status">
           {res && t ? (
-            <div key={`${s.draws}-${pick}`} className={`${ten ? "hy-got-ten" : ""} hy-got hy-luck-${luckNo(res.luck)} ${res.lim ? "hy-got-lim" : ""}`}>
-              <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
-              <ItemIcon id={res.id} v={res.v} />
-              <h2 className="hy-brush">
-                {t.name}
-                <VBadge v={res.v} />
-                <small>{t.yomi}</small>
-              </h2>
-              <p>
-                {isWeapon(res.id) ? "武器" : "宝物"}　{res.refund ? `もう最高の段なので、霊玉${REFUND}になった` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}
-              </p>
-              <p>
-                <b>{isWeapon(res.id) ? `攻撃${weaponAtk(s, res.id)}、${WEAPONS[res.id].power}` : trText(s, res.id)}</b>
-              </p>
-              {s.auto ? (
-                <p>合う相手のときに、おまかせで装備します</p>
-              ) : !using && (
-                <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
-                  {isWeapon(res.id) ? "装備する" : "身につける"}
-                </button>
+            <div className="hy-drawn">
+              {ten && (
+                <ul key={s.draws} className="hy-ten">
+                  {got.map((d, k) => (
+                    <li key={k} style={{ animationDelay: `${k * 60}ms` }}>
+                      <button className={`hy-ten-${d.lim ? 5 : luckNo(d.luck)}`} aria-pressed={k === pick} onClick={() => setPick(k)}>
+                        <ItemIcon id={d.id} v={d.v} />
+                        <b>{d.lim ? "限定" : d.luck}</b>
+                        <small>{d.fresh ? "新しい" : d.refund ? `霊玉${REFUND}` : `${d.lv}段`}</small>
+                        <span className="sr-only">{itemOf(d.id).name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
+              <div key={`${s.draws}-${pick}`} className={`hy-slip hy-slip-${res.lim ? 5 : luckNo(res.luck)}`}>
+                <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
+                <div>
+                  <ItemIcon id={res.id} v={res.v} />
+                  <h2 className="hy-brush">{t.name}</h2>
+                  <p className="hy-slip-new">
+                    {isWeapon(res.id) ? `武器　攻撃${weaponAtk(s, res.id)}` : "宝物"}
+                    <VBadge v={res.v} />
+                    <b>{res.refund ? `最高の段なので霊玉${REFUND}に` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}</b>
+                  </p>
+                </div>
+                <Hero e={gistOf(s, res.id)} />
+                <p>{isWeapon(res.id) ? WEAPONS[res.id].power : trText(s, res.id)}</p>
+                {s.auto ? (
+                  <p className="hy-slip-note">合う相手のときに、おまかせで装備します</p>
+                ) : (
+                  !using && (
+                    <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
+                      {isWeapon(res.id) ? "装備する" : "身につける"}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
           ) : (
-            <svg className={`hy-box ${shake ? "hy-shake" : ""}`} viewBox="20 -60 160 280" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BOX_ART }} />
+            <>
+              {story && (
+                <button className="hy-enshrined" disabled={shake} onClick={() => open("omikuji&at=lim")}>
+                  <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
+                  <b className="hy-brush">{WEAPONS[tale.lim].name}</b>
+                  <small>{ownItem(s, tale.lim) ? "限定（持っている）" : "今だけの限定"}</small>
+                  <Eff id={tale.lim} />
+                </button>
+              )}
+              <svg className={`hy-box ${shake ? "hy-shake" : ""}`} viewBox="20 -60 160 280" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BOX_ART }} />
+            </>
           )}
         </div>
-        <div className="hy-pulls">
-          <button className="hy-big" disabled={!ok || shake} onClick={() => draw(false)}>
-            1回引く
-            <small>{free ? "今日は無料" : `霊玉 ${DRAW_COST}`}</small>
-          </button>
-          <button className="hy-big hy-pull-ten" disabled={!okTen || shake} onClick={() => draw(true)}>
-            {TEN}連
-            <small>霊玉 {tenCost(s, today)}{free && "（1回無料）"}</small>
+        <div className="hy-offer">
+          <ul className={`hy-odds ${story ? "" : "hy-odds-2"}`}>
+            {meters.map(([name, n, all]) => (
+              <li key={name}>
+                <span>{name}まで</span>
+                <b>{n === 1 ? "次で必ず" : `あと${n}回`}</b>
+                <i aria-hidden="true">
+                  <i style={{ width: `${((all - n + 1) / all) * 100}%` }} />
+                </i>
+              </li>
+            ))}
+          </ul>
+          <div className="hy-pulls">
+            <button className="hy-big" disabled={!ok || shake} onClick={() => draw(false)}>
+              1回引く
+              <small>{free ? "今日は無料" : `霊玉 ${DRAW_COST}`}</small>
+            </button>
+            <button className="hy-big hy-pull-ten" disabled={!okTen || shake} onClick={() => draw(true)}>
+              {TEN}連
+              <small>
+                霊玉 {tenCost(s, today)}
+                {free && "（1回無料）"}
+              </small>
+            </button>
+          </div>
+          <button className="hy-link" onClick={() => open("omikuji&at=box")}>
+            出る物と確率・集めた物 {have}/{ITEM_IDS.length}
           </button>
         </div>
-        <p className="hy-odds">
-          {story && <span>{leftLim === 1 ? "次は必ず限定の武器" : `あと${leftLim}回以内に必ず限定の武器`}</span>}
-          <span>{left === 1 ? "次は必ず大吉以上" : `あと${left}回以内に必ず大吉以上`}</span>
-          <span>{leftTop === 1 ? "次は必ず超大吉" : `あと${leftTop}回以内に必ず超大吉`}</span>
-        </p>
-        <p className="hy-hint">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>
-
+      </div>
+      {at === "lim" && (
+        <Panel title={WEAPONS[tale.lim].name} sub={`${WEAPONS[tale.lim].yomi}　「${tale.name}」の限定`} art={<ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />} onShut={onClose}>
+          <Hero e={gistOf(s, tale.lim)} />
+          <p>
+            <b>{WEAPONS[tale.lim].power}</b>
+          </p>
+          <p className="hy-src">{WEAPONS[tale.lim].src}</p>
+          <p className="hy-src">
+            {LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。{days === 1 ? "今日まで" : `あと${days}日`}です。
+          </p>
+        </Panel>
+      )}
+      {at === "box" && (
+        <Panel title="出る物と確率" onShut={onClose}>
+          <p className="hy-src">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>
         {story && (
           <section className="hy-tier">
             <h3>「{tale.name}」ゆかりの物</h3>
@@ -201,6 +268,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
                 <li key={id}>
                   <ItemIcon id={id} v={vrOf(s, id)} dark={!ownItem(s, id)} />
                   <span>{WEAPONS[id].name}</span>
+                  <Eff id={id} />
                   <i>{t.name}</i>
                   <i>{d ? `${d}日後` : "今だけ"}</i>
                 </li>
@@ -222,6 +290,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
                   <li key={id} className={own ? "" : "hy-locked"}>
                     <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
                     <span>{own ? name : isWeapon(id) && !DRAW_WEAPONS.includes(id) ? "妖怪から" : "？？？"}</span>
+                    {own && <Eff id={id} />}
                     {own && s.vr[id] > 0 && (
                       <i>
                         {(s.vr[id] & 1) > 0 && <VBadge v={1} />}
@@ -235,7 +304,8 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           </section>
         ))}
         <p className="hy-hint">「妖怪から」の武器は、妖怪や強敵を倒して手に入れると、おみくじからも出るようになります。</p>
-      </Sheet>
+        </Panel>
+      )}
     </>
   );
 }

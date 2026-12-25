@@ -1,5 +1,5 @@
 import {
-  HAND, MAX_TR, TREASURES, YOKAI, advise, askMean, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
+  HAND, MAX_TR, TREASURES, YOKAI, advise, askMean, askMeans, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
 } from "./hyakki";
 import { DARES, type DareKind, type Rule } from "./hyakki-data";
 import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
@@ -207,30 +207,62 @@ export function soudoriHand(book: BookId, progress: ProgressMap): Word[] {
 }
 
 /* ---------- 道長の肝試し ---------- */
-export const KIMO = { steps: 6, first: 10, sec: 15 };
+/** 問いの種類：意味を選ぶ／意味から語を選ぶ／意味でないものを選ぶ／意味をすべて選ぶ */
+export type KimoKind = "mean" | "word" | "not" | "all";
+/** 奥へ進むほど、選ぶ数がふえて問い方も難しくなる（n＝選ぶ物の数、sec＝持ち時間、most＝「すべて」で見せる正解の数） */
+const KIMO_STEPS: { kind: KimoKind; n: number; sec: number; most?: number }[] = [
+  { kind: "mean", n: 4, sec: 10 },
+  { kind: "mean", n: 6, sec: 10 },
+  { kind: "word", n: 6, sec: 10 },
+  { kind: "not", n: 4, sec: 12 },
+  { kind: "all", n: 6, sec: 15, most: 3 },
+  { kind: "all", n: 8, sec: 18, most: 4 },
+];
+export const KIMO = { steps: KIMO_STEPS.length, first: 10 };
 /** n語正解したときの霊玉 */
 export const kimoPot = (n: number) => (n > 0 ? KIMO.first * 2 ** (n - 1) : 0);
-export type KimoQ = { word: Word; choices: string[]; ok: number };
-/** 進むほど苦手な語になる。やめて開き直しても、同じ日の同じ段なら同じ語が出る */
+/** ask＝大きく見せる言葉（語か意味）、ok＝正解の番号 */
+export type KimoQ = { word: Word; kind: KimoKind; ask: string; sec: number; choices: string[]; ok: number[] };
+/** 2問目からは苦手な語が先に出る。やめて開き直しても、同じ日の同じ段なら同じ語が出る */
 export function kimoQuiz(book: BookId, progress: ProgressMap, today: string, n: number, used: readonly number[]): KimoQ | null {
   const all = headwords(book).filter((w) => typable(w) && !used.includes(w.n));
   const seen = all.filter((w) => progress.has(w.n));
   const hard = seen.filter((w) => progress.get(w.n)?.is_weak || (progress.get(w.n)?.wrong_count ?? 0) >= 2);
   const mild = seen.filter((w) => isKnown(progress.get(w.n)));
   const by = (ws: Word[]) => [...ws].sort((a, b) => hash(`${today}${n}-${a.n}`) - hash(`${today}${n}-${b.n}`));
-  for (const word of [...by(n < 2 ? mild : hard).slice(0, 8), ...by(seen).slice(0, 8), ...by(all).slice(0, 12)]) {
-    const right = askMean(word);
-    if (!right) continue;
-    const wrong: string[] = [];
-    for (const x of distractors(word, "w2m")) {
-      const m = askMean(x);
-      if (m && !wrong.includes(m) && !judgeAnswer(m, word.means).fresh.length) wrong.push(m);
+  const step = KIMO_STEPS[Math.min(n, KIMO_STEPS.length - 1)];
+  // 意味の少ない語ばかりの単語帳では、ふつうの問いにもどす
+  for (const kind of new Set<KimoKind>([step.kind, "mean"])) {
+    const fits = (ws: Word[]) => by(ws.filter((w) => askMeans(w).length >= { mean: 1, word: 1, all: 2, not: 3 }[kind]));
+    for (const word of [...fits(n < 1 ? mild : hard).slice(0, 10), ...fits(seen).slice(0, 10), ...fits(all).slice(0, 12)]) {
+      const q = kimoAsk(word, { ...step, kind });
+      if (q) return q;
     }
-    if (wrong.length < 3) continue;
-    const choices = shuffle([right, ...wrong.slice(0, 3)]);
-    return { word, choices, ok: choices.indexOf(right) };
   }
   return null;
+}
+function kimoAsk(word: Word, { kind, n, sec, most = 3 }: (typeof KIMO_STEPS)[number]): KimoQ | null {
+  const mine = [...new Set(askMeans(word))];
+  if (!mine.length) return null;
+  // いちばん有名な意味（1つ目）は、ほかの意味があるときは聞かない
+  const one = shuffle(mine.length > 1 && n > 4 ? mine.slice(1) : mine)[0];
+  const right = kind === "word" ? [word.word] : kind === "not" ? shuffle(mine).slice(0, n - 1) : kind === "all" ? shuffle(mine).slice(0, most) : [one];
+  const need = n - right.length;
+  const wrong: string[] = [];
+  for (const x of distractors(word, kind === "word" ? "m2w" : "w2m", need + 6)) {
+    if (wrong.length === need) break;
+    if (kind === "word") {
+      if (!judgeAnswer(one, x.means).fresh.length && !wrong.includes(x.word) && x.word !== word.word) wrong.push(x.word);
+      continue;
+    }
+    // どちらから見ても同じ意味にならない物だけを、まちがいの選択肢にする
+    const m = askMean(x);
+    if (m && !wrong.includes(m) && !judgeAnswer(m, word.means).fresh.length && !mine.some((r) => judgeAnswer(r, [m]).fresh.length)) wrong.push(m);
+  }
+  if (wrong.length < need) return null;
+  const choices = shuffle([...right, ...wrong]);
+  const hit = kind === "not" ? wrong : right;
+  return { word, kind, sec, ask: kind === "word" ? one : word.word, choices, ok: choices.flatMap((c, k) => (hit.includes(c) ? [k] : [])) };
 }
 export const kimoToday = (s: HyakkiSave, today: string) => (s.km.d === today ? s.km : { d: today, n: 0, end: 0 });
 /** 1問答えた。最後まで行ったら、その場で持ち帰る */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
 import type { FoeId } from "@/lib/hyakki-data";
 
@@ -55,20 +56,12 @@ const LAND = `<defs>
 /** 都のまわりの絵地図。場所を押すと、その挑戦が下から出てくる */
 export default function ChallengeMap({ spots, at, right, onPick, onShut, onClose }: { spots: Spot[]; at: string; right: React.ReactNode; onPick: (id: SpotId) => void; onShut: () => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const now = spots.find((x) => x.id === at);
   // 戦いから戻ったときは、その場所が見える所から始める
   useEffect(() => {
     if (!at) return;
     box.current?.querySelector(`[data-spot="${CSS.escape(at)}"]`)?.scrollIntoView({ block: "center" });
-    panel.current?.focus({ preventScroll: true });
   }, [at]);
-  useEffect(() => {
-    if (!at) return;
-    const f = (e: KeyboardEvent) => e.key === "Escape" && onShut();
-    document.addEventListener("keydown", f);
-    return () => document.removeEventListener("keydown", f);
-  }, [at, onShut]);
   return (
     <div className="hy-world">
       <header>
@@ -94,18 +87,9 @@ export default function ChallengeMap({ spots, at, right, onPick, onShut, onClose
         </div>
       </div>
       {now && (
-        <div className="hy-veil" onClick={(e) => e.target === e.currentTarget && onShut()}>
-          <div key={now.id} ref={panel} className="hy-scroll" role="dialog" aria-modal="true" aria-label={now.name} tabIndex={-1}>
-            <div className={`hy-scroll-top ${now.off ? "hy-spot-off" : ""}`}>
-              {now.face ? <Portrait yokai={now.face} /> : <SpotArt id={now.id} />}
-              <h2 className="hy-brush">{now.name}</h2>
-              <button className="hy-x" onClick={onShut} aria-label="地図にもどる">
-                ×
-              </button>
-            </div>
-            <div className="hy-chal">{now.body()}</div>
-          </div>
-        </div>
+        <Panel key={now.id} title={now.name} off={now.off} art={now.face ? <Portrait yokai={now.face} /> : <SpotArt id={now.id} />} onShut={onShut}>
+          {now.body()}
+        </Panel>
       )}
     </div>
   );
@@ -113,10 +97,10 @@ export default function ChallengeMap({ spots, at, right, onPick, onShut, onClose
 const SpotArt = ({ id }: { id: SpotId }) => <svg className="hy-spot-art" viewBox="-14 -14 148 114" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[id] }} />;
 
 /** 決まりの説明。ふだんは閉じておく */
-export function Rules({ children }: { children: React.ReactNode }) {
+export function Rules({ title = "くわしい決まり", children }: { title?: string; children: React.ReactNode }) {
   return (
     <details className="hy-rules">
-      <summary>くわしい決まり</summary>
+      <summary>{title}</summary>
       {children}
     </details>
   );

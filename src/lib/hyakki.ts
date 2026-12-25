@@ -776,7 +776,8 @@ export function tally(s: HyakkiSave, today: string, add: Partial<Record<QuestId,
 
 /* ---------- 九尾の狐の問い ---------- */
 /** 問いに使う意味を1つ選ぶ */
-export const askMean = (w: Word) => shuffle(quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」")))[0];
+export const askMeans = (w: Word) => quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」"));
+export const askMean = (w: Word) => shuffle(askMeans(w))[0];
 export type Riddle = { mean: string; words: Word[]; ok: number };
 /**
  * 意味を見せて、4つの語から選ばせる。ほかの3つは、クイズと同じ「まぎらわしい語」。
