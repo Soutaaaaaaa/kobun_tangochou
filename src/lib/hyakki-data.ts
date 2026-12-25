@@ -150,8 +150,8 @@ export type Tale = { id: string; name: string; ids: ItemId[]; lim: WeaponId; tex
 export const TALE_DAYS = 3;
 /** 運（大吉など）が決まったあと、その物語の物になる割合 */
 export const TALE_RATE = 0.5;
-/** 限定の武器が出る割合（%。小吉から分ける）と、必ず出るまでの回数。回数は、物語が変わっても引きつぐ */
-export const LIMIT_RATE = 4;
+/** 限定の武器が出る割合（%。超大吉と同じ。小吉から分ける）と、必ず出るまでの回数。回数は、物語が変わっても引きつぐ */
+export const LIMIT_RATE = 2;
 export const LIMIT_PITY = 30;
 export const TALES: Tale[] = [
   { id: "genji", name: "源氏物語", ids: ["yugao", "mari", "takimono", "misu", "fusego"], lim: "makuragami", text: "紫式部が書いた、五十四帖の長い物語。平安時代の中ごろにできた" },

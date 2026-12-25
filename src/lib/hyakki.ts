@@ -293,6 +293,10 @@ export const isWeakTo = (s: Gear, foe: FoeId) => WEAK[foe].ids.some((id) => id =
 /** 今日の無料のおみくじ：その日の最初の戦いを終えると1回引ける */
 export const freeDraw = (s: HyakkiSave, today: string) => s.day === today && s.free !== today;
 export const canDraw = (s: HyakkiSave, today: string) => freeDraw(s, today) || gemsOf(s) >= DRAW_COST;
+/** 10連。今日の無料が残っていれば、その1回分だけ安くなる */
+export const TEN = 10;
+export const tenCost = (s: HyakkiSave, today: string) => DRAW_COST * (freeDraw(s, today) ? TEN - 1 : TEN);
+export const canTen = (s: HyakkiSave, today: string) => gemsOf(s) >= tenCost(s, today);
 /** 今おみくじに入っている物。妖怪や強敵からもらう武器は、もう持っているときだけ入る。限定の武器は別に決める */
 export const inBox = (s: HyakkiSave, id: ItemId) => !isWeapon(id) || (!isLimited(id) && (DRAW_WEAPONS.includes(id) || s.lv[id] > 0));
 export const isWeapon = (id: ItemId): id is WeaponId => id in WEAPONS;
@@ -360,6 +364,12 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
     };
   });
   return res;
+}
+
+/** 10回続けて引く。1回ずつ引くのと、確率も「必ず出る」までの数え方も同じ */
+export function drawTen(today: string, tale: Tale | null = null): Drawn[] {
+  if (!canTen(read(), today)) return [];
+  return Array.from({ length: TEN }, () => drawOmikuji(today, tale)).filter((x): x is Drawn => !!x);
 }
 
 /* ---------- 武器ごとの強み（2本持っていれば、どちらも効く） ---------- */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TREASURES, VARIANTS, WEAPONS, canDraw, drawOmikuji, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
@@ -19,7 +19,11 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
   /** 物語のおみくじを引くか、いつものおみくじを引くか */
   const [story, setStory] = useState(true);
   const [shake, setShake] = useState(false);
-  const [res, setRes] = useState<Drawn | null>(null);
+  /** 今回引いた物（1つか10）と、そのうちくわしく見せている物 */
+  const [got, setGot] = useState<Drawn[]>([]);
+  const [pick, setPick] = useState(0);
+  const res: Drawn | undefined = got[pick];
+  const ten = got.length > 1;
   const canvas = useRef<HTMLCanvasElement>(null);
   const fx = useRef<Fx | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -34,18 +38,24 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
 
   const free = freeDraw(s, today);
   const ok = canDraw(s, today);
-  const draw = () => {
-    if (shake || !ok) return;
+  const okTen = canTen(s, today);
+  const draw = (many: boolean) => {
+    if (shake || !(many ? okTen : ok)) return;
     // 先に引いて保存しておく（振っている途中で閉じても、引いた物は残る）
-    const d = drawOmikuji(today, story ? tale : null);
-    if (!d) return;
-    setRes(null);
+    const from = story ? tale : null;
+    const ds = many ? drawTen(today, from) : [drawOmikuji(today, from)].filter((x) => x !== null);
+    if (!ds.length) return;
+    // 10連では、いちばん良い物を先に見せる
+    const top = ds.reduce((a, x, k) => (worth(x) > worth(ds[a]) ? k : a), 0);
+    const d = ds[top];
+    setGot([]);
+    setPick(top);
     setShake(true);
     buzz([20, 80, 20, 80, 20]);
     timer.current = setTimeout(
       () => {
         setShake(false);
-        setRes(d);
+        setGot(ds);
         const c = canvas.current;
         if (!c) return;
         // 超大吉・ダイヤほど派手にする
@@ -81,7 +91,7 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
             <span>{days === 1 ? "今日まで" : `あと${days}日`}</span>
           </p>
         )}
-        {story && !(res?.lim) && (
+        {story && !ten && !res?.lim && (
           <div className="hy-lim">
             <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
             <div>
@@ -92,8 +102,22 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="hy-draw" role="status">
+          {ten && (
+            <ul key={s.draws} className="hy-ten">
+              {got.map((d, k) => (
+                <li key={k} style={{ animationDelay: `${k * 60}ms` }}>
+                  <button className={`hy-ten-${d.lim ? 5 : luckNo(d.luck)}`} aria-pressed={k === pick} onClick={() => setPick(k)}>
+                    <ItemIcon id={d.id} v={d.v} />
+                    <b>{d.lim ? "限定" : d.luck}</b>
+                    <small>{d.fresh ? "新しい" : d.refund ? `霊玉${REFUND}` : `${d.lv}段`}</small>
+                    <span className="sr-only">{itemOf(d.id).name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {res && t ? (
-            <div key={s.draws} className={`hy-got hy-luck-${luckNo(res.luck)} ${res.lim ? "hy-got-lim" : ""}`}>
+            <div key={`${s.draws}-${pick}`} className={`${ten ? "hy-got-ten" : ""} hy-got hy-luck-${luckNo(res.luck)} ${res.lim ? "hy-got-lim" : ""}`}>
               <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
               <ItemIcon id={res.id} v={res.v} />
               <h2 className="hy-brush">
@@ -119,10 +143,16 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
             <svg className={`hy-box ${shake ? "hy-shake" : ""}`} viewBox="20 -60 160 280" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BOX_ART }} />
           )}
         </div>
-        <button className="hy-big" disabled={!ok || shake} onClick={draw}>
-          {shake ? "……" : res ? "もう一度引く" : "おみくじを引く"}
-          {!shake && <small>{free ? "今日は1回無料" : `霊玉 ${DRAW_COST}`}</small>}
-        </button>
+        <div className="hy-pulls">
+          <button className="hy-big" disabled={!ok || shake} onClick={() => draw(false)}>
+            1回引く
+            <small>{free ? "今日は無料" : `霊玉 ${DRAW_COST}`}</small>
+          </button>
+          <button className="hy-big hy-pull-ten" disabled={!okTen || shake} onClick={() => draw(true)}>
+            {TEN}連
+            <small>霊玉 {tenCost(s, today)}{free && "（1回無料）"}</small>
+          </button>
+        </div>
         <p className="hy-odds">
           {story && <span>{leftLim === 1 ? "次は必ず限定の武器" : `あと${leftLim}回以内に必ず限定の武器`}</span>}
           <span>{left === 1 ? "次は必ず大吉以上" : `あと${left}回以内に必ず大吉以上`}</span>
@@ -209,4 +239,6 @@ export default function Omikuji({ onClose }: { onClose: () => void }) {
     </>
   );
 }
+/** 10連の中で、どれを先に見せるか */
+const worth = (d: Drawn) => (d.lim ? 50 : luckNo(d.luck) * 10) + d.v * 2 + (d.fresh ? 1 : 0);
 const luckNo = (l: Luck) => ({ 超大吉: 4, 大吉: 3, 吉: 2, 小吉: 1 })[l];
