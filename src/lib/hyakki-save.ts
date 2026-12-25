@@ -15,7 +15,7 @@ export type TreasureId =
   | "takimono" | "sai" | "mari" | "saeda" | "fusego" | "kakuremino" | "sessho" | "seizan" | "kagami" | "magatama" | "kusuri"
   | "suzuri" | "yugao" | "karagoromo" | "tosa" | "tamate" | "tobiume" | "nyoi" | "tokusa";
 export type ItemId = WeaponId | TreasureId;
-export type QuestId = "learn" | "redo" | "combo" | "crit" | "ougi" | "kill" | "typed" | "ex" | "raid";
+export type QuestId = "learn" | "redo" | "combo" | "crit" | "ougi" | "kill" | "typed" | "ex" | "raid" | "fresh" | "many" | "clean" | "fast" | "weak" | "large";
 /** 怨霊になった語の記録：[日をあけて正解した回数の合計, 最後に正解した日, 成仏したときのまちがいの数] */
 export type Ghost = [number, string, number];
 
@@ -105,7 +105,7 @@ export const TREASURE_IDS: TreasureId[] = [
 ];
 export const ITEM_IDS: ItemId[] = [...WEAPON_IDS, ...TREASURE_IDS];
 export const MAX_LV = 10;
-export const QUEST_IDS: QuestId[] = ["learn", "redo", "combo", "crit", "ougi", "kill", "typed", "ex", "raid"];
+export const QUEST_IDS: QuestId[] = ["learn", "redo", "combo", "crit", "ougi", "kill", "typed", "ex", "raid", "fresh", "many", "clean", "fast", "weak", "large"];
 export const TOWER_TOP = 100;
 
 const num = (v: unknown, max = 1e9) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);

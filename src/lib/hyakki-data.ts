@@ -39,6 +39,23 @@ export const TRICK: Record<YokaiId, { name: string; text: string }> = {
 /** つむじ風のカードを何秒以内にめくればよいか・タイプの持ち時間の割合 */
 export const WIND = { sec: 5, rate: 0.6 };
 
+/* ---------- 妖術：進むほど妖怪が身につける。攻撃の数字を上げるだけでは破れない ---------- */
+export type JutsuId = "kekkai" | "mikiri" | "saisei" | "bunshin" | "noroi" | "fuin" | "kakushi" | "kyusho";
+/** hard＝倒すまでの枚数が増えるもの（1体に1つまで）、calm＝魔よけ（卯槌・「ず」の護符）で消せるもの */
+export const JUTSU: Record<JutsuId, { name: string; text: string; hard?: true; calm?: true }> = {
+  kekkai: { name: "結界", text: "攻撃を2回はね返す。会心は2回分。奥義なら1回で破れる", hard: true },
+  mikiri: { name: "見切り", text: "1回の攻撃で減る体力は、3分の1まで。奥義は見切れない", hard: true },
+  saisei: { name: "再生", text: "倒しきれないと、そのたびに体力が1割（与えたダメージの半分まで）もどる", hard: true },
+  bunshin: { name: "分身", text: "1回おきに分身に当たり、攻撃が3割になる。会心なら本体に当たる", calm: true },
+  noroi: { name: "呪い", text: "「まだ」のあと、次の2回の攻撃が半分になる", calm: true },
+  fuin: { name: "武器封じ", text: "3連するまで、武器の強みが効かない", calm: true },
+  kakushi: { name: "弱点かくし", text: "2回当てるまで、弱点が効かない", calm: true },
+  kyusho: { name: "急所", text: "意味が3つ以上ある語に正解すると、攻撃が2倍" },
+};
+export const JUTSU_IDS = Object.keys(JUTSU) as JutsuId[];
+/** 妖術1つにつき、倒したときに増える霊玉 */
+export const JUTSU_GEM = 10;
+
 /* ---------- 奥義：正解5回で気がたまり、好きなときに出せる ---------- */
 export const KI = 5;
 type Kind = "ichi" | "tame" | "yumi" | "mamori" | "ran" | "sue" | "ren" | "tama" | "iyashi";
@@ -136,7 +153,7 @@ export const CHARMS: Charm[] = [
   { id: "suiryo", name: "らむ", mean: "推量「〜ているだろう」", when: "まだ覚えていない語", v: "1.5倍", n: "攻撃", text: "まだ覚えていない語に正解すると1.5倍" },
   { id: "nari", name: "なり", mean: "断定「〜である」", when: "すばやく答えると", v: "1.3倍", n: "攻撃", text: "迷わず答えると1.3倍（カードは4秒でめくる、タイプは意味1つ10秒まで）" },
   { id: "ni", name: "に", mean: "接続「〜ので」「〜と」", when: "連が続くほど", v: "+50%", n: "攻撃 最大", text: "1連ごとに攻撃+5%（10連まで）" },
-  { id: "nu", name: "ず", mean: "打消「〜ない」", when: "妖怪のしかけ", v: "無効", n: "攻撃が下がらない", text: "妖怪のしかけで攻撃が下がらない" },
+  { id: "nu", name: "ず", mean: "打消「〜ない」", when: "妖怪のしかけ", v: "無効", n: "攻撃が下がらない", text: "妖怪のしかけと、分身・呪い・武器封じ・弱点かくしが効かない" },
   { id: "namu", name: "なむ", mean: "願望「〜てほしい」", when: "戦いのあと", v: "+15", n: "霊玉", text: "戦いのあと霊玉+15", power: { gem: 15 } },
   { id: "ruri", name: "り", mean: "存続「〜ている」", when: "「まだ」でも", v: "2回", n: "連を守る", text: "「まだ」でも2回は連が切れない", power: { guard: 2 } },
   { id: "shi", name: "し", mean: "強意「し」", when: "会心が出ると", v: "+0.6倍", n: "会心", text: "会心の倍率+0.6", power: { crit: 0.6 } },
@@ -173,20 +190,28 @@ export const RAIDS: Raid[] = [
 ];
 
 /* ---------- 今日の依頼 ---------- */
-export type Quest = { id: QuestId; text: string; goal: number };
+/** goals＝3つの段。段ごとに霊玉がもらえる。どの日でも、だれでも進められるものだけにする */
+export type Quest = { id: QuestId; text: (n: number) => string; goals: [number, number, number] };
 export const QUESTS: Quest[] = [
-  { id: "learn", text: "12語に正解する", goal: 12 },
-  { id: "redo", text: "前にまちがえた語に3語正解する", goal: 3 },
-  { id: "combo", text: "6連をつなぐ", goal: 6 },
-  { id: "crit", text: "会心を6回出す", goal: 6 },
-  { id: "ougi", text: "奥義を2回出す", goal: 2 },
-  { id: "kill", text: "妖怪を1体退治する", goal: 1 },
-  { id: "typed", text: "タイプで5語に正解する", goal: 5 },
-  { id: "ex", text: "例文の戦いで5語に正解する", goal: 5 },
-  { id: "raid", text: "今週の大妖怪に挑む", goal: 1 },
+  { id: "learn", text: (n) => `${n}語に正解する`, goals: [30, 80, 150] },
+  { id: "redo", text: (n) => `前にまちがえた語に${n}回正解する`, goals: [10, 30, 60] },
+  { id: "fresh", text: (n) => `まだ覚えていない語に${n}回正解する`, goals: [10, 25, 50] },
+  { id: "many", text: (n) => `意味が3つ以上ある語に${n}回正解する`, goals: [5, 15, 30] },
+  { id: "combo", text: (n) => `${n}連をつなぐ`, goals: [7, 10, 13] },
+  { id: "crit", text: (n) => `会心を${n}回出す`, goals: [15, 40, 80] },
+  { id: "ougi", text: (n) => `奥義を${n}回出す`, goals: [3, 7, 12] },
+  { id: "kill", text: (n) => `妖怪を${n}体退治する`, goals: [5, 15, 30] },
+  { id: "typed", text: (n) => `タイプで${n}語に正解する`, goals: [20, 60, 120] },
+  { id: "clean", text: (n) => `タイプで、1戦の語をぜんぶ1回で正解する（${n}戦）`, goals: [1, 3, 6] },
+  { id: "fast", text: (n) => `すばやく${n}回正解する`, goals: [10, 30, 60] },
+  { id: "weak", text: (n) => `弱点の武器で${n}回当てる`, goals: [10, 30, 60] },
+  { id: "large", text: (n) => `百物語・強敵・大妖怪に${n}回当てる`, goals: [8, 20, 40] },
+  { id: "ex", text: (n) => `例文の戦いで${n}語に正解する`, goals: [5, 15, 30] },
 ];
-export const QUEST_GEM = 10;
-export const QUEST_ALL = 20;
+/** 1日の依頼の数と、段ごとの霊玉。ALL＝ぜんぶの依頼で、1段目まで・3段目まで果たしたとき */
+export const QUEST_DAY = 6;
+export const QUEST_GEMS = [10, 20, 40];
+export const QUEST_ALL = { first: 30, last: 150 };
 
 /* ---------- 武器の種類（装備の画面のしぼりこみ） ---------- */
 export type Bent = "hit" | "grow" | "word" | "guard" | "foe";

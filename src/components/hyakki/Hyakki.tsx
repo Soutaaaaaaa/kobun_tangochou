@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEM, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
@@ -55,6 +55,15 @@ export default function Hyakki() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // 覚えた語を、装備している武器に自動で宿す（戦っているあいだは変えない）
+  const { progress, loading } = useProgress();
+  const [{ currentBook }] = useSettings();
+  const { s } = useHyakki();
+  const fighting = kind !== undefined;
+  useEffect(() => {
+    if (!loading && !fighting) autoDwell(headwords(currentBook), progress);
+  }, [loading, fighting, currentBook, progress, s.eq, s.eq2]);
 
   // この画面のあいだだけ、上端の帯をかくして背景を夕暮れの色にする。題字の筆文字もここで読み込む
   useLayoutEffect(() => {
@@ -122,7 +131,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const raid = raidNow(s, today);
   const fresh = foes.some((b) => s.boss[b] === 0) || (!raid.dead && raid.day !== today);
   const quests = questsOf(today);
-  const done = quests.filter((q) => questCount(s, today, q) >= q.goal).length;
+  const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
   return (
     <>
       <Scene yokai={y.id} />
@@ -131,7 +140,7 @@ function Home({ open }: { open: (v: string) => void }) {
           <span className="hy-chips">
             {streak > 0 && <b>{streak}日連続</b>}
             {goal > 0 && <b>{todayAnswers >= goal ? "今日の目標達成" : `今日 ${todayAnswers}/${goal}`}</b>}
-            <button onClick={() => open("quest")}>依頼 {done}/{quests.length}</button>
+            <button onClick={() => open("quest")}>依頼 {done}/{quests.length * 3}</button>
           </span>
           <Link prefetch href="/settings" className="hy-gear">
             設定
@@ -226,20 +235,22 @@ function Quests({ onClose }: { onClose: () => void }) {
     <Sheet title="今日の依頼" right={<b>霊玉 {gemsOf(s)}</b>} onClose={onClose}>
       <ul className="hy-quests">
         {qs.map((q) => {
-          const n = questCount(s, today, q);
+          const { n, step } = questCount(s, today, q);
+          const goal = q.goals[Math.min(step, 2)];
           return (
-            <li key={q.id} className={n >= q.goal ? "hy-on" : ""}>
-              <b>{q.text}</b>
-              <span>{n >= q.goal ? "果たした" : `${n}/${q.goal}`}</span>
+            <li key={q.id} className={step === 3 ? "hy-on" : ""}>
+              <b>{q.text(goal)}</b>
+              <span>{step === 3 ? "ぜんぶ果たした" : `${n}/${goal}`}</span>
               <div className="hy-meter">
-                <i style={{ width: `${(n / q.goal) * 100}%` }} />
+                <i style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
               </div>
+              <small>{step === 3 ? "" : `${step + 1}段目　霊玉${QUEST_GEMS[step]}個`}</small>
             </li>
           );
         })}
       </ul>
       <p className="hy-hint">
-        1つ果たすと霊玉{QUEST_GEM}個、3つとも果たすと、さらに{QUEST_ALL}個もらえます。依頼は毎日変わります。例文の戦いと大妖怪は「挑戦」から行けます。
+        依頼には3つの段があり、果たすと次の段に進みます。霊玉は1段目{QUEST_GEMS[0]}個、2段目{QUEST_GEMS[1]}個、3段目{QUEST_GEMS[2]}個。ぜんぶの依頼で1段目まで果たすと{QUEST_ALL.first}個、3段目まで果たすと{QUEST_ALL.last}個もらえます。依頼は毎日変わります。例文・百物語・強敵・大妖怪は「挑戦」から行けます。
       </p>
     </Sheet>
   );
@@ -416,6 +427,18 @@ function Zukan({ onClose }: { onClose: () => void }) {
   const r = rankOf(learnedTotal(progress));
   return (
     <Sheet title="図鑑" right={<b>退治 {s.stage}</b>} onClose={onClose}>
+      <section className="hy-tier">
+        <h3>妖術</h3>
+        <p className="hy-src">いつもの妖怪は2周目から、百物語は11話から、強敵と大妖怪は一度倒すと使ってきます。いつもの妖怪は、妖術1つにつき、倒したときの霊玉が{JUTSU_GEM}個増えます。</p>
+        <dl className="hy-spells">
+          {JUTSU_IDS.map((j) => (
+            <div key={j}>
+              <dt>{JUTSU[j].name}</dt>
+              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <ul className="hy-zukan">
         {YOKAI.map((y, k) => {
           const n = defeats(s.stage, k);

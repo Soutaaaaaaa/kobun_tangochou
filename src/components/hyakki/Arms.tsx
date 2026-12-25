@@ -3,14 +3,13 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AWAKE, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  advise, awake, duoOf, duoText, dwell, dwellMul, dwelling, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  advise, awake, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
-import { DWELL } from "@/lib/hyakki-save";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
@@ -83,6 +82,12 @@ export function GearTip({ kind = "", trick }: { kind?: FoeKind; trick?: string }
         done && <span className="hy-sharp">おすすめの装備にした</span>
       )}
       {trick && <span className="hy-trick">しかけ　{trick}</span>}
+      {foe.js.map((j) => (
+        <span key={j}>
+          <b className="hy-jutsu">{JUTSU[j].name}</b>
+          {JUTSU[j].text}
+        </span>
+      ))}
     </p>
   );
 }
@@ -441,61 +446,26 @@ function Weapons({ two, now, s, foe, st, gems, equip, second, forge, awaken }: C
   );
 }
 
-/** 武器に宿した語と、宿す語をえらぶ一覧 */
-const DWELL_LIST = 30;
+/** 武器に宿った語（autoDwell が自動で選ぶ） */
 function Dwell({ id, s }: { id: WeaponId } & Pick<Ctx, "s">) {
-  const { progress } = useProgress();
-  const [{ currentBook }] = useSettings();
-  const [open, setOpen] = useState(false);
   const ws = s.yd[id]?.ws ?? [];
-  const full = ws.length >= DWELL;
-  const list = useMemo(() => {
-    if (!open) return [];
-    const used = dwelling(s);
-    const miss = (n: number) => progress.get(n)?.wrong_count ?? 0;
-    return headwords(currentBook)
-      .filter((w) => w.means.length > 0 && isKnown(progress.get(w.n)) && !used.has(w.n))
-      .sort((a, b) => miss(b.n) - miss(a.n))
-      .slice(0, DWELL_LIST)
-      .map((w) => ({ w, miss: miss(w.n) }));
-  }, [open, s, currentBook, progress]);
+  const on = s.eq === id || s.eq2 === id;
   return (
     <div className="hy-dwell">
-      <div>
-        <span>宿した語</span>
-        {ws.map(([n, miss]) => {
-          const awakeWord = isKnown(progress.get(n));
-          return (
-            <button key={n} className={awakeWord ? "hy-in-w" : "hy-in-w hy-asleep"} onClick={() => dwell(id, n, 0)} aria-label={`${BYNUM.get(n)?.word}を外す`}>
+      {on && ws.length > 0 && (
+        <div>
+          <span>宿った語</span>
+          {ws.map(([n, miss]) => (
+            <span key={n} className="hy-in-w">
               <b className="font-word">{BYNUM.get(n)?.word}</b>
-              {awakeWord ? `${dwellMul(miss)}倍` : "眠っている"}
-              <i aria-hidden="true">×</i>
-            </button>
-          );
-        })}
-        {(!full || open) && (
-          <button className="hy-add-w" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "閉じる" : `語を宿す ${ws.length}/${DWELL}`}
-          </button>
-        )}
-      </div>
-      {open && (
-        <>
-          <p className="hy-src">
-            {full ? `${DWELL}つ宿しました。入れかえるときは、上の語を押して外してください。` : list.length ? "この武器を装備して、宿した語に正解すると大ダメージ。前にまちがえた語ほど強くなります。" : "宿せるのは、覚えた語だけです。まずは1語、覚えましょう。"}
-          </p>
-          {!full && (
-            <div>
-              {list.map(({ w, miss }) => (
-                <button key={w.n} onClick={() => dwell(id, w.n, miss)}>
-                  <b className="font-word">{w.word}</b>
-                  {dwellMul(miss)}倍
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+              {dwellMul(miss)}倍
+            </span>
+          ))}
+        </div>
       )}
+      <p className="hy-src">
+        {!on ? "装備すると、覚えた語が自動で宿ります。" : ws.length > 0 ? "この語に正解すると大ダメージ。覚えた語から、よくまちがえた語が自動で宿ります。" : "語を覚えると、自動で宿って大ダメージを出せます。"}
+      </p>
     </div>
   );
 }

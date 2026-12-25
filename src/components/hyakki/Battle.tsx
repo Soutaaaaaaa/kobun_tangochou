@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
+  armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
   isWeakTo, kiAfter, learnedTotal, loadout, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, targetOf, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
@@ -28,16 +29,18 @@ export type BattleKind = HandKind | "tower" | "raid" | BossId;
  * 戦う相手。boss（強敵）と floor（百物語の何話目か）は、倒しきれないと体力が元に戻る。
  * raid（大妖怪）は1週間のあいだ体力が残る。stage はふつうの妖怪の何体目か
  */
-type Foe = { id: FoeId; name: string; max: number; hp: number; heal: number; armor: boolean; boss?: BossId; floor?: number; raid?: boolean; stage: number; prize: WeaponId | null };
-/** stage 番目の妖怪。dmg は、もう入っている傷（1撃で倒れないように、体力は1以上残す） */
-function yokaiFoe(stage: number, dmg: number): Foe {
+type Foe = { id: FoeId; name: string; max: number; hp: number; heal: number; armor: boolean; js: JutsuId[]; boss?: BossId; floor?: number; raid?: boolean; stage: number; prize: WeaponId | null };
+/** stage 番目の妖怪。dmg は、もう入っている傷、over は前の相手から余ったダメージ（1撃で倒れないように、体力は1以上残す） */
+function yokaiFoe(stage: number, dmg: number, over = 0): Foe {
   const b = yokaiAt(stage);
-  return { id: b.id, name: b.name, max: b.max, hp: Math.max(1, b.max - dmg), heal: 0, armor: false, stage, prize: STAGE_WEAPONS[stage + 1] ?? null };
+  const js = yokaiJutsu(stage);
+  return { id: b.id, name: b.name, max: b.max, hp: Math.max(1, b.max - dmg - spill(js, over, b.max)), heal: 0, armor: false, js, stage, prize: STAGE_WEAPONS[stage + 1] ?? null };
 }
 /** 百物語の n 話目 */
-function towerFoe(n: number, dmg: number): Foe {
+function towerFoe(n: number, over: number): Foe {
   const t = towerAt(n);
-  return { id: t.id, name: foeInfo(t.id).name, max: t.max, hp: Math.max(1, t.max - dmg), heal: 0, armor: t.armor, floor: n, stage: -1, prize: null };
+  const js = towerJutsu(n);
+  return { id: t.id, name: foeInfo(t.id).name, max: t.max, hp: Math.max(1, t.max - spill(js, over, t.max)), heal: 0, armor: t.armor, js, floor: n, stage: -1, prize: null };
 }
 
 type G = {
@@ -74,6 +77,8 @@ type G = {
   /** 今の相手のしかけ：糸を断った・化けるのを見破った、もう問うたか */
   broke: boolean;
   asked: boolean;
+  /** 今の相手の妖術の様子（結界・呪い） */
+  sp: Spell;
   riddle: (Riddle & { pick: number }) | null;
   /** 成仏した怨霊・終わった依頼 */
   freed: Word[];
@@ -93,7 +98,7 @@ const wordsOf = (ns: number[]) => ns.flatMap((n) => BYNUM.get(n) ?? []);
 
 /** 札を1枚答えたあとの、次の札が出たところの様子（もう札がなければ null）。hp は答えたあとの体力 */
 function ahead(c: G, hp: number): G | null {
-  const g: G = { ...c, hp, busy: false, flipped: false, ...(c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, hits: 0 } : {}) };
+  const g: G = { ...c, hp, busy: false, flipped: false, ...(c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, sp: spellOf(c.coming.js), hits: 0 } : {}) };
   if (c.i + 1 < c.deck.length) return { ...g, i: c.i + 1 };
   if (c.phase === 1 && c.lost.length > 0) return { ...g, phase: 2, deck: c.lost, lost: [], i: 0, combo: 0, saved: 0 };
   return null;
@@ -125,7 +130,7 @@ export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: 
   if (ready && !hand.current) {
     const today = dayKey();
     const souls = ghostsIn(s, currentBook, progress).filter((x) => !ghostToday(s, x.w.n, today)).map((x) => x.w);
-    const hosts = [s.eq, s.eq2].flatMap((id) => (id && s.yd[id]?.ws) || []).flatMap(([n]) => {
+    const hosts = [...dwellers(s, 2).keys()].flatMap((n) => {
       const at = progress.get(n)?.last_studied_at;
       return at && dayKey(new Date(at)) === today ? [] : wordsOf([n]);
     });
@@ -168,15 +173,16 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const boss = kind as BossId;
       const b = BOSSES[boss];
       const max = bossMax(b, s.boss[boss]);
-      foe = { id: boss, name: b.name, max, hp: max, heal: Math.round(b.heal * (1 - kit.ward)), armor: b.armor, boss, stage: -1, prize: s.boss[boss] === 0 ? BOSS_WEAPON[boss] : null };
+      foe = { id: boss, name: b.name, max, hp: max, heal: Math.round(b.heal * (1 - kit.ward)), armor: b.armor, js: bossJutsu(boss, s.boss[boss]), boss, stage: -1, prize: s.boss[boss] === 0 ? BOSS_WEAPON[boss] : null };
     } else if (kind === "tower" && s.tower < TOWER_TOP) foe = towerFoe(s.tower + 1, 0);
     else if (kind === "raid") {
       const r = raidNow(s, today);
-      if (!r.dead) foe = { id: r.foe.id, name: r.foe.name, max: r.max, hp: r.max - r.dmg, heal: 0, armor: false, raid: true, stage: -1, prize: null };
+      if (!r.dead) foe = { id: r.foe.id, name: r.foe.name, max: r.max, hp: r.max - r.dmg, heal: 0, armor: false, js: raidJutsu(r.foe.id, r.lv), raid: true, stage: -1, prize: null };
       if (r.day !== today) boost = RAID.first;
     }
     if (from) {
-      foe = meet(from.start.foe, from.start.hp, s, today);
+      // 妖術のない前の版の続きには、妖術を足さない
+      foe = meet({ ...from.start.foe, js: from.start.foe.js ?? [] }, from.start.hp, s, today);
       boost = from.boost;
     }
     // 怨霊の数は、戦いのとちゅうで変わらないように覚えておく
@@ -200,7 +206,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
   }, []);
   const [g, setG] = useState<G>(() => ({
     deck: hand, i: 0, phase: 1, flipped: false, busy: false, combo: 0, best: 0, guard: weapon.guard, right: 0, hits: 0, saved: 0, crits: 0, lastCrit: false, duo: false, found: "", got: [], lost: [],
-    foe: start.foe, hp: start.foe.hp, coming: null, slain: [], gems: 0, ki: 0, art: null, broke: false, asked: false, riddle: null, freed: [], quests: [], ended: false, pose: "", poseKey: 0, say: null, dmg: null,
+    foe: start.foe, hp: start.foe.hp, coming: null, slain: [], gems: 0, ki: 0, art: null, broke: false, asked: false, sp: spellOf(start.foe.js), riddle: null, freed: [], quests: [], ended: false, pose: "", poseKey: 0, say: null, dmg: null,
     ...(from ? resumed(from.start, start.foe) : {}),
   }));
   // 素早い操作でも古い値を見ないように、判定は ref の値で行う
@@ -327,7 +333,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     // 文字の知らせは自分で消える。動きを減らす設定では消えないので、ここで消す
     const clear = calm() ? { say: null, dmg: null } : {};
     // 倒したあとは、次のカードと一緒に次の妖怪が出てくる
-    const enter: Partial<G> = c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, hits: 0, pose: "come", poseKey: c.poseKey + 1 } : {};
+    const enter: Partial<G> = c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, sp: spellOf(c.coming.js), hits: 0, pose: "come", poseKey: c.poseKey + 1 } : {};
     // 九尾の狐は、1体につき1回、もう答えた語の意味を問うてくる
     if (c.foe.id === "kitsune" && !c.coming && !c.asked && c.phase === 1 && c.i >= 2 && c.i + 1 < c.deck.length) {
       const q = makeRiddle(currentBook, progress, c.deck, c.deck.slice(0, c.i));
@@ -374,7 +380,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     let gain = 0;
     updateHyakki((x) => {
       const t = tally(x, dayKey(), { ougi: 1 });
-      done = t.done.map((d) => d.text);
+      done = t.done;
       gain = t.gain;
       return { q: t.q, got: x.got + gain };
     });
@@ -414,25 +420,33 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const was = progress.get(w.n);
       const secs = ((typed ? Date.now() : flipAt.current) - cardAt.current) / 1000;
       const quick = secs <= (typed ? FAST.type * w.means.length : FAST.card) && (!typed || solved);
+      const js = jutsuOn(start, y.js);
       const at = edgeAt(c, w, was, combo, quick, typed, start);
       const duo = ok ? duoNow(start, at) : null;
       const fresh = !!duo && !s.pl.includes(duo.id);
-      const hit = ok
+      const raw = ok
         ? pierce(start, strike(weapon, start.atk, {
             combo, idx: back ? 99 : c.i, back, sure: !!art?.sure,
-            edge: edgeOf(start, at),
-            mul: (big) => (y.raid ? start.boost : 1) * foeMul(start, y, { weak: start.sharp(y.id), combo, big, broke, fast, angry, art }),
+            edge: edgeOf(armsFree(js, combo) ? start : unarmed(start), at),
+            mul: (big) => (y.raid ? start.boost : 1) * jutsuMul(js, c.sp, { hits: c.hits, big, means: w.means.length }) * foeMul(start, y, { weak: start.sharp(y.id) && seesWeak(js, c.hits), combo, big, broke, fast, angry, art }),
           }), c.hp)
         : null;
+      // 結界・見切りを通った分だけが入る
+      const past = raw ? through(js, c.sp, raw, y.max, !!art) : null;
+      const hit = raw && past ? { ...raw, dmg: past.dmg } : null;
+      const sp: Spell = past ? { ward: past.ward, curse: Math.max(0, c.sp.curse - 1) } : { ...c.sp, curse: js.includes("noroi") ? 2 : 0 };
+      const dodged = !!hit && !hit.big && js.includes("bunshin") && c.hits % 2 === 1;
       const heal = !ok && !back ? Math.min(y.heal, y.max - c.hp) : 0;
       // 枕上の太刀を持っていれば、「まだ」でも物の怪が攻撃する
-      const ghost = ok ? 0 : haunt(start, start.atk, c.right, c.hp + heal);
-      const hp = hit ? Math.max(0, c.hp - hit.dmg) : c.hp + heal - ghost;
+      const ghost = ok || c.sp.ward > 0 ? 0 : haunt(start, start.atk, c.right, c.hp + heal);
+      const cut0 = hit ? Math.max(0, c.hp - hit.dmg) : c.hp + heal - ghost;
+      const grown = hit ? regrow(js, cut0, y.max, hit.dmg) : 0;
+      const hp = cut0 + grown;
       const roused = y.armor && !angry && hp > 0 && hp <= y.max / 2;
       const killed = hp === 0;
       // 余ったダメージは次の妖怪に入る。強敵・大妖怪のあとは、いつもの妖怪の続き
       const over = hit ? hit.dmg - c.hp : 0;
-      const coming = !killed ? null : y.floor ? (y.floor < TOWER_TOP ? towerFoe(y.floor + 1, over) : yokaiFoe(s.stage, s.dmg)) : y.boss || y.raid ? yokaiFoe(s.stage, s.dmg + over) : yokaiFoe(y.stage + 1, over);
+      const coming = !killed ? null : y.floor ? (y.floor < TOWER_TOP ? towerFoe(y.floor + 1, over) : yokaiFoe(s.stage, s.dmg)) : y.boss || y.raid ? yokaiFoe(s.stage, s.dmg, over) : yokaiFoe(y.stage + 1, 0, over);
       let gain = 0;
       let freed = false;
       let done: string[] = [];
@@ -449,7 +463,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
         else if (killed && y.floor) {
           if (y.floor > x.tower) gain += y.floor % 10 === 0 ? TOWER.ten : TOWER.gem;
           patch.tower = Math.max(x.tower, y.floor);
-        } else if (killed && !y.raid) gain += GEM.kill;
+        } else if (killed && !y.raid) gain += GEM.kill + JUTSU_GEM * y.js.length;
         if (y.raid) {
           const r = hitRaid(x, day, y.max - hp);
           Object.assign(patch, r.patch);
@@ -468,9 +482,16 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
         }
         const add: Partial<Record<QuestId, number>> = { combo };
         if (ok) Object.assign(add, { learn: 1, ...(back || (was?.wrong_count ?? 0) > 0 ? { redo: 1 } : {}), ...(hit?.crit ? { crit: 1 } : {}), ...(killed ? { kill: 1 } : {}), ...(typed ? { typed: 1 } : {}), ...(kind === "ex" ? { ex: 1 } : {}) });
-        if (y.raid) add.raid = 1;
+        if (ok) {
+          if (!isKnown(was)) add.fresh = 1;
+          if (w.means.length >= 3) add.many = 1;
+          if (quick) add.fast = 1;
+          if (start.sharp(y.id) && seesWeak(js, c.hits)) add.weak = 1;
+          if (y.boss || y.raid || y.floor) add.large = 1;
+          if (typed && c.phase === 1 && c.i === c.deck.length - 1 && c.lost.length === 0) add.clean = 1;
+        }
         const t = tally(x, day, add);
-        done = t.done.map((d) => d.text);
+        done = t.done;
         gain += t.gain;
         return { ...patch, q: t.q, best: Math.max(x.best, best), got: x.got + gain };
       });
@@ -479,7 +500,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const left = !art ? 0 : art.left >= TO_END || (art.crit > 1 && !hit?.big) ? art.left : art.left - (ok || art.keep || art.sure ? 1 : 0);
       put({
         busy: true, combo, best, guard: (kept && !guarded ? c.guard - 1 : c.guard) + (duo?.guard ?? 0), ...(duo ? { duo: true, ...(fresh ? { found: duo.name } : {}) } : {}), right: c.right + (ok ? 1 : 0), hits: c.hits + (ok ? 1 : 0), saved: ok ? 0 : kept ? c.saved : Math.max(c.combo, c.saved), crits: c.crits + (hit?.crit ? 1 : 0), lastCrit: !!hit?.crit, got: ok ? [...c.got, w] : c.got, lost: ok ? c.lost : [...c.lost, w], gems: c.gems + gain, coming, slain: killed ? [...c.slain, y] : c.slain,
-        ki: ok ? Math.min(KI, c.ki + (start.ids.includes("futsu") ? 2 : 1) + (duo?.ki ?? 0)) : c.ki, art: art && left > 0 ? { ...art, left } : null, broke, freed: freed ? [...c.freed, w] : c.freed, quests: [...c.quests, ...done],
+        ki: ok ? Math.min(KI, c.ki + (start.ids.includes("futsu") ? 2 : 1) + (duo?.ki ?? 0)) : c.ki, art: art && left > 0 ? { ...art, left } : null, broke, sp, freed: freed ? [...c.freed, w] : c.freed, quests: [...c.quests, ...done],
       });
       keep(ahead(ref.current, hp));
 
@@ -503,8 +524,8 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
             hp,
             pose: killed ? "gone" : "hit",
             poseKey: key,
-            dmg: { text: String(hit.dmg), k: key, big: hit.big },
-            say: duo ? { text: duo.name, k: key } : killed ? { text: "討ち取った", k: key } : roused ? { text: "本気", k: key } : freed ? { text: "成仏", k: key } : cut ? { text: "糸を断った", k: key } : back ? { text: "取り返した", k: key } : hit.big ? { text: "会心", k: key } : null,
+            dmg: { text: past?.stop === "結界" ? "0" : `${hit.dmg}${grown ? `　再生+${grown}` : ""}`, k: key, big: hit.big && past?.stop !== "結界" },
+            say: duo ? { text: duo.name, k: key } : killed ? { text: "討ち取った", k: key } : roused ? { text: "本気", k: key } : freed ? { text: "成仏", k: key } : cut ? { text: "糸を断った", k: key } : back ? { text: "取り返した", k: key } : past?.stop ? { text: past.stop === "結界" && sp.ward === 0 ? "結界を破った" : past.stop, k: key } : dodged ? { text: "分身", k: key } : hit.big ? { text: "会心", k: key } : null,
           });
         } else put({ hp, pose: ghost ? "hit" : "eat", poseKey: key, dmg: ghost ? { text: String(ghost), k: key, big: false } : heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: ghost ? "物の怪" : kept ? "連を守った" : combo > 0 ? `${combo}連は残った` : "奪われた", k: key } });
       }, 300);
@@ -548,7 +569,9 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
   const wind = windy(g);
   const trick = trickNote(g, typed);
   const note = trick && !trick.good && (start.ids.includes("uzuchi") || start.fu === "nu") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { text: `${start.fu === "nu" ? "「ず」の護符" : "魔よけ"}　しかけが効かない`, good: true } : trick;
-  const edges = w && !g.busy ? edgeNotes(start, edgeAt(g, w, progress.get(w.n), comboFrom(start, g.combo, g.saved) + 1, false, typed, start), g.saved) : [];
+  const js = jutsuOn(start, y.js);
+  const spells = jutsuNotes(js, g, w);
+  const edges = w && !g.busy ? edgeNotes(armsFree(js, g.combo + 1) ? start : unarmed(start), edgeAt(g, w, progress.get(w.n), comboFrom(start, g.combo, g.saved) + 1, false, typed, start), g.saved) : [];
   const soul = w && g.phase === 1 ? start.souls.get(w.n) : undefined;
   const ougi = (
     <Keep className={`hy-ougi ${g.ki >= KI || g.art ? "hy-full" : ""}`} onTap={unleash} disabled={g.ki < KI || g.busy || g.flipped}>
@@ -581,6 +604,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
       {!g.ended && (
         <>
+          {g.sp.ward > 0 && !g.coming && <i aria-hidden="true" className="hy-kekkai" style={{ top: `calc(${BOSS_Y} * min(100vw / 390, 100% / 800))` }} />}
           <div aria-hidden="true" className="hy-souls" style={{ top: `calc(${BOSS_Y} * min(100vw / 390, 100% / 800))` }}>
             {souls.map((x, n) => (
               <span key={x.n} className="hy-soul" style={{ animationDelay: `${(-n * 9) / souls.length}s` }}>
@@ -621,7 +645,10 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
             <div className="hy-slot">
               {!g.flipped && (
                 <p className="hy-notes">
-                  {start.sharp(y.id) && <span className="hy-sharp">弱点 {WEAK_MUL}倍</span>}
+                  {start.sharp(y.id) && seesWeak(js, g.hits) && <span className="hy-sharp">弱点 {WEAK_MUL}倍</span>}
+                  {spells.map((x) => (
+                    <span key={x.text} className={x.good ? "hy-sharp" : "hy-spell"}>{x.text}</span>
+                  ))}
                   {y.raid && start.boost > 1 && <span className="hy-sharp">今日の初戦 {start.boost}倍</span>}
                   {soul !== undefined && !g.busy && <span className="hy-ghost">怨霊　{soul}/{GHOST.days}</span>}
                   {note && <span className={note.good ? "hy-sharp" : wind ? "hy-wind" : ""}>{note.text}</span>}
@@ -791,7 +818,7 @@ function resumed(k: Keep0, foe: Foe): Partial<G> {
   const { deck, got, lost, freed, hand: _h, gear: _g, fu: _fu, streak: _s, rank: _r, foe: old, hp: _p, ...rest } = k;
   // 相手が変わっていたら、しかけと「今の相手に当てた数」は最初から
   const same = old.id === foe.id && old.max === foe.max;
-  return { ...rest, deck: wordsOf(deck), got: wordsOf(got), lost: wordsOf(lost), freed: wordsOf(freed), foe, hp: foe.hp, ...(same ? {} : { broke: false, asked: false, hits: 0 }) };
+  return { ...rest, deck: wordsOf(deck), got: wordsOf(got), lost: wordsOf(lost), freed: wordsOf(freed), foe, hp: foe.hp, sp: (same && rest.sp) || spellOf(foe.js), ...(same ? {} : { broke: false, asked: false, hits: 0 }) };
 }
 
 /** 例文の戦いの攻撃の倍率 */
@@ -821,6 +848,23 @@ function trickNote(g: G, typed: boolean): { text: string; good: boolean } | null
     default:
       return g.foe.armor && g.hp <= g.foe.max / 2 ? { text: "本気　会心だけがきく", good: false } : null;
   }
+}
+
+/** 妖術のうち、次の1枚に関わるものを短く知らせる */
+function jutsuNotes(js: JutsuId[], g: G, w?: Word): { text: string; good: boolean }[] {
+  const out: { text: string; good: boolean }[] = [];
+  const add = (text: string, good = false) => void out.push({ text, good });
+  for (const id of js) {
+    if (id === "kekkai" && g.sp.ward > 0) add(`結界　あと${g.sp.ward}回`);
+    if (id === "mikiri") add("見切り　一撃3分の1まで");
+    if (id === "saisei") add("再生");
+    if (id === "bunshin" && g.hits % 2 === 1) add("分身　会心でないと3割");
+    if (id === "noroi" && g.sp.curse > 0) add(`呪い　攻撃半分 あと${g.sp.curse}回`);
+    if (id === "fuin" && g.combo < 2) add(`武器封じ　あと${3 - g.combo}連`);
+    if (id === "kakushi" && g.hits < 2) add(`弱点かくし　あと${2 - g.hits}回`);
+    if (id === "kyusho" && w && w.means.length >= 3) add("急所　2倍", true);
+  }
+  return out;
 }
 
 /** 九尾の狐の問い。その意味の語を4つから選ぶ */
