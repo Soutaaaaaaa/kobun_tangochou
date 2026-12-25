@@ -1,0 +1,334 @@
+import {
+  HAND, MAX_TR, TREASURES, YOKAI, advise, askMean, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
+} from "./hyakki";
+import { DARES, type DareKind, type Rule } from "./hyakki-data";
+import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
+import { judgeAnswer } from "./answer-match";
+import { distractors } from "./distractors";
+import { isKnown, type ProgressMap } from "./progress";
+import { dayKey, parseDayKey } from "./streak";
+import { weightedByProgress } from "./weight";
+import { BYNUM, headwords, shuffle, type BookId, type Word } from "./words";
+
+/** いろいろな挑戦（肝試し・五つの難題・土佐日記の旅・妖怪の巣・敵討ち・意味総取り）の決まりと計算 */
+export const isDare = (kind: string): kind is DareKind => DARES.includes(kind as DareKind);
+
+/** 日付や番号から、いつも同じ数を作る */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/* ---------- 相手の強さ：持ち物の中でいちばん強い装備が、1戦で与えるダメージに合わせる ---------- */
+/** 弱点もしかけもない相手に、size 語で与えるダメージの目安 */
+function power(s: HyakkiSave, st: Style, size: number, rule?: Rule): number {
+  const wall: Target = { kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 };
+  return Math.max(20, advise(s, wall, st, ["max"])[0].dmg);
+}
+const round = (x: number) => (x < 100 ? Math.round(x) : Math.round(x / 10) * 10);
+
+/* ---------- かぐや姫の五つの難題 ---------- */
+export type Task = { rule: Rule; tr: TreasureId; who: string; text: string; foe: FoeId; hard: number };
+export const KAGUYA: Task[] = [
+  { rule: "noart", tr: "hachi", who: "石作の皇子", text: "奥義が使えない", foe: "oni", hard: 0.9 },
+  { rule: "notr", tr: "eda", who: "くらもちの皇子", text: "宝物の力が使えない", foe: "kitsune", hard: 0.9 },
+  { rule: "three", tr: "kawagoromo", who: "阿倍の右大臣", text: "「まだ」が3回出たら、その場で負け", foe: "nekomata", hard: 0.9 },
+  { rule: "fast", tr: "tama", who: "大伴の大納言", text: "すばやい答えの攻撃だけが当たる（カードは4秒以内にめくる、タイプは意味1つごとに10秒以内）", foe: "tsuchigumo", hard: 0.7 },
+  { rule: "combo", tr: "koyasu", who: "石上の中納言", text: "3連からの攻撃だけが当たる", foe: "tengu", hard: 0.6 },
+];
+export const KAGUYA_GEM = { one: 60, all: 200 };
+/** 今の難題と、何巡目か（0から） */
+export const kaguyaNow = (s: HyakkiSave) => ({ k: s.kg % KAGUYA.length, lap: Math.floor(s.kg / KAGUYA.length), task: KAGUYA[s.kg % KAGUYA.length] });
+
+/* ---------- 土佐日記の旅 ---------- */
+/** 1日に進むのに要る解答数 */
+export const TABI_NEED = 10;
+export const TABI_GEM = { port: 40, storm: 80, goal: 300 };
+export const PORTS: { at: number; name: string; text: string }[] = [
+  { at: 0, name: "大津", text: "「男もすなる日記といふものを」。女のふりをして、旅の日記を書き始めた" },
+  { at: 2, name: "浦戸", text: "土佐で亡くした娘を思って、歌をよんだ" },
+  { at: 4, name: "大湊", text: "風と波がおさまらず、何日も船を出せなかった" },
+  { at: 8, name: "奈半", text: "まだ暗いうちに、次の室津をめざして船を出した" },
+  { at: 10, name: "室津", text: "天気が悪く、十日ほど足止めされた" },
+  { at: 14, name: "土佐の泊", text: "住んでいた国と同じ名前を聞いて、なつかしんだ" },
+  { at: 17, name: "和泉の灘", text: "海賊におびえた海をこえて、ほっとした" },
+  { at: 21, name: "住吉", text: "荒れる波をしずめるために、大切な鏡を海に投げ入れた" },
+  { at: 23, name: "難波", text: "川の入り口に着いて、みんなで喜んだ" },
+  { at: 27, name: "山崎", text: "都から来る、迎えの車を待った" },
+  { at: 30, name: "京", text: "荒れはてた家の小さな松を見て、帰らない娘を思った" },
+];
+const GOAL = 30;
+const STORMS = [7, 13, 20];
+/** 今の場所（0〜30日目）・何回目の旅か・次に進む日が嵐か。都に着いたら、次は新しい旅 */
+export function tabiNow(s: HyakkiSave) {
+  const at = s.tb.n === 0 ? 0 : ((s.tb.n - 1) % GOAL) + 1;
+  const next = (s.tb.n % GOAL) + 1;
+  return { at, next, lap: Math.floor(s.tb.n / GOAL), storm: STORMS.includes(next), port: PORTS.filter((p) => p.at <= (at === GOAL ? GOAL : at)).at(-1)!, ahead: PORTS.find((p) => p.at >= next)! };
+}
+type Won = { patch: Partial<HyakkiSave>; gain: number; notes: string[] };
+/** 宝物の段を上げる。もう最高なら霊玉にかえる */
+function give(s: HyakkiSave, id: TreasureId): { patch: Partial<HyakkiSave>; gain: number } {
+  return s.tr[id] < MAX_TR ? { patch: { tr: { ...s.tr, [id]: s.tr[id] + 1 } }, gain: 0 } : { patch: {}, gain: 100 };
+}
+/** 港でもらえる宝物（小さめのもの） */
+const PORT_GIFTS: TreasureId[] = ["hiogi", "kai", "misu", "fumi", "takimono", "sai", "mari", "biwa", "kozuchi", "hagoromo", "saeda", "fusego", "kakuremino"];
+/** 船を1日進める */
+function step(s: HyakkiSave, today: string): Won {
+  const { next } = tabiNow(s);
+  const port = PORTS.find((p) => p.at === next);
+  const patch: Partial<HyakkiSave> = { tb: { n: s.tb.n + 1, d: today } };
+  if (!port) return { patch, gain: 0, notes: [`船が進んだ（${next}日目）`] };
+  const room = PORT_GIFTS.filter((id) => s.tr[id] < MAX_TR);
+  const id = (room.length ? room : PORT_GIFTS)[hash(`${today}${s.tb.n}`) % (room.length || PORT_GIFTS.length)];
+  const g = give(s, id);
+  return { patch: { ...patch, ...g.patch }, gain: g.gain + TABI_GEM.port + (next === GOAL ? TABI_GEM.goal : 0), notes: [`${port.name}に着いた`, g.gain ? `霊玉${g.gain}個を見つけた` : `宝物「${itemName(id)}」を見つけた`] };
+}
+export const canSail = (s: HyakkiSave, today: string, answers: number) => s.tb.d !== today && answers >= TABI_NEED;
+/** 船を出す（嵐の日は、嵐に勝つと進む） */
+export function sail(today: string, answers: number): string[] {
+  let notes: string[] = [];
+  updateHyakki((s) => {
+    if (!canSail(s, today, answers) || tabiNow(s).storm) return {};
+    const w = step(s, today);
+    notes = [...w.notes, ...(w.gain ? [`霊玉+${w.gain}`] : [])];
+    return { ...w.patch, got: s.got + w.gain };
+  });
+  return notes;
+}
+
+/* ---------- 妖怪の巣 ---------- */
+export const NEST = { floors: 10, lamps: 3, hand: 5, fight: 20, elite: 45, treasure: 30, mid: 80, goal: 250 };
+export type BoonId = "chikara" | "sente" | "nebari" | "ren" | "kaishin" | "nigate" | "kiyome" | "tomoshibi" | "takara" | "ki" | "mamori";
+export const BOONS: Record<BoonId, { name: string; text: string }> = {
+  chikara: { name: "力の札", text: "攻撃+30%" },
+  sente: { name: "先手の札", text: "最初の2枚の攻撃+80%" },
+  nebari: { name: "粘りの札", text: "4枚目からと、取り返す番の攻撃+70%" },
+  ren: { name: "連の札", text: "連が1つのびるごとに攻撃+10%" },
+  kaishin: { name: "会心の札", text: "会心の攻撃+50%" },
+  nigate: { name: "苦手の札", text: "前にまちがえた語の攻撃+60%" },
+  kiyome: { name: "清めの札", text: "敵の妖術を1つ消す" },
+  tomoshibi: { name: "灯の札", text: "灯が1つ増える" },
+  takara: { name: "宝の札", text: "巣でもらう霊玉1.4倍" },
+  ki: { name: "気の札", text: "気が2つたまった状態で始まる" },
+  mamori: { name: "守りの札", text: "「まだ」でも1回は連が切れない" },
+};
+export const BOON_IDS = Object.keys(BOONS) as BoonId[];
+export const countOf = (boons: readonly string[], id: BoonId) => boons.filter((b) => b === id).length;
+/** 札による攻撃の倍率。かけ算だと奥で強くなりすぎるので、足し算で重ねる（idx＝何枚目か、0から） */
+export function boonMul(boons: readonly string[], c: { idx: number; back: boolean; combo: number; big: boolean; missed: boolean }): number {
+  let x = 1;
+  for (const b of boons) {
+    if (b === "chikara") x += 0.3;
+    if (b === "sente" && !c.back && c.idx < 2) x += 0.8;
+    if (b === "nebari" && (c.back || c.idx >= 3)) x += 0.7;
+    if (b === "ren") x += 0.1 * c.combo;
+    if (b === "kaishin" && c.big) x += 0.5;
+    if (b === "nigate" && c.missed) x += 0.6;
+  }
+  return x;
+}
+export type Door = "fight" | "elite" | "boss" | "treasure" | "rest";
+export const DOOR: Record<Door, { name: string; text: string }> = {
+  fight: { name: "妖怪の気配", text: `5語で戦う。勝つと札を1枚と霊玉${NEST.fight}個` },
+  elite: { name: "強い妖怪の気配", text: `手ごわい相手。勝つと札を1枚と霊玉${NEST.elite}個` },
+  boss: { name: "巣の主", text: "いちばん強い相手。よけて通れない" },
+  treasure: { name: "かすかな光", text: `戦わずに、札を1枚と霊玉${NEST.treasure}個` },
+  rest: { name: "静かな部屋", text: "戦わずに休む。灯が1つ増える" },
+};
+export const isLair = (floor: number) => floor === 5 || floor === NEST.floors;
+/** その階の分かれ道。戦わない部屋は、続けては出ない */
+export function doorsOf(run: Nest): Door[] {
+  if (isLair(run.floor)) return ["boss"];
+  const h = hash(`${run.seed}-${run.floor}`);
+  const calm: Door = h % 2 ? "treasure" : "rest";
+  return run.calm || (h >> 3) % 4 === 0 ? ["fight", "elite"] : ["fight", "elite", calm];
+}
+/** 部屋にいる相手 */
+export function nestFoe(run: Nest): { id: FoeId; js: JutsuId[]; ratio: number } {
+  const h = hash(`${run.seed}/${run.floor}/${run.room}`);
+  const n = (run.floor < 3 ? 0 : run.floor < 7 ? 1 : 2) + (run.room === "elite" ? 1 : 0);
+  // 5枚の短い戦いなので、倒すまでの枚数が増える妖術は使わない
+  const js = jutsuPick(h % 97, Math.min(3, n)).filter((j) => spellOf([j]).ward + spellOf([j]).imps === 0 && j !== "henshin");
+  return { id: YOKAI[h % YOKAI.length].id, js: js.slice(Math.min(js.length, countOf(run.boons, "kiyome"))), ratio: (0.5 + 0.22 * (run.floor - 1)) * (run.room === "elite" ? 1.35 : run.room === "boss" ? 1.25 : 1) };
+}
+const setNest = (fn: (run: Nest, s: HyakkiSave) => { run: Nest; gain?: number } | null) =>
+  updateHyakki((s) => {
+    const r = s.su.run && fn(s.su.run, s);
+    return r ? { su: { best: Math.max(s.su.best, r.run.end && r.run.floor > NEST.floors ? NEST.floors : r.run.floor - 1), at: Date.now(), run: r.run }, got: s.got + (r.gain ?? 0) } : {};
+  });
+export const startNest = () =>
+  updateHyakki((s) => (s.su.run && !s.su.run.end ? {} : { su: { ...s.su, at: Date.now(), run: { seed: Math.floor(Math.random() * 1e6), floor: 1, lamp: NEST.lamps, boons: [], room: "", open: 0, pick: [], calm: 0, gems: 0, end: 0 } } }));
+const nestGem = (run: Nest, n: number) => Math.round(n * 1.4 ** countOf(run.boons, "takara"));
+/** 次の札の候補を3枚。灯の札は多くても1枚 */
+const offer = () => shuffle(BOON_IDS).slice(0, 3);
+export function enterDoor(door: Door) {
+  setNest((run) => {
+    if (run.room || run.end || run.pick.length || !doorsOf(run).includes(door)) return null;
+    if (door === "rest") return { run: { ...run, lamp: run.lamp + 1, floor: run.floor + 1, calm: 1 } };
+    if (door === "treasure") return { run: { ...run, floor: run.floor + 1, calm: 1, pick: offer(), gems: run.gems + nestGem(run, NEST.treasure) }, gain: nestGem(run, NEST.treasure) };
+    return { run: { ...run, room: door, open: 0 } };
+  });
+}
+export const takeBoon = (id: string) =>
+  setNest((run) => (run.pick.includes(id) ? { run: { ...run, pick: [], boons: [...run.boons, id], lamp: run.lamp + (id === "tomoshibi" ? 1 : 0) } } : null));
+/** 部屋で負けた（とちゅうでやめて、続きもないときも同じ） */
+export const loseNest = () => setNest((run) => (run.room ? { run: { ...run, room: "", open: 0, lamp: run.lamp - 1, end: run.lamp <= 1 ? 1 : 0 } } : null));
+export const quitNest = () => setNest((run) => ({ run: { ...run, room: "", pick: [], end: 1 } }));
+
+/* ---------- 敵討ち ---------- */
+export const ADA = { gem: 200, word: 3, min: 5 };
+/** 土曜と日曜に挑める */
+export const adaOpen = (today: string) => [0, 6].includes(parseDayKey(today).getDay());
+/** 今週まちがえた語のうち、まだ討っていないもの（まちがいの多い順） */
+export function adaWords(s: HyakkiSave, progress: ProgressMap, today: string): { left: Word[]; done: number; got: boolean } {
+  const w = weekOf(today);
+  const done = s.ad.w === w ? s.ad.ns : [];
+  const old = new Set(done);
+  const left = [...progress.values()]
+    .filter((p) => p.last_wrong_at && dayKey(new Date(p.last_wrong_at)) >= w && !old.has(p.word_no))
+    .sort((a, b) => b.wrong_count - a.wrong_count || a.word_no - b.word_no)
+    .flatMap((p) => BYNUM.get(p.word_no) ?? [])
+    .filter(typable);
+  return { left, done: done.length, got: s.ad.w === w && s.ad.got > 0 };
+}
+
+/* ---------- 意味総取り ---------- */
+export const SOUDORI = { hand: 5, clean: 150, any: 60 };
+/** 意味が3つ以上ある語を5つ（苦手2・まだ2・覚えた1が目安） */
+export function soudoriHand(book: BookId, progress: ProgressMap): Word[] {
+  const all = headwords(book).filter((w) => typable(w) && w.means.length >= 3);
+  const weak = weightedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
+  const known = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !weak.includes(w)), progress);
+  const fresh = shuffle(all.filter((w) => !weak.includes(w) && !known.includes(w)));
+  const first = [...weak.slice(0, 2), ...fresh.slice(0, 2), ...known.slice(0, 1)];
+  return shuffle([...first, ...[...weak, ...known, ...fresh].filter((w) => !first.includes(w))].slice(0, SOUDORI.hand));
+}
+
+/* ---------- 道長の肝試し ---------- */
+export const KIMO = { steps: 6, first: 10, sec: 15 };
+/** n語正解したときの霊玉 */
+export const kimoPot = (n: number) => (n > 0 ? KIMO.first * 2 ** (n - 1) : 0);
+export type KimoQ = { word: Word; choices: string[]; ok: number };
+/** 進むほど苦手な語になる。やめて開き直しても、同じ日の同じ段なら同じ語が出る */
+export function kimoQuiz(book: BookId, progress: ProgressMap, today: string, n: number, used: readonly number[]): KimoQ | null {
+  const all = headwords(book).filter((w) => typable(w) && !used.includes(w.n));
+  const seen = all.filter((w) => progress.has(w.n));
+  const hard = seen.filter((w) => progress.get(w.n)?.is_weak || (progress.get(w.n)?.wrong_count ?? 0) >= 2);
+  const mild = seen.filter((w) => isKnown(progress.get(w.n)));
+  const by = (ws: Word[]) => [...ws].sort((a, b) => hash(`${today}${n}-${a.n}`) - hash(`${today}${n}-${b.n}`));
+  for (const word of [...by(n < 2 ? mild : hard).slice(0, 8), ...by(seen).slice(0, 8), ...by(all).slice(0, 12)]) {
+    const right = askMean(word);
+    if (!right) continue;
+    const wrong: string[] = [];
+    for (const x of distractors(word, "w2m")) {
+      const m = askMean(x);
+      if (m && !wrong.includes(m) && !judgeAnswer(m, word.means).fresh.length) wrong.push(m);
+    }
+    if (wrong.length < 3) continue;
+    const choices = shuffle([right, ...wrong.slice(0, 3)]);
+    return { word, choices, ok: choices.indexOf(right) };
+  }
+  return null;
+}
+export const kimoToday = (s: HyakkiSave, today: string) => (s.km.d === today ? s.km : { d: today, n: 0, end: 0 });
+/** 1問答えた。最後まで行ったら、その場で持ち帰る */
+export const kimoStep = (today: string, ok: boolean) =>
+  updateHyakki((s) => {
+    const k = kimoToday(s, today);
+    if (k.end) return {};
+    const n = ok ? k.n + 1 : k.n;
+    const top = n >= KIMO.steps;
+    return { km: { d: today, n, end: ok ? (top ? 1 : 0) : 2 }, got: s.got + (ok && top ? kimoPot(n) : 0) };
+  });
+export const kimoTake = (today: string) =>
+  updateHyakki((s) => {
+    const k = kimoToday(s, today);
+    return k.end || !k.n ? {} : { km: { ...k, end: 1 }, got: s.got + kimoPot(k.n) };
+  });
+
+/* ---------- 戦いの相手と、勝ったとき ---------- */
+/** 挑戦も入れた、戦う相手 */
+export function foeFor(s: HyakkiSave, kind: FoeKind, today: string, st: Style): Target {
+  const usual = targetOf(s, isDare(kind) ? "" : kind, today);
+  if (kind === "kaguya") {
+    const { k, lap, task } = kaguyaNow(s);
+    const hp = round(power(s, st, HAND, task.rule) * task.hard * Math.min(1.4, 1 + 0.1 * lap));
+    return { ...usual, kind, id: task.foe, name: foeInfo(task.foe).name, hp, max: hp, js: jutsuPick(k + lap * 5, Math.min(2, lap)), rule: task.rule };
+  }
+  if (kind === "arashi") {
+    const hp = round(power(s, st, HAND) * 0.8);
+    return { ...usual, kind, id: "ushioni", name: "嵐の海の牛鬼", hp, max: hp, js: ["oowaza"] };
+  }
+  if (kind === "su" && s.su.run?.room) {
+    const f = nestFoe(s.su.run);
+    const hp = round(power(s, st, NEST.hand) * f.ratio);
+    return { ...usual, kind, id: f.id, name: `${s.su.run.room === "boss" ? "巣の主・" : ""}${foeInfo(f.id).name}`, hp, max: hp, js: f.js, size: NEST.hand };
+  }
+  return usual;
+}
+const itemName = (id: TreasureId) => TREASURES[id].name;
+/** 今の回の番号。続きの戦いが、もう終わった回のものでないかを確かめる */
+export function dareTag(s: HyakkiSave, kind: DareKind, today: string): string {
+  if (kind === "kaguya") return `${s.kg}`;
+  if (kind === "arashi") return `${s.tb.n}`;
+  if (kind === "su") return s.su.run?.room ? `${s.su.run.seed}-${s.su.run.floor}` : "";
+  return kind === "ada" ? weekOf(today) : "s";
+}
+/** 1語正解するごとに、体力が1ずつ減る相手（武器の強さは関係ない） */
+export const UNIT: Partial<Record<DareKind, { id: FoeId; name: string }>> = { ada: { id: "shuten", name: "仇" }, soudori: { id: "tengu", name: "大天狗" } };
+/** 挑戦で出す語。挑めないときは空 */
+export function dareHand(s: HyakkiSave, kind: DareKind, book: BookId, progress: ProgressMap, today: string, usual: (size: number) => Word[]): Word[] {
+  if (kind === "ada") return adaOpen(today) ? shuffle(adaWords(s, progress, today).left.slice(0, HAND)) : [];
+  if (kind === "soudori") return soudoriHand(book, progress);
+  if (kind === "su") return s.su.run?.room ? usual(NEST.hand) : [];
+  if (kind === "arashi") return tabiNow(s).storm && s.tb.d !== today ? usual(HAND) : [];
+  return usual(HAND);
+}
+/** 倒したときに変わる所。clean＝「まだ」を1回も出さなかった */
+export function dareWin(s: HyakkiSave, kind: DareKind, today: string, clean: boolean): Won {
+  if (kind === "kaguya") {
+    const { k, task } = kaguyaNow(s);
+    const g = give(s, task.tr);
+    const notes = [g.gain ? `「${itemName(task.tr)}」はもう最高の段なので、霊玉${g.gain}個` : `「${itemName(task.tr)}」を手に入れた`];
+    let gain = KAGUYA_GEM.one + g.gain;
+    let patch: Partial<HyakkiSave> = { ...g.patch, kg: s.kg + 1 };
+    if (k === KAGUYA.length - 1) {
+      const e = give({ ...s, ...patch }, "kusuri");
+      patch = { ...patch, ...e.patch };
+      gain += KAGUYA_GEM.all + e.gain;
+      notes.push(`五つの難題をすべて越えた。${e.gain ? `霊玉${e.gain}個` : `「${itemName("kusuri")}」を手に入れた`}`);
+    }
+    return { patch, gain, notes };
+  }
+  if (kind === "arashi") {
+    if (!tabiNow(s).storm || s.tb.d === today) return { patch: {}, gain: 0, notes: [] };
+    const w = step(s, today);
+    return { ...w, gain: w.gain + TABI_GEM.storm, notes: w.notes };
+  }
+  if (kind === "su") {
+    const run = s.su.run;
+    if (!run?.room) return { patch: {}, gain: 0, notes: [] };
+    const last = run.floor >= NEST.floors;
+    const gain = nestGem(run, run.room === "elite" ? NEST.elite : run.room === "boss" ? (last ? NEST.goal : NEST.mid) : NEST.fight);
+    return {
+      patch: { su: { best: Math.max(s.su.best, run.floor), at: Date.now(), run: { ...run, room: "", open: 0, calm: 0, floor: run.floor + 1, pick: last ? [] : offer(), gems: run.gems + gain, end: last ? 1 : 0 } } },
+      gain, notes: [last ? "巣のいちばん奥までたどり着いた" : "先へ進む道が開いた"],
+    };
+  }
+  if (kind === "soudori") {
+    const first = s.sm !== today;
+    return { patch: { sm: today }, gain: first ? (clean ? SOUDORI.clean : SOUDORI.any) : 0, notes: [clean ? "5語の意味を、1回ですべて言い当てた" : "5語の意味をすべて言い当てた"] };
+  }
+  return { patch: {}, gain: 0, notes: [] };
+}
+/** 敵討ちで1語正解した。残りがなくなったら、週に1回だけごほうび */
+export function adaHit(s: HyakkiSave, today: string, n: number, last: boolean): Won {
+  const w = weekOf(today);
+  const old = s.ad.w === w ? s.ad : { w, ns: [], got: 0 };
+  const fresh = !old.ns.includes(n);
+  const ns = fresh ? [...old.ns, n] : old.ns;
+  const win = last && !old.got && ns.length >= ADA.min;
+  return { patch: { ad: { w, ns, got: win ? 1 : old.got } }, gain: (fresh ? ADA.word : 0) + (win ? ADA.gem : 0), notes: last ? ["今週まちがえた語を、すべて討ち果たした"] : [] };
+}

@@ -7,6 +7,7 @@ import { BOOKS } from "@/lib/books";
 import {
   BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, GOLD, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
+import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNow } from "@/lib/hyakki-dare";
 import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
@@ -15,15 +16,18 @@ import { headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Arms, { GearTip } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
+import { AdaBox, Folds, KaguyaBox, KimoBox, KimoScreen, NestBox, NestScreen, SoudoriBox, TabiBox } from "./Dares";
 import Omikuji from "./Omikuji";
 import { ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { Portrait, Scene } from "./Scene";
 
 const FONT_ID = "hy-font";
 const FONT = "https://fonts.googleapis.com/css2?family=Yuji+Boku&display=swap";
+/** 筆文字の「1」は「7」に見えるので、数字だけこの字を使う */
+const FONT_NUM = "https://fonts.googleapis.com/css2?family=Zen+Antique&text=0123456789&display=swap";
 
 /** 戦いの画面の名前（?v=…）と、戦い方 */
-const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi" };
+const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
 
 /** 百鬼夜行モードのトップ。戦い・武器・図鑑・出題範囲も、この中で切り替える（端末の「戻る」で一つ前に戻る） */
 export default function Hyakki() {
@@ -69,11 +73,13 @@ export default function Hyakki() {
   useLayoutEffect(() => {
     document.documentElement.dataset.game = "1";
     if (!document.getElementById(FONT_ID)) {
-      const l = document.createElement("link");
-      l.id = FONT_ID;
-      l.rel = "stylesheet";
-      l.href = FONT;
-      document.head.append(l);
+      for (const [id, href] of [[FONT_ID, FONT], [`${FONT_ID}-num`, FONT_NUM]]) {
+        const l = document.createElement("link");
+        l.id = id;
+        l.rel = "stylesheet";
+        l.href = href;
+        document.head.append(l);
+      }
     }
     return () => {
       delete document.documentElement.dataset.game;
@@ -97,6 +103,10 @@ export default function Hyakki() {
         />
       ) : view === "boss" ? (
         <Challenge onClose={close} open={open} />
+      ) : view === "nest" ? (
+        <NestScreen onClose={close} open={open} />
+      ) : view === "kimo" ? (
+        <KimoScreen onClose={close} />
       ) : view === "quest" ? (
         <Quests onClose={close} />
       ) : view === "omikuji" ? (
@@ -131,7 +141,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const free = freeDraw(s, today);
   const foes = BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from);
   const raid = raidNow(s, today);
-  const fresh = foes.some((b) => s.boss[b] === 0) || (!raid.dead && raid.day !== today);
+  const fresh = foes.some((b) => s.boss[b] === 0) || (!raid.dead && raid.day !== today) || canSail(s, today, todayAnswers) || (adaOpen(today) && adaWords(s, progress, today).left.length > 0);
   const quests = questsOf(today);
   const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
   return (
@@ -261,7 +271,7 @@ function Quests({ onClose }: { onClose: () => void }) {
 /** 挑戦：百物語・大妖怪・怨霊・例文・強敵 */
 function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) => void }) {
   const { s } = useHyakki();
-  const { loading, progress } = useProgress();
+  const { loading, progress, todayAnswers } = useProgress();
   const [{ currentBook }] = useSettings();
   const today = dayKey();
   const raid = raidNow(s, today);
@@ -271,12 +281,19 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
   const n = s.tower + 1;
   const next = n <= TOWER_TOP ? towerAt(n) : null;
   const ten = Math.ceil(n / 10) * 10;
-  return (
-    <Sheet title="挑戦" right={<b>攻撃 {loadout(s).atk}</b>} onClose={onClose}>
-      <section className="hy-chal">
-        <h2 className="hy-brush">
-          百物語<small>{s.tower}話まで終えた</small>
-        </h2>
+  const kimo = kimoToday(s, today);
+  const kaguya = kaguyaNow(s);
+  const tabi = tabiNow(s);
+  const ada = useMemo(() => adaWords(s, progress, today), [s, progress, today]);
+  const items: Parameters<typeof Folds>[0]["items"] = [
+    { id: "kimo", name: "道長の肝試し", state: kimo.end === 1 ? `今日は霊玉${kimoPot(kimo.n)}個` : kimo.end === 2 ? "また明日" : "1日1回", on: kimo.end === 0, body: () => <KimoBox open={open} /> },
+    { id: "kaguya", name: "五つの難題", state: `${kaguya.lap > 0 ? `${kaguya.lap + 1}巡目　` : ""}${kaguya.k}/5`, on: false, body: () => <KaguyaBox open={open} /> },
+    { id: "tabi", name: "土佐日記の旅", state: s.tb.d === today ? `${tabi.at}日目　今日は進んだ` : canSail(s, today, todayAnswers) ? (tabi.storm ? "嵐が来ている" : "船を出せる") : `${tabi.at}日目`, on: canSail(s, today, todayAnswers), body: () => <TabiBox open={open} /> },
+    { id: "nest", name: "妖怪の巣", state: s.su.run && !s.su.run.end ? `${s.su.run.floor}階を進み中` : s.su.best > 0 ? `最高${s.su.best}/${NEST.floors}階` : "入るたびに変わる", on: !!s.su.run && !s.su.run.end, body: () => <NestBox open={open} /> },
+    { id: "ada", name: "敵討ち", state: ada.left.length === 0 ? "仇はいない" : `${ada.left.length}語${adaOpen(today) ? "　今日挑める" : "　土日に挑める"}`, on: adaOpen(today) && ada.left.length > 0, body: () => <AdaBox open={open} /> },
+    { id: "soudori", name: "意味総取り", state: s.sm === today ? "今日は受け取り済み" : "意味3つ以上の5語", on: false, body: () => <SoudoriBox open={open} /> },
+    { id: "tower", name: "百物語", state: `${s.tower}話まで終えた`, on: false, body: () => (
+      <>
         <p className="hy-lights" role="img" aria-label={`百本の灯のうち、${s.tower}本が消えた`}>
           {Array.from({ length: TOWER_TOP }, (_, k) => (
             <i key={k} className={k < s.tower ? "hy-off" : k === s.tower ? "hy-next" : ""} />
@@ -306,12 +323,10 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
             <b>百の灯がすべて消えた。百物語を語り終えた。</b>
           </p>
         )}
-      </section>
-
-      <section className="hy-chal">
-        <h2 className="hy-brush">
-          今週の大妖怪<small>あと{raid.left}日</small>
-        </h2>
+      </>
+    ) },
+    { id: "raid", name: "今週の大妖怪", state: raid.dead ? "退治した" : `あと${raid.left}日`, on: !raid.dead && raid.day !== today, body: () => (
+      <>
         <Portrait yokai={raid.foe.id} />
         <p>
           <b>
@@ -343,12 +358,10 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
             </button>
           </>
         )}
-      </section>
-
-      <section className="hy-chal">
-        <h2 className="hy-brush">
-          怨霊<small>{souls.length}語</small>
-        </h2>
+      </>
+    ) },
+    { id: "ghost", name: "怨霊", state: souls.length === 0 ? "いない" : `${souls.length}語`, on: false, body: () => (
+      <>
         <p className="hy-src">
           {GHOST.miss}回以上まちがえて、まだ苦手の語です。日をあけて{GHOST.days}回正解すると成仏して、霊玉{GHOST.gem}個になります。ふつうの戦いにも出てきます。
         </p>
@@ -365,60 +378,65 @@ function Challenge({ onClose, open }: { onClose: () => void; open: (v: string) =
         <button className="hy-big" disabled={loading || due.length === 0} onClick={() => open("ghost")}>
           {souls.length === 0 ? "怨霊はいない" : due.length === 0 ? "続きは明日" : `怨霊${Math.min(10, due.length)}語と戦う`}
         </button>
-      </section>
-
-      <section className="hy-chal">
-        <h2 className="hy-brush">例文の戦い</h2>
+      </>
+    ) },
+    { id: "ex", name: "例文の戦い", state: "例文から意味を考える", on: false, body: () => (
+      <>
         <p className="hy-src">例文の中で、語の意味を考えます。めくると訳が出ます。攻撃は1.2倍で、相手はいつもの妖怪です。答え方は「カード」だけです。</p>
         <button className="hy-big" disabled={loading || !exs} onClick={() => open("ex")}>
           例文で戦う
         </button>
-      </section>
-
-      <section className="hy-chal">
-        <h2 className="hy-brush">強敵</h2>
+      </>
+    ) },
+    { id: "boss", name: "強敵", state: `${BOSS_IDS.filter((b) => s.boss[b] > 0).length}/${BOSS_IDS.length}体 退治`, on: false, body: () => (
+      <>
         <p className="hy-src">1戦{BOSS_HAND}語。その1戦で倒しきれないと体力が元に戻ります。倒すと、ここでしか手に入らない武器と霊玉がもらえます。倒すたびに体力が1.5倍になり、霊玉も増えます。</p>
         <ModeSwitch />
-      </section>
-      <ul className="hy-bosses">
-        {BOSS_IDS.map((id) => {
-          const b = BOSSES[id];
-          const n = s.boss[id];
-          const yet = s.stage < b.from;
-          const w = WEAPONS[BOSS_WEAPON[id]];
-          return (
-            <li key={id}>
-              <Portrait yokai={id} dark={yet} />
-              <div>
-                <h2 className="hy-brush">
-                  {yet ? "？？？" : b.name}
-                  {!yet && <small>{b.yomi}</small>}
-                </h2>
-                {yet ? (
-                  <p>{YOKAI[b.from - 1].name}を倒すと現れる</p>
-                ) : (
-                  <>
-                    <p>
-                      <b>体力 {bossMax(b, n)}</b>
-                      {n > 0 && `　${n}回 退治`}
-                    </p>
-                    <GearTip kind={id} />
-                    <p>{b.skill}</p>
-                    <p className="hy-src">{b.src}</p>
-                    <p className="hy-drop">
-                      <ItemIcon id={w.id} />
-                      {n > 0 ? `${w.name}を手に入れた。倒すと霊玉${bossGem(n)}個` : `倒すと${w.name}と霊玉${bossGem(n)}個`}
-                    </p>
-                    <button className="hy-big" disabled={loading} onClick={() => open(`boss-${id}`)}>
-                      挑む
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+        <ul className="hy-bosses">
+          {BOSS_IDS.map((id) => {
+            const b = BOSSES[id];
+            const n = s.boss[id];
+            const yet = s.stage < b.from;
+            const w = WEAPONS[BOSS_WEAPON[id]];
+            return (
+              <li key={id}>
+                <Portrait yokai={id} dark={yet} />
+                <div>
+                  <h2 className="hy-brush">
+                    {yet ? "？？？" : b.name}
+                    {!yet && <small>{b.yomi}</small>}
+                  </h2>
+                  {yet ? (
+                    <p>{YOKAI[b.from - 1].name}を倒すと現れる</p>
+                  ) : (
+                    <>
+                      <p>
+                        <b>体力 {bossMax(b, n)}</b>
+                        {n > 0 && `　${n}回 退治`}
+                      </p>
+                      <GearTip kind={id} />
+                      <p>{b.skill}</p>
+                      <p className="hy-src">{b.src}</p>
+                      <p className="hy-drop">
+                        <ItemIcon id={w.id} />
+                        {n > 0 ? `${w.name}を手に入れた。倒すと霊玉${bossGem(n)}個` : `倒すと${w.name}と霊玉${bossGem(n)}個`}
+                      </p>
+                      <button className="hy-big" disabled={loading} onClick={() => open(`boss-${id}`)}>
+                        挑む
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    ) },
+  ];
+  return (
+    <Sheet title="挑戦" right={<b>攻撃 {loadout(s).atk}</b>} onClose={onClose}>
+      <Folds items={items} />
     </Sheet>
   );
 }

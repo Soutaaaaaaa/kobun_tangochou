@@ -23,7 +23,22 @@ export type Ghost = [number, string, number];
 export type Dwell = { at: number; ws: [number, number][] };
 export const DWELL = 3;
 
+/** 妖怪の巣の、今の回：room＝入った部屋、open＝その部屋で1枚でも答えたか、pick＝えらぶ札、calm＝前の部屋で戦わなかったか、end＝1なら終わり */
+export type Nest = { seed: number; floor: number; lamp: number; boons: string[]; room: string; open: number; pick: string[]; calm: number; gems: number; end: number };
+
 export type HyakkiSave = {
+  /** 道長の肝試し：その日の、進んだ数と結果（end 0＝とちゅう、1＝持ち帰った、2＝なくした） */
+  km: { d: string; n: number; end: number };
+  /** かぐや姫の難題を越えた数 */
+  kg: number;
+  /** 土佐日記の旅：進んだ日数と、最後に進んだ日 */
+  tb: { n: number; d: string };
+  /** 敵討ち：週の始まりの日、討った語の番号、ごほうびをもらったか */
+  ad: { w: string; ns: number[]; got: number };
+  /** 意味総取りのごほうびを最後にもらった日 */
+  sm: string;
+  /** 妖怪の巣：いちばん奥まで行った階、今の回と、変わった時刻 */
+  su: { best: number; at: number; run: Nest | null };
   /** 倒した妖怪の数（次に出る妖怪もこれで決まる） */
   stage: number;
   /** 今の妖怪に与えたダメージ。倒しきれなくても残る */
@@ -139,6 +154,12 @@ function dwells(v: unknown): HyakkiSave["yd"] {
 const names = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[a-z]{1,12}$/.test(x)))].sort().slice(0, 60) : []);
 const maxOf = <K extends string>(ids: K[], a: Record<K, number>, b: Record<K, number>) => Object.fromEntries(ids.map((k) => [k, Math.max(a[k], b[k])])) as Record<K, number>;
 
+const words = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^[a-z]{1,12}$/.test(x)).slice(0, max) : []);
+function nest(v: unknown): Nest | null {
+  const r = obj(v);
+  if (!num(r.floor)) return null;
+  return { seed: num(r.seed), floor: num(r.floor, 99), lamp: num(r.lamp, 9), boons: words(r.boons, 60), room: words([r.room], 1)[0] ?? "", open: num(r.open, 1), pick: words(r.pick, 3), calm: num(r.calm, 1), gems: num(r.gems), end: num(r.end, 1) };
+}
 /** 保存された値を今の形に直す。項目の順番もそろえる（比べるときのため） */
 export function cleanHyakki(input: unknown): HyakkiSave {
   const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
@@ -164,6 +185,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   const raid = obj(r.raid);
   const q = obj(r.q);
   const ch = names(r.ch);
+  const [km, tb, ad, su] = [obj(r.km), obj(r.tb), obj(r.ad), obj(r.su)];
   return {
     stage,
     dmg: num(r.dmg),
@@ -200,6 +222,12 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     tqAt: num(r.tqAt, 1e15),
     best: num(r.best),
     day: day(r.day),
+    km: { d: day(km.d), n: num(km.n, 9), end: num(km.end, 2) },
+    kg: num(r.kg, 9999),
+    tb: { n: num(tb.n, 99999), d: day(tb.d) },
+    ad: { w: day(ad.w), ns: Array.isArray(ad.ns) ? [...new Set(ad.ns.map((n) => num(n)).filter((n) => n > 0))].sort((a, b) => a - b).slice(0, 2000) : [], got: num(ad.got, 1) },
+    sm: day(r.sm),
+    su: { best: num(su.best, 99), at: num(su.at, 1e15), run: nest(su.run) },
   };
 }
 
@@ -259,6 +287,12 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     fuAt: f.fuAt,
     best: Math.max(a.best, b.best),
     day: a.day > b.day ? a.day : b.day,
+    km: a.km.d !== b.km.d ? (a.km.d > b.km.d ? a.km : b.km) : [a.km, b.km].sort((x, y) => Number(y.end > 0) - Number(x.end > 0) || y.n - x.n)[0],
+    kg: Math.max(a.kg, b.kg),
+    tb: { n: Math.max(a.tb.n, b.tb.n), d: later(a.tb.d, b.tb.d) },
+    ad: a.ad.w !== b.ad.w ? (a.ad.w > b.ad.w ? a.ad : b.ad) : { w: a.ad.w, ns: [...a.ad.ns, ...b.ad.ns], got: Math.max(a.ad.got, b.ad.got) },
+    sm: later(a.sm, b.sm),
+    su: { ...(a.su.at >= b.su.at ? a.su : b.su), best: Math.max(a.su.best, b.su.best) },
   });
 }
 export const sameHyakki = (a: unknown, b: unknown) => JSON.stringify(cleanHyakki(a)) === JSON.stringify(cleanHyakki(b));

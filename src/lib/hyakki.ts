@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
 import { judgeAnswer } from "./answer-match";
-import { CHARMS, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
+import { CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
@@ -34,7 +34,7 @@ export const yokaiAt = (stage: number) => {
   return { ...y, lap, max: y.hp + lap * 260 };
 };
 /** 決まった番号からいつも同じ妖術を選ぶ。1つめは倒すまでの枚数が増えるもの（1つだけのときは、どれか） */
-function jutsuPick(seed: number, n: number): JutsuId[] {
+export function jutsuPick(seed: number, n: number): JutsuId[] {
   if (n <= 0) return [];
   const hard = JUTSU_IDS.filter((id) => JUTSU[id].hard);
   const soft = JUTSU_IDS.filter((id) => !JUTSU[id].hard);
@@ -776,7 +776,7 @@ export function tally(s: HyakkiSave, today: string, add: Partial<Record<QuestId,
 
 /* ---------- 九尾の狐の問い ---------- */
 /** 問いに使う意味を1つ選ぶ */
-const askMean = (w: Word) => shuffle(quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」")))[0];
+export const askMean = (w: Word) => shuffle(quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」")))[0];
 export type Riddle = { mean: string; words: Word[]; ok: number };
 /**
  * 意味を見せて、4つの語から選ばせる。ほかの3つは、クイズと同じ「まぎらわしい語」。
@@ -890,8 +890,8 @@ export const comboFrom = ({ ids }: Hold, combo: number, saved: number) => (ids.i
 export const kiAfter = ({ tl }: Hold) => (tl.nyoi ? 2 : 0);
 
 /** 相手の選び方：""＝いつもの妖怪、tower＝百物語、raid＝今週の大妖怪、ほかは強敵 */
-export type FoeKind = "" | "tower" | "raid" | BossId;
-export type Target = { kind: FoeKind; id: FoeId; name: string; hp: number; max: number; heal: number; armor: boolean; boost: number; size: number; js: JutsuId[];
+export type FoeKind = "" | "tower" | "raid" | BossId | DareKind;
+export type Target = { kind: FoeKind; id: FoeId; name: string; hp: number; max: number; heal: number; armor: boolean; boost: number; size: number; js: JutsuId[]; rule?: Rule;
   /** 倒したあとに出てくる、いつもの妖怪の番号と残り体力。百物語は何話目か */
   stage: number; rest: number; floor: number };
 export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
@@ -906,10 +906,10 @@ export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
     const r = raidNow(s, today);
     return r.dead ? usual : { ...usual, kind, id: r.foe.id, name: r.foe.name, hp: r.max - r.dmg, max: r.max, boost: r.day === today ? 1 : RAID.first, js: raidJutsu(r.foe.id, r.lv) };
   }
-  if (kind && kind !== "tower") {
-    const b = BOSSES[kind];
-    const max = bossMax(b, s.boss[kind]);
-    return { ...usual, kind, id: kind, name: b.name, hp: max, max, heal: b.heal, armor: b.armor, size: BOSS_HAND, js: bossJutsu(kind, s.boss[kind]) };
+  if (kind && kind in BOSSES) {
+    const b = BOSSES[kind as BossId];
+    const max = bossMax(b, s.boss[kind as BossId]);
+    return { ...usual, kind, id: kind as BossId, name: b.name, hp: max, max, heal: b.heal, armor: b.armor, size: BOSS_HAND, js: bossJutsu(kind as BossId, s.boss[kind as BossId]) };
   }
   return usual;
 }
@@ -924,7 +924,7 @@ function after(t: Target): Target {
   const y = yokaiAt(stage);
   const js = yokaiJutsu(stage);
   const hp = t.kind ? t.rest : y.max;
-  return { ...t, kind: "", id: turned(js, hp, y.max) ? turnInto(y.id) : y.id, hp, max: y.max, heal: 0, armor: false, boost: 1, js, stage, floor: 0 };
+  return { ...t, kind: "", id: turned(js, hp, y.max) ? turnInto(y.id) : y.id, hp, max: y.max, heal: 0, armor: false, boost: 1, js, rule: undefined, stage, floor: 0 };
 }
 
 /** 戦い方：power＝タイプ・一発勝負などの倍率、streak＝学習の連続日数 */
@@ -962,7 +962,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   const lost: number[] = [];
   const play = (i: number, idx: number, rest: number, back: boolean) => {
     const kind = SAMPLE[i % 10];
-    if (ki >= KI && !art) {
+    if (ki >= KI && !art && foe.rule !== "noart") {
       art = ougiOf(k.weapon.id, k.up);
       ki = kiAfter(k);
       combo += art.now?.combo ?? 0;
@@ -994,13 +994,13 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     hits++;
     if (combo >= 3) broke = true;
     const fast = i % 2 === 0;
-    const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "", weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed };
+    const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "" && !DARES.includes(foe.kind as DareKind), weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed };
     const angry = foe.armor && hp <= foe.max / 2;
     // なりすましの問いは、見抜けるものとする
     if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: 2, ask: ASK };
     const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
     const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
-    const hit = { ...raw, dmg: past.dmg };
+    const hit = { ...raw, dmg: (foe.rule === "fast" && !fast) || (foe.rule === "combo" && combo < 3) ? 0 : past.dmg };
     const om = omen(js, past.sp, hit.big || !!art);
     sp = om.sp;
     const whole = !turned(js, hp, foe.max);
@@ -1047,13 +1047,15 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   lost.slice().forEach((i, n) => play(i, 99, lost.length - 1 - n, true));
   return { dmg: Math.round(dmg), gem, slain };
 }
+/** その相手と戦うときの持ち物。宝物なしの難題では、宝物を外す */
+export const kitFor = (s: HyakkiSave, gear: Gear, foe: { rule?: Rule }, basis?: ReturnType<typeof kitBase>) => loadout(s, foe.rule === "notr" ? { ...gear, tq: "", tq2: "" } : gear, basis);
 /** 今の装備（gear を渡せばその装備）での目安 */
-export const guess = (s: HyakkiSave, foe: Target, st: Style, gear: Gear = s) => trial(loadout(s, gear), gear, foe, st);
+export const guess = (s: HyakkiSave, foe: Target, st: Style, gear: Gear = s) => trial(kitFor(s, gear, foe), gear, foe, st);
 /** 目安に、1枚ごとのダメージを付けたもの */
 export type Look = ReturnType<typeof trial> & { blows: Blow[] };
 export function lookAt(s: HyakkiSave, foe: Target, st: Style, gear: Gear = s): Look {
   const blows: Blow[] = [];
-  return { ...trial(loadout(s, gear), gear, foe, st, false, blows), blows };
+  return { ...trial(kitFor(s, gear, foe), gear, foe, st, false, blows), blows };
 }
 
 export type Goal = "max" | "safe" | "gem";
@@ -1072,7 +1074,7 @@ function search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Advice {
   const basis = kitBase(s);
   const ws = WEAPON_IDS.filter((id) => s.lv[id] > 0);
   const ts = TREASURE_IDS.filter((id) => s.tr[id] > 0);
-  const run = (g: Gear, often: boolean) => trial(loadout(s, g, basis), g, foe, st, often);
+  const run = (g: Gear, often: boolean) => trial(kitFor(s, g, foe, basis), g, foe, st, often);
   const point = (g: Gear) => {
     const r = run(g, goal === "safe");
     // 霊玉は、倒した数の分（いつもの妖怪だけ）も入れて比べる。同じなら強いほう

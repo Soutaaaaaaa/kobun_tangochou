@@ -4,12 +4,13 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  advise, awake, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, targetOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  advise, awake, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
+import { foeFor } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
@@ -32,7 +33,7 @@ function useAdvice(kind: FoeKind, goals: string) {
   // 百物語は「タイプ」だけ
   const typed = kind === "tower" || hyakkiType;
   const st = useMemo(() => styleOf(typed, hyakkiOnce, streak), [typed, hyakkiOnce, streak]);
-  const foe = useMemo(() => targetOf(s, kind, today), [s, kind, today]);
+  const foe = useMemo(() => foeFor(s, kind, today, st), [s, kind, today, st]);
   const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);
   useEffect(() => {

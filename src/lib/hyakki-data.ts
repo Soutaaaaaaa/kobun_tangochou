@@ -198,6 +198,13 @@ export const RAIDS: Raid[] = [
   { id: "ushioni", name: "牛鬼", yomi: "うしおに", src: "「名おそろしきもの」の一つ。『枕草子』" },
 ];
 
+/* ---------- いろいろな挑戦（決まりと計算は hyakki-dare.ts） ---------- */
+/** kaguya＝五つの難題、arashi＝土佐日記の旅の嵐、su＝妖怪の巣、ada＝敵討ち、soudori＝意味総取り */
+export type DareKind = "kaguya" | "arashi" | "su" | "ada" | "soudori";
+export const DARES: DareKind[] = ["kaguya", "arashi", "su", "ada", "soudori"];
+/** 難題の条件：noart＝奥義なし、notr＝宝物なし、three＝3回「まだ」で負け、fast＝すばやい攻撃だけ、combo＝3連からの攻撃だけ */
+export type Rule = "noart" | "notr" | "three" | "fast" | "combo";
+
 /* ---------- 今日の依頼 ---------- */
 /** goals＝3つの段。段ごとに霊玉がもらえる。どの日でも、だれでも進められるものだけにする */
 export type Quest = { id: QuestId; text: (n: number) => string; goals: [number, number, number] };
