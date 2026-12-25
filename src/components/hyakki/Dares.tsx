@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { foeInfo, gemsOf, trLv, useHyakki } from "@/lib/hyakki";
+import { TREASURES, foeInfo, gemsOf, trLv, useHyakki } from "@/lib/hyakki";
 import { useFight, clearFight } from "@/lib/hyakki-fight";
 import {
-  ADA, BOONS, DOOR, KAGUYA, KAGUYA_GEM, KIMO, NEST, PORTS, SOUDORI, TABI_GEM, TABI_NEED, adaOpen, adaWords, canSail, countOf, doorsOf, enterDoor, isLair, kaguyaNow, kimoPot, kimoQuiz, kimoStep, kimoTake, kimoToday,
+  ADA, BOONS, DOOR, KAGUYA, KAGUYA_GEM, KIMO, NEST, PORTS, SOUDORI, STORMS, TABI_GEM, TABI_NEED, adaOpen, adaWords, canSail, countOf, doorsOf, enterDoor, isLair, kaguyaNow, kimoPot, kimoQuiz, kimoStep, kimoTake, kimoToday,
   loseNest, nestFoe, quitNest, sail, startNest, tabiNow, takeBoon, BOON_IDS, type BoonId, type KimoQ,
 } from "@/lib/hyakki-dare";
 import { buzz, useSettings } from "@/lib/settings";
@@ -12,30 +12,9 @@ import { dayKey } from "@/lib/streak";
 import type { Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { GearTip } from "./Arms";
+import { Loot, Rules } from "./ChallengeMap";
 import { ItemIcon, Keep, ModeSwitch, Sheet } from "./parts";
 import { Portrait } from "./Scene";
-
-/** 最後に開いた挑戦（戦いから戻ったときに、同じ所を開いておく） */
-let opened = "";
-/** 挑戦の1行。押すと中身が開く。開くのは1つだけ */
-export function Folds({ items }: { items: { id: string; name: string; state: string; on?: boolean; body: () => React.ReactNode }[] }) {
-  const [id, setId] = useState(opened);
-  return (
-    <div className="hy-folds">
-      {items.map((x) => (
-        <section key={x.id} className={id === x.id ? "hy-fold-on" : ""}>
-          <h2>
-            <button aria-expanded={id === x.id} onClick={() => setId((opened = id === x.id ? "" : x.id))}>
-              <b className="hy-brush">{x.name}</b>
-              <small className={x.on ? "hy-sharp" : ""}>{x.state}</small>
-            </button>
-          </h2>
-          {id === x.id && <div className="hy-chal">{x.body()}</div>}
-        </section>
-      ))}
-    </div>
-  );
-}
 
 type Open = (v: string) => void;
 
@@ -45,29 +24,28 @@ export function KaguyaBox({ open }: { open: Open }) {
   const { k, lap, task } = kaguyaNow(s);
   return (
     <>
-      <p className="hy-src">かぐや姫が、求婚した5人に出した難題。条件のちがう5つの戦いを、順に越えていきます。『竹取物語』</p>
+      <p>かぐや姫が、求婚した5人に出した難題。順に越えていこう。『竹取物語』</p>
       <ol className="hy-tasks">
         {KAGUYA.map((t, n) => (
-          <li key={t.rule} className={n < k ? "hy-past" : n === k ? "hy-now" : ""}>
+          <li key={t.rule} className={n < k ? "hy-past" : n === k ? "hy-now" : ""} aria-label={`${t.text}${n < k ? "（越えた）" : ""}`}>
             <ItemIcon id={t.tr} dark={n > k && trLv(s, t.tr) === 0} />
-            <span>
-              <b>{t.text}</b>
-              <small>{t.who}の難題</small>
-            </span>
-            {n < k && <em>済</em>}
           </li>
         ))}
       </ol>
-      <p>
-        <b>
+      <div className="hy-task">
+        <small>
           {lap > 0 && `${lap + 1}巡目　`}
-          {k + 1}つ目「{task.text}」　相手は{foeInfo(task.foe).name}
-        </b>
-      </p>
+          {task.who}の難題　相手は{foeInfo(task.foe).name}
+        </small>
+        <b>{task.text}</b>
+      </div>
       <GearTip kind="kaguya" />
-      <p className="hy-src">
-        1戦10語。相手の体力は、持ち物の強さに合わせて決まります。越えるたびに霊玉{KAGUYA_GEM.one}個と、その難題の宝物が1段。5つすべて越えると、霊玉{KAGUYA_GEM.all}個と「不死の薬」。何度負けても失うものはありません。
-      </p>
+      <Loot>
+        霊玉{KAGUYA_GEM.one}と「{TREASURES[task.tr].name}」
+      </Loot>
+      <Rules>
+        <p>1戦10語。相手の体力は、持ち物の強さに合わせて決まります。5つすべて越えると、さらに霊玉{KAGUYA_GEM.all}個と「不死の薬」がもらえて、次の巡に入ります。何度負けても失うものはありません。</p>
+      </Rules>
       <ModeSwitch />
       <button className="hy-big" disabled={loading} onClick={() => open("kaguya")}>
         難題に挑む
@@ -87,19 +65,31 @@ export function TabiBox({ open }: { open: Open }) {
   const end = PORTS[PORTS.length - 1].at;
   return (
     <>
-      <p className="hy-src">紀貫之が土佐から都まで船で帰った旅をたどります。学習した日だけ、船が1日ぶん進みます。『土佐日記』</p>
-      <ol className="hy-tabi" aria-label={`${end}日の旅の${at}日目`}>
+      <p>紀貫之のように、土佐から都まで船で帰る旅。学習した日だけ船が進む。『土佐日記』</p>
+      <div className="hy-sea" role="img" aria-label={`${end}日の旅の${at}日目`}>
+        <i style={{ width: `${(at / end) * 100}%` }} />
         {PORTS.map((p) => (
-          <li key={p.name} className={`${at >= p.at ? "hy-past" : ""} ${p.name === port.name ? "hy-now" : ""}`}>
-            <i aria-hidden="true" />
-            <b>{p.name}</b>
-            <small>{p.name === port.name ? p.text : at >= p.at ? "" : `あと${p.at - at}日`}</small>
-          </li>
+          <b key={p.name} className={at >= p.at ? "hy-past" : ""} style={{ left: `${(p.at / end) * 100}%` }} />
         ))}
-      </ol>
+        {STORMS.map((n) => (
+          <em key={n} className={at >= n ? "hy-past" : ""} style={{ left: `${(n / end) * 100}%` }}>
+            嵐
+          </em>
+        ))}
+        <svg viewBox="-14 -14 148 114" style={{ left: `${(at / end) * 100}%` }} aria-hidden="true">
+          <path d="M0 72Q60 88 122 62Q116 94 96 96H28Q8 94 0 72ZM55 76V0H61V76Z" fill="#c98a5a" />
+          <path d="M26 6H92Q84 34 92 58H26Q34 34 26 6Z" fill="#fff" />
+        </svg>
+        <span>土佐</span>
+        <span>都</span>
+      </div>
+      <div className="hy-task">
+        <small>{port.name}</small>
+        <b>{port.text}</b>
+      </div>
       <p>
         <b>
-          {at === end ? "都に着いた。次は新しい旅" : `${at}日目　次の港は${ahead.name}`}
+          {at === end ? "都に着いた。次は新しい旅" : `${at}日目　次の${ahead.name}まであと${ahead.at - at}日`}
           {lap > 0 && at !== end && `（${lap + 1}回目の旅）`}
         </b>
       </p>
@@ -108,9 +98,12 @@ export function TabiBox({ open }: { open: Open }) {
       ))}
       {!went && storm && <GearTip kind="arashi" />}
       {!went && storm && <ModeSwitch />}
-      <p className="hy-src">
-        港に着くと宝物が1つと霊玉{TABI_GEM.port}個、都に着くとさらに{TABI_GEM.goal}個。途中に3回ある嵐の日は、海の妖怪を倒すと進めます（霊玉{TABI_GEM.storm}個）。休んだ日は船が止まるだけで、戻りません。本当の旅は55日ほどで、ここでは{end}日に縮めています。
-      </p>
+      <Loot>
+        港で宝物と霊玉{TABI_GEM.port}　都で霊玉{TABI_GEM.goal}
+      </Loot>
+      <Rules>
+        <p>1日に{TABI_NEED}語答えると、船を1日ぶん進められます。途中に3回ある嵐の日は、海の妖怪を倒すと進めます（霊玉{TABI_GEM.storm}個）。休んだ日は船が止まるだけで、戻りません。本当の旅は55日ほどで、ここでは{end}日に縮めています。</p>
+      </Rules>
       <button className="hy-big" disabled={loading || went || short > 0} onClick={() => (storm ? open("arashi") : setNotes(sail(today, todayAnswers)))}>
         {went ? "今日はもう進んだ" : short > 0 ? `あと${short}語答えると進める` : storm ? "嵐に立ち向かう" : `船を出す（${next}日目へ）`}
       </button>
@@ -126,16 +119,19 @@ export function AdaBox({ open }: { open: Open }) {
   const can = adaOpen(today);
   return (
     <>
-      <p className="hy-src">今週（月曜から）まちがえた語だけが集まった「仇」です。武器の強さは関係なく、1語正解するごとに体力が1減ります。土曜と日曜に、何度でも挑めます。</p>
+      <p>今週まちがえた語だけが集まった「仇」。土曜と日曜に、すべて討ち果たそう。</p>
       <p>
         <b>
           残り{left.length}語{done > 0 && `　討った${done}語`}
         </b>
       </p>
       {left.length > 0 && <WordList words={left} />}
-      <p className="hy-src">
-        討つたびに霊玉{ADA.word}個、残りをすべて討つと{ADA.gem}個（週に1回、{ADA.min}語以上のとき）。「まだ」の語は残り、次の戦いでまた出ます。
-      </p>
+      <Loot>
+        1語 霊玉{ADA.word}　すべて討つと霊玉{ADA.gem}
+      </Loot>
+      <Rules>
+        <p>月曜からまちがえた語が集まります。武器の強さは関係なく、1語正解するごとに体力が1減ります。「まだ」の語は残り、次の戦いでまた出ます。何度でも挑めます。すべて討ったごほうびは週に1回、{ADA.min}語以上のときです。</p>
+      </Rules>
       {can && left.length > 0 && <ModeSwitch />}
       <button className="hy-big" disabled={loading || !can || left.length === 0} onClick={() => open("ada")}>
         {left.length === 0 ? (got ? "今週の仇は討ち果たした" : "討つ語はない") : can ? `仇${Math.min(10, left.length)}語と戦う` : "土曜になると挑める"}
@@ -163,12 +159,15 @@ export function SoudoriBox({ open }: { open: Open }) {
   const done = s.sm === dayKey();
   return (
     <>
-      <p className="hy-src">意味が3つ以上ある語だけが5つ出ます。意味を全部言えた語だけが、相手の体力を1減らします。武器の強さは関係ありません。答え方は「タイプ」だけです。</p>
-      <p className="hy-src">
-        「まだ」の語は、最後にもう一度だけ答えられます。5語とも言えれば勝ち。その日の最初の勝ちで霊玉{SOUDORI.any}個、「まだ」を1回も出さなければ{SOUDORI.clean}個です。
-      </p>
+      <p>出るのは、意味が3つ以上ある語だけ。5語の意味を、ひとつ残らず言い当てよう。</p>
+      <Loot>
+        {done ? "今日は受け取り済み" : `霊玉${SOUDORI.any}　「まだ」なしなら霊玉${SOUDORI.clean}`}
+      </Loot>
+      <Rules>
+        <p>意味を全部言えた語だけが、相手の体力を1減らします。武器の強さは関係ありません。答え方は「タイプ」だけです。「まだ」の語は、最後にもう一度だけ答えられます。霊玉は1日1回です。</p>
+      </Rules>
       <button className="hy-big" disabled={loading} onClick={() => open("soudori")}>
-        {done ? "もう一度挑む（今日の霊玉は受け取り済み）" : "総取りに挑む"}
+        {done ? "もう一度挑む" : "総取りに挑む"}
       </button>
     </>
   );
@@ -180,12 +179,12 @@ export function KimoBox({ open }: { open: Open }) {
   const k = kimoToday(s, dayKey());
   return (
     <>
-      <p className="hy-src">
-        闇夜の肝試しで、兄たちが逃げ帰る中、道長だけが大極殿まで行き、柱をけずって持ち帰りました。『大鏡』
-      </p>
-      <p className="hy-src">
-        4つから意味を選びます。1語目で霊玉{KIMO.first}個、そのあと正解するごとに2倍。いつでも持ち帰れますが、まちがえるか{KIMO.sec}秒たつと全部なくなります。{KIMO.steps}語で最大{kimoPot(KIMO.steps)}個。1日1回です。
-      </p>
+      <p>闇夜の肝試し。兄たちは逃げ帰り、道長だけが大極殿の柱をけずって帰ってきた。『大鏡』</p>
+      <Steps k={k} />
+      <p>正解するごとに霊玉が2倍。まちがえると、全部なくなる。</p>
+      <Rules>
+        <p>4つから意味を選びます。いつでも持ち帰れますが、まちがえるか{KIMO.sec}秒たつと全部なくなります。{KIMO.steps}語で最大{kimoPot(KIMO.steps)}個。1日1回です。</p>
+      </Rules>
       <button className="hy-big" disabled={loading || k.end > 0} onClick={() => open("kimo")}>
         {k.end === 1 ? `今日は霊玉${kimoPot(k.n)}個を持ち帰った` : k.end === 2 ? "今日は逃げ帰った。また明日" : k.n > 0 ? `続きから（今、霊玉${kimoPot(k.n)}個）` : "闇の中へ進む"}
       </button>
@@ -200,15 +199,20 @@ export function NestBox({ open }: { open: Open }) {
   const on = run && !run.end;
   return (
     <>
-      <p className="hy-src">
-        入るたびに道が変わる、{NEST.floors}階の巣です。分かれ道で「戦う・宝・休む」を選び、札を集めながら奥へ進みます。札の力は、その回だけのものです。負けると灯が1つ消え、{NEST.lamps}つとも消えると終わりです。
-      </p>
-      <p className="hy-src">1戦は5語。相手の体力は、持ち物の強さに合わせて決まり、奥ほど札がないと苦しくなります。途中でやめても、続きから進めます。</p>
-      {s.su.best > 0 && (
-        <p>
-          <b>いちばん奥まで行ったのは{s.su.best}階</b>
-        </p>
-      )}
+      <p>入るたびに道が変わる迷宮。札を集めながら、いちばん奥の主をめざそう。</p>
+      <ol className="hy-floors" aria-label={`${NEST.floors}階のうち、最高は${s.su.best}階`}>
+        {Array.from({ length: NEST.floors }, (_, n) => (
+          <li key={n} className={`${n < s.su.best ? "hy-past" : ""} ${on && run.floor === n + 1 ? "hy-now" : ""}`}>
+            {isLair(n + 1) ? "主" : n + 1}
+          </li>
+        ))}
+      </ol>
+      <Loot>
+        1戦 霊玉{NEST.fight}〜{NEST.elite}　主は霊玉{NEST.mid}と{NEST.goal}
+      </Loot>
+      <Rules>
+        <p>分かれ道で「戦う・宝・休む」を選びます。札の力は、その回だけのものです。負けると灯が1つ消え、{NEST.lamps}つとも消えると終わりです。1戦は5語。相手の体力は持ち物の強さに合わせて決まり、奥ほど札がないと苦しくなります。途中でやめても、続きから進めます。</p>
+      </Rules>
       <button className="hy-big" disabled={loading} onClick={() => open("nest")}>
         {on ? `続きから（${run.floor}階）` : "巣に入る"}
       </button>
@@ -356,6 +360,18 @@ const nestLook = (s: ReturnType<typeof useHyakki>["s"]) => {
   return { id: f.id, name: `${s.su.run!.room === "boss" ? "巣の主・" : ""}${foeInfo(f.id).name}` };
 };
 
+/** 進んだ所と、そこで持ち帰れる霊玉 */
+function Steps({ k }: { k: { n: number; end: number } }) {
+  return (
+    <ol className="hy-steps" aria-label={`${KIMO.steps}語のうち${k.n}語正解`}>
+      {Array.from({ length: KIMO.steps }, (_, n) => (
+        <li key={n} className={n < k.n ? "hy-past" : n === k.n && !k.end ? "hy-now" : ""}>
+          {kimoPot(n + 1)}
+        </li>
+      ))}
+    </ol>
+  );
+}
 /** 道長の肝試しの画面 */
 export function KimoScreen({ onClose }: { onClose: () => void }) {
   const { s } = useHyakki();
@@ -409,13 +425,7 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="道長の肝試し" right={<b>霊玉 {gemsOf(s)}</b>} onClose={onClose}>
       <section className="hy-chal hy-kimo">
-        <ol className="hy-steps" aria-label={`${KIMO.steps}語のうち${k.n}語正解`}>
-          {Array.from({ length: KIMO.steps }, (_, n) => (
-            <li key={n} className={n < k.n ? "hy-past" : n === k.n && !k.end ? "hy-now" : ""}>
-              {kimoPot(n + 1)}
-            </li>
-          ))}
-        </ol>
+        <Steps k={k} />
         {q && (pick !== null || !k.end) ? (
           <>
             {pick === null && (

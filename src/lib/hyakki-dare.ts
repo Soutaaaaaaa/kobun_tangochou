@@ -60,7 +60,7 @@ export const PORTS: { at: number; name: string; text: string }[] = [
   { at: 30, name: "京", text: "荒れはてた家の小さな松を見て、帰らない娘を思った" },
 ];
 const GOAL = 30;
-const STORMS = [7, 13, 20];
+export const STORMS = [7, 13, 20];
 /** 今の場所（0〜30日目）・何回目の旅か・次に進む日が嵐か。都に着いたら、次は新しい旅 */
 export function tabiNow(s: HyakkiSave) {
   const at = s.tb.n === 0 ? 0 : ((s.tb.n - 1) % GOAL) + 1;
