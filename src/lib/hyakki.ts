@@ -46,10 +46,17 @@ function jutsuPick(seed: number, n: number): JutsuId[] {
 export const yokaiJutsu = (stage: number) => jutsuPick(stage, stage < 5 ? 0 : stage < 20 ? 1 : stage < 50 ? 2 : 3);
 /** 百物語は、11話から1つ・41話から2つ・71話から3つ */
 export const towerJutsu = (n: number) => jutsuPick(n + 2, n < 11 ? 0 : n < 41 ? 1 : n < 71 ? 2 : 3);
-/** 強敵は、2回目から1つ・4回目から2つ */
-export const bossJutsu = (id: BossId, beaten: number): JutsuId[] => ({ nue: ["bunshin", "mikiri"], shuten: ["noroi", "kekkai"], orochi: ["fuin", "saisei"] } as const)[id].slice(0, beaten < 1 ? 0 : beaten < 3 ? 1 : 2);
+/** 強敵は、2回目から1つ・4回目から2つ・7回目から3つ */
+export const bossJutsu = (id: BossId, beaten: number): JutsuId[] => ({ nue: ["narisumashi", "mikiri", "bunshin"], shuten: ["hitokuchi", "kekkai", "noroi"], orochi: ["oowaza", "saisei", "fuin"] } as const)[id].slice(0, beaten < 1 ? 0 : beaten < 3 ? 1 : beaten < 6 ? 2 : 3);
 /** 大妖怪は、倒した週のあとから1つ・3回倒すと2つ（体力が残るので、再生はない） */
-export const raidJutsu = (id: FoeId, lv: number): JutsuId[] => (id === "mukade" ? (["kekkai", "kakushi"] as const) : id === "dojoji" ? (["noroi", "kyusho"] as const) : (["bunshin", "mikiri"] as const)).slice(0, lv < 1 ? 0 : lv < 3 ? 1 : 2);
+export const raidJutsu = (id: FoeId, lv: number): JutsuId[] => (id === "mukade" ? (["teshita", "kakushi"] as const) : id === "dojoji" ? (["ikiryo", "noroi"] as const) : (["oowaza", "mikiri"] as const)).slice(0, lv < 1 ? 0 : lv < 3 ? 1 : 2);
+/** 「変身」のあとの姿 */
+export const turnInto = (id: FoeId): FoeId => {
+  const k = YOKAI.findIndex((y) => y.id === id);
+  return k < 0 ? id : YOKAI[(k + 2) % YOKAI.length].id;
+};
+/** 「変身」で姿を変えているか（体力が半分以下） */
+export const turned = (js: readonly JutsuId[], hp: number, max: number) => js.includes("henshin") && hp <= max / 2;
 /** その妖怪を倒した回数 */
 export const defeats = (stage: number, k: number) => Math.floor(stage / YOKAI.length) + (stage % YOKAI.length > k ? 1 : 0);
 
@@ -768,6 +775,8 @@ export function tally(s: HyakkiSave, today: string, add: Partial<Record<QuestId,
 }
 
 /* ---------- 九尾の狐の問い ---------- */
+/** 問いに使う意味を1つ選ぶ */
+const askMean = (w: Word) => shuffle(quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」")))[0];
 export type Riddle = { mean: string; words: Word[]; ok: number };
 /**
  * 意味を見せて、4つの語から選ばせる。ほかの3つは、クイズと同じ「まぎらわしい語」。
@@ -781,7 +790,7 @@ export function makeRiddle(book: BookId, progress: ProgressMap, deck: Word[], do
   // まちがえたことのある語ばかりにならないように、3回に1回はほかの覚えた語から
   const first = Math.random() < 0.67 ? hard : known;
   for (const w of [...first.slice(0, 12), ...known.slice(0, 12), ...shuffle(done.filter((x) => x.means.length > 0))]) {
-    const mean = shuffle(quizMeans(w, 99).map((m) => splitMean(m).text.replace(/《[^》]*》|（[^（）]*と読む[^（）]*）/g, "").trim()).filter((m) => m && !m.includes("「〜」")))[0];
+    const mean = askMean(w);
     if (!mean) continue;
     // 意味が当てはまる語は、選択肢にしない
     const others = distractors(w, "m2w").filter((x) => !judgeAnswer(mean, x.means).fresh.length);
@@ -790,6 +799,21 @@ export function makeRiddle(book: BookId, progress: ProgressMap, deck: Word[], do
     return { mean, words, ok: words.indexOf(w) };
   }
   return null;
+}
+
+/** なりすまし：覚えた語の意味が、本物か偽物か。ok は 0＝本物、1＝偽物 */
+export type Fake = { word: Word; mean: string; ok: 0 | 1; truth: string };
+export function makeFake(book: BookId, progress: ProgressMap, deck: Word[], done: Word[]): Fake | null {
+  const q = makeRiddle(book, progress, deck, done);
+  if (!q) return null;
+  const word = q.words[q.ok];
+  if (Math.random() < 0.5) return { word, mean: q.mean, ok: 0, truth: q.mean };
+  // まぎらわしい語の意味のうち、この語にも当てはまるものは使わない
+  for (const x of q.words) {
+    const mean = x === word ? null : askMean(x);
+    if (mean && !judgeAnswer(mean, word.means).fresh.length) return { word, mean, ok: 1, truth: q.mean };
+  }
+  return { word, mean: q.mean, ok: 0, truth: q.mean };
 }
 
 /* ---------- 戦う相手と、おすすめの装備 ---------- */
@@ -809,27 +833,55 @@ export function foeMul({ ids, fu }: Hold, foe: { id: FoeId; armor: boolean }, c:
 }
 /** 魔よけ（卯槌・「ず」の護符）を持っていれば、消せる妖術を除く */
 export const jutsuOn = ({ ids, fu }: Pick<Hold, "ids" | "fu">, js: readonly JutsuId[]) => (ids.includes("uzuchi") || fu === "nu" ? js.filter((id) => !JUTSU[id].calm) : [...js]);
-/** 妖術の今の様子：ward＝結界があと何回はね返すか、curse＝呪いがあと何回残るか */
-export type Spell = { ward: number; curse: number };
-export const spellOf = (js: readonly JutsuId[]): Spell => ({ ward: js.includes("kekkai") ? 2 : 0, curse: 0 });
+/**
+ * 妖術の今の様子：ward＝結界があと何回はね返すか、curse＝攻撃が半分になるのがあと何回か、imps＝手下の数、
+ * bite＝鬼の一口まであと何枚（金色の狐は、逃げるまで）、blow＝大技まであと何枚、ask＝なりすましの問いまであと何枚、lens＝その答えで決まる次の攻撃の倍率、ghost＝取り憑いた語の番号（0はなし）
+ */
+export type Spell = { ward: number; curse: number; imps: number; bite: number; blow: number; ask: number; lens: number; ghost: number };
+const BITE = 5;
+const BLOW = 3;
+const IMPS = 2;
+/** missed＝このあと出る語のうち、前にまちがえた語の番号（生霊は、いちばん先に出るものに取り憑く） */
+export const spellOf = (js: readonly JutsuId[], missed: number[] = []): Spell => ({
+  ward: js.includes("kekkai") ? 2 : 0, curse: 0, imps: js.includes("teshita") ? IMPS : 0, bite: js.includes("hitokuchi") ? BITE : 0, blow: js.includes("oowaza") ? BLOW : 0, ask: 1, lens: 1, ghost: js.includes("ikiryo") ? (missed[0] ?? 0) : 0,
+});
 /** 弱点・武器の強みが、いま使えるか（hits＝今の相手に、もう当てた数。combo＝今回を入れた連） */
 export const seesWeak = (js: readonly JutsuId[], hits: number) => !js.includes("kakushi") || hits >= 2;
 export const armsFree = (js: readonly JutsuId[], combo: number) => !js.includes("fuin") || combo >= 3;
-/** 妖術による攻撃の倍率 */
-export const jutsuMul = (js: readonly JutsuId[], sp: Spell, c: { hits: number; big: boolean; means: number }) =>
-  (js.includes("bunshin") && c.hits % 2 === 1 && !c.big ? 0.3 : 1) * (sp.curse > 0 ? 0.5 : 1) * (js.includes("kyusho") && c.means >= 3 ? 2 : 1);
-/** 1回の攻撃が、結界と見切りを通ってどれだけ入るか。art＝奥義を出しているか */
-export function through(js: readonly JutsuId[], sp: Spell, hit: { dmg: number; big: boolean }, max: number, art: boolean): { dmg: number; ward: number; stop: "" | "結界" | "見切り" } {
+/** 妖術による攻撃の倍率（n＝今の語の番号） */
+export const jutsuMul = (js: readonly JutsuId[], sp: Spell, c: { hits: number; big: boolean; means: number; n: number }) =>
+  (js.includes("bunshin") && c.hits % 2 === 1 && !c.big ? 0.3 : 1) * (sp.curse > 0 ? 0.5 : 1) * (js.includes("kyusho") && c.means >= 3 ? 2 : 1) * sp.lens * (sp.ghost === 0 ? 1 : sp.ghost === c.n ? 2 : 0.4);
+/** 1回の攻撃が、結界・手下・見切り・変身を通ってどれだけ入るか。art＝奥義を出しているか */
+export function through(js: readonly JutsuId[], sp: Spell, hit: { dmg: number; big: boolean }, foe: { hp: number; max: number }, art: boolean, n: number): { dmg: number; sp: Spell; stop: "" | "結界" | "手下" | "見切り" | "変身" } {
   const need = art ? 9 : hit.big ? 2 : 1;
+  const left: Spell = { ...sp, ward: Math.max(0, sp.ward - need), imps: Math.max(0, sp.imps - need), curse: Math.max(0, sp.curse - 1), lens: 1, ghost: sp.ghost === n ? 0 : sp.ghost };
   // はね返す回数を使いきった、その次の攻撃から入る（会心は、1回目ではね返されて結界が消える）
-  if (sp.ward > 0 && !art) return { dmg: 0, ward: Math.max(0, sp.ward - need), stop: "結界" };
-  const cap = Math.ceil(max / 3);
-  return js.includes("mikiri") && !art && hit.dmg > cap ? { dmg: cap, ward: 0, stop: "見切り" } : { dmg: hit.dmg, ward: 0, stop: "" };
+  if (!art && sp.ward > 0) return { dmg: 0, sp: left, stop: "結界" };
+  if (!art && sp.imps > 0) return { dmg: 0, sp: left, stop: "手下" };
+  const cap = Math.ceil(foe.max / 3);
+  if (js.includes("mikiri") && !art && hit.dmg > cap) return { dmg: cap, sp: left, stop: "見切り" };
+  const half = Math.floor(foe.max / 2);
+  if (js.includes("henshin") && foe.hp > foe.max / 2 && hit.dmg > foe.hp - half) return { dmg: foe.hp - half, sp: left, stop: "変身" };
+  return { dmg: hit.dmg, sp: left, stop: "" };
 }
+/** 「まだ」のあとの妖術の様子 */
+export const slipped = (js: readonly JutsuId[], sp: Spell): Spell => ({ ...sp, curse: js.includes("noroi") ? 2 : sp.curse, imps: js.includes("teshita") ? Math.min(IMPS, sp.imps + 1) : 0 });
+/** 1枚ごとに進む、敵の動き。bit＝連を食われた、smash＝大技をくらった、parry＝大技を寸前で止めた */
+export function omen(js: readonly JutsuId[], sp: Spell, strong: boolean): { sp: Spell; bit: boolean; smash: boolean; parry: boolean } {
+  const bit = js.includes("hitokuchi") && sp.bite <= 1;
+  const can = js.includes("oowaza");
+  const smash = can && !strong && sp.blow <= 1;
+  return {
+    sp: { ...sp, bite: bit ? BITE : Math.max(0, sp.bite - 1), blow: !can ? 0 : strong || smash ? BLOW : sp.blow - 1, curse: smash ? 2 : sp.curse, ask: Math.max(0, sp.ask - 1) },
+    bit, smash, parry: can && strong && sp.blow <= 1,
+  };
+}
+/** なりすましの問いのあと、次に問うまでの枚数 */
+export const ASK = 3;
 /** 倒しきれなかったあとに、再生でもどる体力（与えた傷の半分まで。弱い装備でも、いつかは倒せるように） */
 export const regrow = (js: readonly JutsuId[], hp: number, max: number, dmg: number) => (js.includes("saisei") && hp > 0 ? Math.min(max - hp, Math.round(max / 10), Math.floor(dmg / 2)) : 0);
 /** 前の相手から余ったダメージのうち、次の相手に入る分 */
-export const spill = (js: readonly JutsuId[], over: number, max: number) => (js.includes("kekkai") ? 0 : js.includes("mikiri") ? Math.min(over, Math.ceil(max / 3)) : over);
+export const spill = (js: readonly JutsuId[], over: number, max: number) => (["kekkai", "teshita", "henshin"].some((id) => js.includes(id as JutsuId)) ? 0 : js.includes("mikiri") ? Math.min(over, Math.ceil(max / 3)) : over);
 
 /** 「まだ」で切れたあとの連（飛梅の枝があれば半分、「る」の護符があれば2連まで残る）と、次の正解が数えはじめる連（大典太なら元に戻る） */
 export const missCombo = ({ tl, fu }: Hold, combo: number) => Math.max(tl.tobiume ? Math.floor(combo / 2) : 0, fu === "ru" ? Math.min(2, combo) : 0);
@@ -844,7 +896,8 @@ export type Target = { kind: FoeKind; id: FoeId; name: string; hp: number; max: 
   stage: number; rest: number; floor: number };
 export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
   const y = yokaiAt(s.stage);
-  const usual: Target = { kind: "", id: y.id, name: y.name, hp: Math.max(1, y.max - s.dmg), max: y.max, heal: 0, armor: false, boost: 1, size: HAND, js: yokaiJutsu(s.stage), stage: s.stage, rest: Math.max(1, y.max - s.dmg), floor: 0 };
+  const left = Math.max(1, y.max - s.dmg);
+  const usual: Target = { kind: "", id: turned(yokaiJutsu(s.stage), left, y.max) ? turnInto(y.id) : y.id, name: y.name, hp: left, max: y.max, heal: 0, armor: false, boost: 1, size: HAND, js: yokaiJutsu(s.stage), stage: s.stage, rest: left, floor: 0 };
   if (kind === "tower" && s.tower < TOWER_TOP) {
     const t = towerAt(s.tower + 1);
     return { ...usual, kind, id: t.id, name: `第${s.tower + 1}話 ${foeInfo(t.id).name}`, hp: t.max, max: t.max, armor: t.armor, js: towerJutsu(s.tower + 1), floor: s.tower + 1 };
@@ -869,7 +922,9 @@ function after(t: Target): Target {
   }
   const stage = t.kind ? t.stage : t.stage + 1;
   const y = yokaiAt(stage);
-  return { ...t, kind: "", id: y.id, hp: t.kind ? t.rest : y.max, max: y.max, heal: 0, armor: false, boost: 1, js: yokaiJutsu(stage), stage, floor: 0 };
+  const js = yokaiJutsu(stage);
+  const hp = t.kind ? t.rest : y.max;
+  return { ...t, kind: "", id: turned(js, hp, y.max) ? turnInto(y.id) : y.id, hp, max: y.max, heal: 0, armor: false, boost: 1, js, stage, floor: 0 };
 }
 
 /** 戦い方：power＝タイプ・一発勝負などの倍率、streak＝学習の連続日数 */
@@ -894,7 +949,9 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   let foe = first;
   let weak = isWeakTo(gear, foe.id);
   let js = jutsuOn(k, foe.js);
-  let sp = spellOf(js);
+  // 生霊は、このあと最初に出る苦手な語に取り憑くものとする（語の番号のかわりに、何枚目か＋1を使う）
+  const wf = (from: number) => Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k + 1).filter((n) => SAMPLE[(n - 1) % 10] === "w");
+  let sp = spellOf(js, wf(0));
   let [dmg, gem, combo, saved, guard, right, hits, ki, crits, slain, hp] = [0, k.gem, 0, 0, k.weapon.guard, 0, 0, 0, 0, 0, foe.hp];
   let [lastCrit, broke] = [false, foe.id === "kitsune"];
   // 宿した語は、1戦に1語出るものとする。相棒の技は、もう見つけたものだけ数える
@@ -921,8 +978,11 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
       }
       lastCrit = false;
       const heal = Math.min(foe.heal * (1 - k.ward), foe.max - hp);
-      const ghost = sp.ward > 0 ? 0 : haunt(k, atk, right, hp + heal);
-      if (js.includes("noroi")) sp = { ...sp, curse: 2 };
+      const ghost = sp.ward > 0 || sp.imps > 0 ? 0 : haunt(k, atk, right, hp + heal);
+      const om = omen(js, slipped(js, sp), false);
+      sp = om.sp;
+      if (om.bit) combo = saved = 0;
+      if (om.smash) ki = 0;
       hp += heal - ghost;
       dmg += ghost - heal;
       log?.push({ dmg: ghost, big: false, miss: true, back });
@@ -936,10 +996,14 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     const fast = i % 2 === 0;
     const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "", weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed };
     const angry = foe.armor && hp <= foe.max / 2;
-    const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(js, sp, { hits: hits - 1, big, means: at.means }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
-    const past = through(js, sp, raw, foe.max, !!art);
+    // なりすましの問いは、見抜けるものとする
+    if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: 2, ask: ASK };
+    const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
+    const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
     const hit = { ...raw, dmg: past.dmg };
-    sp = { ward: past.ward, curse: Math.max(0, sp.curse - 1) };
+    const om = omen(js, past.sp, hit.big || !!art);
+    sp = om.sp;
+    const whole = !turned(js, hp, foe.max);
     const pair = duoNow(k, at);
     if (pair) {
       duo = true;
@@ -960,15 +1024,23 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
       weak = isWeakTo(gear, foe.id);
       broke = foe.id === "kitsune";
       js = jutsuOn(k, foe.js);
-      sp = spellOf(js);
+      sp = spellOf(js, back ? [] : wf(i + 1));
       hp = Math.max(1, foe.hp - spill(js, -hp, foe.max));
+    } else {
+      if (whole && turned(js, hp, foe.max)) {
+        foe = { ...foe, id: turnInto(foe.id) };
+        weak = isWeakTo(gear, foe.id);
+        broke = foe.id === "kitsune";
+      }
+      if (om.bit) combo = saved = 0;
+      if (om.smash) ki = -1;
     }
     if (hit.crit && k.ids.includes("kogarasu")) gem++;
     gem += art?.gem ?? 0;
     if (art && art.left < TO_END && !(art.crit > 1 && !hit.big)) art = art.left > 1 ? { ...art, left: art.left - 1 } : null;
     if (hit.crit) crits++;
     lastCrit = hit.crit;
-    ki = Math.min(KI, ki + (k.ids.includes("futsu") ? 2 : 1));
+    ki = Math.min(KI, Math.max(0, ki) + (ki < 0 ? 0 : k.ids.includes("futsu") ? 2 : 1));
   };
   for (let i = 0; i < first.size; i++) play(i, i, first.size - 1 - i, false);
   combo = saved = 0;

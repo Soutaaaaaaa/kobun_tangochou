@@ -40,9 +40,9 @@ export const TRICK: Record<YokaiId, { name: string; text: string }> = {
 export const WIND = { sec: 5, rate: 0.6 };
 
 /* ---------- 妖術：進むほど妖怪が身につける。攻撃の数字を上げるだけでは破れない ---------- */
-export type JutsuId = "kekkai" | "mikiri" | "saisei" | "bunshin" | "noroi" | "fuin" | "kakushi" | "kyusho";
+export type JutsuId = "kekkai" | "mikiri" | "saisei" | "bunshin" | "noroi" | "fuin" | "kakushi" | "kyusho" | "teshita" | "henshin" | "hitokuchi" | "narisumashi" | "ikiryo" | "oowaza";
 /** hard＝倒すまでの枚数が増えるもの（1体に1つまで）、calm＝魔よけ（卯槌・「ず」の護符）で消せるもの */
-export const JUTSU: Record<JutsuId, { name: string; text: string; hard?: true; calm?: true }> = {
+export const JUTSU: Record<JutsuId, { name: string; text: string; src?: string; hard?: true; calm?: true }> = {
   kekkai: { name: "結界", text: "攻撃を2回はね返す。会心は2回分。奥義なら1回で破れる", hard: true },
   mikiri: { name: "見切り", text: "1回の攻撃で減る体力は、3分の1まで。奥義は見切れない", hard: true },
   saisei: { name: "再生", text: "倒しきれないと、そのたびに体力が1割（与えたダメージの半分まで）もどる", hard: true },
@@ -51,10 +51,19 @@ export const JUTSU: Record<JutsuId, { name: string; text: string; hard?: true; c
   fuin: { name: "武器封じ", text: "3連するまで、武器の強みが効かない", calm: true },
   kakushi: { name: "弱点かくし", text: "2回当てるまで、弱点が効かない", calm: true },
   kyusho: { name: "急所", text: "意味が3つ以上ある語に正解すると、攻撃が2倍" },
+  teshita: { name: "手下", text: "手下2体を倒すまで、本体に当たらない。会心で2体、奥義なら全部倒せる。「まだ」で1体もどる", hard: true },
+  henshin: { name: "変身", text: "体力が半分になると必ず踏みとどまり、別の妖怪の姿になる。弱点としかけも変わる", hard: true },
+  hitokuchi: { name: "鬼の一口", text: "5枚のうちに倒さないと、連をまるごと食われる", src: "『伊勢物語』の芥川で、女を「一口に食ひてけり」という鬼から" },
+  narisumashi: { name: "なりすまし", text: "ときどき、覚えた語の意味が本物か偽物かを問う。見抜くと次の攻撃が2倍、まちがえると半分" },
+  ikiryo: { name: "生霊", text: "前にまちがえた語が取り憑き、攻撃が4割になる。その語に正解すると離れて、攻撃が2倍", src: "『源氏物語』で葵の上に取り憑いた、六条御息所から" },
+  oowaza: { name: "大技", text: "3枚後に攻撃してくる。くらうと気がなくなり、次の2回の攻撃が半分。会心か奥義で止められる" },
 };
 export const JUTSU_IDS = Object.keys(JUTSU) as JutsuId[];
 /** 妖術1つにつき、倒したときに増える霊玉 */
 export const JUTSU_GEM = 10;
+
+/** 金色の狐：いつもの妖怪を倒したあと、まれに出る。装備の強さに関係なく、3回当てれば（会心は2回分）つかまえられる */
+export const GOLD = { rate: 0.05, hp: 3, turns: 4, gem: 150 };
 
 /* ---------- 奥義：正解5回で気がたまり、好きなときに出せる ---------- */
 export const KI = 5;

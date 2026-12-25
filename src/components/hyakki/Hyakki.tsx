@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, GOLD, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
@@ -119,8 +119,10 @@ function Home({ open }: { open: (v: string) => void }) {
   const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
   const { s } = useHyakki();
   const fight = useFight();
-  const y = yokaiAt(s.stage);
-  const left = Math.max(1, y.max - s.dmg);
+  const y0 = yokaiAt(s.stage);
+  const left = Math.max(1, y0.max - s.dmg);
+  // 変身しているときは、その姿としかけを見せる
+  const y = { ...y0, id: turned(yokaiJutsu(s.stage), left, y0.max) ? (turnInto(y0.id) as typeof y0.id) : y0.id };
   const weak = useMemo(() => headwords(currentBook).filter((x) => (hyakkiType ? typable(x) : x.means.length > 0) && progress.get(x.n)?.is_weak).length, [currentBook, hyakkiType, progress]);
   const streak = days ? computeStreak(days).current : 0;
   const goal = prefs?.daily_goal ?? 0;
@@ -429,12 +431,12 @@ function Zukan({ onClose }: { onClose: () => void }) {
     <Sheet title="図鑑" right={<b>退治 {s.stage}</b>} onClose={onClose}>
       <section className="hy-tier">
         <h3>妖術</h3>
-        <p className="hy-src">いつもの妖怪は2周目から、百物語は11話から、強敵と大妖怪は一度倒すと使ってきます。いつもの妖怪は、妖術1つにつき、倒したときの霊玉が{JUTSU_GEM}個増えます。</p>
+        <p className="hy-src">いつもの妖怪は2周目から、百物語は11話から、強敵と大妖怪は一度倒すと使ってきます。いつもの妖怪は、妖術1つにつき、倒したときの霊玉が{JUTSU_GEM}個増えます。いつもの妖怪を倒すと、まれに金色の狐が出ます。{GOLD.turns}枚のうちに{GOLD.hp}回当てれば（会心は2回分）、霊玉{GOLD.gem}個。</p>
         <dl className="hy-spells">
           {JUTSU_IDS.map((j) => (
             <div key={j}>
               <dt>{JUTSU[j].name}</dt>
-              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}</dd>
+              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}{JUTSU[j].src && <small>{JUTSU[j].src}</small>}</dd>
             </div>
           ))}
         </dl>

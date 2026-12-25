@@ -372,7 +372,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-range button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffd9a0; }
 
 /* 小さい画面や大きい文字のトップ：大事なボタンが下に切れないように、説明を減らす */
-@container (max-height: 640px) {
+@container (max-height: 700px) {
   .hy-foenote .hy-trick, .hy-ui > .hy-foot > .hy-rank:not(.hy-result *) { display: none; }
   .hy-foot h1 { font-size: 40px; }
   .hy-foot { padding-top: 28px; }
@@ -422,7 +422,12 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 /* 妖術 */
 .hy-notes .hy-spell { background: #6b2fb5; color: #fff; }
 .hy-foenote .hy-jutsu { margin-right: 8px; color: #d9b8ff; }
-.hy-spells { display: grid; gap: 6px; margin: 10px 0 14px; font-size: 14px; line-height: 1.5; } .hy-spells div { display: grid; grid-template-columns: 6.2em 1fr; } .hy-spells dt { font-weight: 700; color: #d9b8ff; }
+.hy-spells { display: grid; gap: 6px; margin: 10px 0 14px; font-size: 14px; line-height: 1.5; } .hy-spells div { display: grid; grid-template-columns: 6.2em 1fr; } .hy-spells small { display: block; font-size: 12px; color: #cbbfd9; } .hy-spells dt { font-weight: 700; color: #d9b8ff; }
+.hy-imp { position: absolute; left: 7%; top: 30%; z-index: 2; width: 74px; height: 74px; border-radius: 50%; border: 2px solid #d9b8ff; pointer-events: none; animation: hy-imp 2.4s ease-in-out infinite alternate; }
+.hy-imp-r { left: auto; right: 7%; animation-delay: -1.2s; }
+@keyframes hy-imp { to { translate: 0 -10px; } }
+@media (prefers-reduced-motion: reduce) { .hy-imp { animation: none; } }
+.hy-kin { filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.15); }
 .hy-kekkai { position: absolute; left: 50%; z-index: 2; width: min(300px, 76vw); aspect-ratio: 1; border-radius: 50%; border: 3px solid rgb(200 160 255 / .75); background: radial-gradient(circle, transparent 55%, rgb(160 100 255 / .3)); translate: -50% -50%; pointer-events: none; }
 
 /* 物語のおみくじ */

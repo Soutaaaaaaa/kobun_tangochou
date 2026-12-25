@@ -677,7 +677,8 @@ const ONLY: Record<string, Record<string, string>> = {
  * - already: 答え済みの意味にだけ当たったかけらがある
  * - wrong: どの意味にも当たらなかったかけら
  *
- * 疑問と反語の両方がある語では、「どうして」は疑問、「反語」「どうして反語」「どうして〜か、いや〜ない」は反語とする。
+ * 疑問と反語の両方がある語では、「どうして」で、同じ「どうして」の反語もまとめて正解にする（「反語」と書かせない）。
+ * 「反語」「どうして反語」「どうして〜か、いや〜ない」は反語だけに当てる。
  * 「どうして」と「どのように」のように、疑問の言葉の種類がちがうものは当たりにしない（askScore）
  */
 export function judgeAnswer(
@@ -707,7 +708,9 @@ export function judgeAnswer(
   const pick = (s: string, taken: ReadonlySet<number>): number => {
     const q = readSaid(s);
     const sc = (m: string) => Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0);
-    const i = best(sc, (k) => !taken.has(k));
+    let i = best(sc, (k) => !taken.has(k));
+    // 疑問の意味にはない言葉（いかが＝どうして）なら、反語の意味に当てる
+    if (i < 0 && pair && q.asks.length) i = best((m) => askScore(s, m, q, false), (k) => !taken.has(k) && kinds[k] === "反語");
     if (i < 0 || !some || !taken.size) return i;
     // もう答えた疑問の意味をもう一度打っただけなら、ほかの意味とはみなさない
     const j = best(sc, () => true);
@@ -742,7 +745,7 @@ export function judgeAnswer(
   for (const p of whole || (pieces.length < 2 && !some) ? [input] : pieces) {
     const i = pick(p, got);
     if (i >= 0) {
-      const hits = means.map((_, k) => k).filter((k) => k === i || (!got.has(k) && sameWord(p, means[i], means[k])));
+      const hits = means.map((_, k) => k).filter((k) => k === i || (!got.has(k) && (sameWord(p, means[i], means[k]) || (pair && kinds[k] === "反語" && kinds[i] === "疑問" && askScore(p, means[k], readSaid(p), false) >= threshold - 1e-9))));
       for (const k of hits) {
         got.add(k);
         fresh.push(k);
@@ -758,7 +761,7 @@ export function judgeAnswer(
   return { fresh, already, wrong };
 }
 
-/** まだ答えていない反語の意味が残っているか（「反語」と打てばよいことを知らせるため） */
+/** まだ答えていない反語の意味が残っているか（残っていることを知らせるため） */
 export const hangoLeft = (means: string[], answered: ReadonlySet<number>) => means.some((m, i) => !answered.has(i) && meanAsk(m).kind === "反語" && meanAsk(m).named);
 
 /** 調べる用：候補とその使い方 */

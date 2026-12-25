@@ -358,7 +358,7 @@ function Game({
     const { fresh, already, wrong } = judgeAnswer(input, w.means, found);
     if (!fresh.length) {
       if (already && !wrong.length) {
-        flash(hangoLeft(w.means, found) ? "もう答えた意味。反語は「反語」と打つ" : "もう答えた意味です", false);
+        flash(hangoLeft(w.means, found) ? "もう答えた意味。反語の意味が残っています" : "もう答えた意味です", false);
         return;
       }
       miss(input.trim());
@@ -476,7 +476,7 @@ function Game({
           )}
         </div>
         <p className="-mt-1 rounded-lg bg-ai-soft px-3 py-1.5 text-center text-xs text-ai">
-          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。反語は「<b>反語</b>」と打つだけでもOK
+          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。「<b>どうして</b>」と答えれば、同じ「どうして」の反語も正解になります
         </p>
         <p className="text-center text-[13px] text-muted">
           意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！

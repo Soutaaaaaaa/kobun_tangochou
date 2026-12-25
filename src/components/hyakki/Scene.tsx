@@ -19,9 +19,9 @@ const back = html(DEFS + SKY);
 const front = html(CITY);
 
 /** 都の夕暮れと妖怪。poseKey が変わるたびに pose の動きをする */
-export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage = false }: { yokai: FoeId; pose?: Pose; poseKey?: number; rage?: boolean }) {
+export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage = false, gold = false }: { yokai: FoeId; pose?: Pose; poseKey?: number; rage?: boolean; gold?: boolean }) {
   return (
-    <svg className={`hy-scene ${rage ? "hy-rage" : ""}`} viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <svg className={`hy-scene ${rage ? "hy-rage" : ""} ${gold ? "hy-kin" : ""}`} viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <g dangerouslySetInnerHTML={back} />
       {/* 動きをやり直すために、奇数回と偶数回で同じ動きの別名を使う（絵を作り直さない） */}
       <g className={`hy-boss ${pose ? `hy-${pose}${pose === "gone" ? "" : poseKey % 2}` : ""}`}>

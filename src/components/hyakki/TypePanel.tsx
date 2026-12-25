@@ -137,7 +137,7 @@ export default function TypePanel({
   const submit = (text: string) => {
     if (!live || !w || !normalize(text)) return;
     const { fresh: hit, already, wrong } = judgeAnswer(text, w.means, st.found);
-    if (!hit.length && already && !wrong.length) return say(hangoLeft(w.means, st.found) ? "もう答えた意味。反語は「反語」と打つ" : "もう答えた意味", false);
+    if (!hit.length && already && !wrong.length) return say(hangoLeft(w.means, st.found) ? "もう答えた意味。反語の意味が残っている" : "もう答えた意味", false);
     const found = new Set([...st.found, ...hit]);
     const lost = wrong.length || !hit.length ? PENALTY : 0;
     if (found.size >= w.means.length) {
