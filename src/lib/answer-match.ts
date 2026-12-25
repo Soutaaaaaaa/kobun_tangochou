@@ -404,7 +404,9 @@ export function inputSynonyms(input: string): string[] {
   const a = normalize(input);
   const hit = INPUT_CACHE.get(a);
   if (hit) return hit;
-  const out = [a, ...toKana(a)].flatMap((x) => synonymsOf(x).whole);
+  // 「命令」だけでも「命令する」と同じにみる
+  const forms = /^[一-龠]{2,3}$/.test(a) ? [a, `${a}する`] : [a];
+  const out = [...forms, ...toKana(a)].flatMap((x) => synonymsOf(x).whole);
   if (INPUT_CACHE.size > 500) INPUT_CACHE.clear();
   INPUT_CACHE.set(a, out);
   return out;
