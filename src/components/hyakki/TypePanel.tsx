@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
-import { hangoLeft, judgeAnswer, normalize } from "@/lib/answer-match";
+import { judgeAnswer, normalize } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { WIND } from "@/lib/hyakki-data";
 import { useSettings } from "@/lib/settings";
@@ -136,8 +136,8 @@ export default function TypePanel({
   const say = (text: string, good: boolean) => setNote({ text, good, id: Date.now() });
   const submit = (text: string) => {
     if (!live || !w || !normalize(text)) return;
-    const { fresh: hit, already, wrong } = judgeAnswer(text, w.means, st.found);
-    if (!hit.length && already && !wrong.length) return say(hangoLeft(w.means, st.found) ? "もう答えた意味。反語の意味が残っている" : "もう答えた意味", false);
+    const { fresh: hit, already, wrong, half } = judgeAnswer(text, w.means, st.found);
+    if (!hit.length && !wrong.length && (already || half)) return say(half ? "反語なら「〜ない」まで答える" : "もう答えた意味", false);
     const found = new Set([...st.found, ...hit]);
     const lost = wrong.length || !hit.length ? PENALTY : 0;
     if (found.size >= w.means.length) {

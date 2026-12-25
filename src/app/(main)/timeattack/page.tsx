@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { hangoLeft, judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
+import { judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -355,10 +355,10 @@ function Game({
   const submit = (input: string) => {
     // 記号だけ（「、」など）は答えとして数えない
     if (exploded || ended.current || !normalize(input)) return;
-    const { fresh, already, wrong } = judgeAnswer(input, w.means, found);
+    const { fresh, already, wrong, half } = judgeAnswer(input, w.means, found);
     if (!fresh.length) {
-      if (already && !wrong.length) {
-        flash(hangoLeft(w.means, found) ? "もう答えた意味。反語の意味が残っています" : "もう答えた意味です", false);
+      if ((already || half) && !wrong.length) {
+        flash(half ? "反語なら「〜ない」まで答えてください" : "もう答えた意味です", false);
         return;
       }
       miss(input.trim());
@@ -476,7 +476,7 @@ function Game({
           )}
         </div>
         <p className="-mt-1 rounded-lg bg-ai-soft px-3 py-1.5 text-center text-xs text-ai">
-          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。「<b>どうして</b>」と答えれば、同じ「どうして」の反語も正解になります
+          「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。反語は「<b>いや〜ない</b>」や「<b>〜ない</b>」だけでもOK
         </p>
         <p className="text-center text-[13px] text-muted">
           意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！
