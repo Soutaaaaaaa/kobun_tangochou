@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
   advise, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
@@ -64,6 +64,7 @@ export function GearTip({ kind = "", trick }: { kind?: FoeKind; trick?: string }
   const better = !!best && (best.dmg > now.dmg * 1.05 || (!!kind && best.slain > 0 && !now.slain));
   const gear = s.auto && best ? best.gear : s;
   const on = isWeakTo(gear, foe.id);
+  const kit = loadout({ ...s, ...gear });
   const dmg = s.auto && best ? best.dmg : now.dmg;
   return (
     <p className="hy-foenote">
@@ -90,7 +91,7 @@ export function GearTip({ kind = "", trick }: { kind?: FoeKind; trick?: string }
       {foe.js.map((j) => (
         <span key={j}>
           <b className="hy-jutsu">{JUTSU[j].name}</b>
-          {JUTSU[j].text}
+          {readyFor(kit, foe.js, j) ? <span className="hy-sharp">今の装備で防げる</span> : JUTSU[j].text}
         </span>
       ))}
     </p>
@@ -222,6 +223,19 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             </span>
             <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : now.slain ? "倒しきれそう" : foe.kind === "raid" ? "傷は1週間残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
           </p>
+          {foe.js.length > 0 && (
+            <p className="hy-foils">
+              {foe.js.map((j) => {
+                const ok = readyFor(kit, foe.js, j);
+                return (
+                  <span key={j} className={ok ? "hy-ready" : ""}>
+                    {JUTSU[j].name}
+                    {ok && <small>防げる</small>}
+                  </span>
+                );
+              })}
+            </p>
+          )}
           {kit.met && kit.duo && (
             <p>
               <b className="hy-sharp">
@@ -352,6 +366,15 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
   );
 }
 
+/** 選んでいる相手の妖術に効く物か（得になる「急所」は数えない） */
+const foils = (foe: Ctx["foe"], id: ItemId) => foe.js.some((j) => breakers(j).includes(id));
+const Foils = ({ foe, id }: { foe: Ctx["foe"]; id: ItemId }) =>
+  foe.js.filter((j) => breakers(j).includes(id)).map((j) => (
+    <em key={j} className="hy-foil">
+      {foe.name}の「{JUTSU[j].name}」を防ぐ
+    </em>
+  ));
+
 const BENTS = Object.keys(STYLES) as Bent[];
 const bentOf = (id: WeaponId) => BENTS.find((b) => STYLES[b].ids.includes(id));
 /** その武器を、1本目か2本目に入れたときの装備 */
@@ -384,7 +407,7 @@ function Weapons({ now, s, foe, st, onPick }: Ctx & { onPick: (id: WeaponId) => 
       <p className="hy-src">{only === "weak" ? `${foe.name}に攻撃${WEAK_MUL}倍` : only ? STYLES[only].text : "▲▼は、今の装備と替えたときの1戦のダメージの増減"}</p>
       <ul className="hy-shelf">
         {show.map((id) => (
-          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />} name={WEAPONS[id].name} e={gistOf(s, id)} tag={s.eq === id ? "1本目" : s.eq2 === id ? "2本目" : ""} weak={good(id)} gain={!onNow(id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
+          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />} name={WEAPONS[id].name} e={gistOf(s, id)} tag={s.eq === id ? "1本目" : s.eq2 === id ? "2本目" : ""} weak={good(id)} foil={foils(foe, id)} gain={!onNow(id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
         {!only &&
           yet.map((id) => (
@@ -437,6 +460,7 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
       </p>
       <p className="hy-badges">
         {weak && <em>{foe.name}の弱点　攻撃{WEAK_MUL}倍</em>}
+        <Foils foe={foe} id={id} />
         {bent && (
           <span>
             <Mark bent={bent} />
@@ -543,7 +567,7 @@ function Treasures({ now, s, foe, st, onPick }: Ctx & { onPick: (id: TreasureId)
       <p className="hy-src">2つまで身につけられます。▲▼は、今の装備と替えたときの1戦のダメージの増減</p>
       <ul className="hy-shelf">
         {ts.map((id) => (
-          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} />} name={nameOf(id)} e={gistOf(s, id)} tag={worn(s, id) ? "装備中" : ""} gain={!worn(s, id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
+          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} />} name={nameOf(id)} e={gistOf(s, id)} tag={worn(s, id) ? "装備中" : ""} foil={foils(foe, id)} gain={!worn(s, id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
       </ul>
       {ts.length === 0 && <p className="hy-none">宝物は、おみくじで手に入ります。2つまで身につけられます。</p>}
@@ -572,6 +596,9 @@ function TreasureCard({ id, now, s, foe, st, onShut }: Ctx & { id: TreasureId; o
       <Hero e={gistOf(s, id)} />
       <p>
         <b>{trText(s, id)}</b>
+      </p>
+      <p className="hy-badges">
+        <Foils foe={foe} id={id} />
       </p>
       <dl className="hy-spec">
         <div>

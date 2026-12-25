@@ -2,8 +2,9 @@
 
 import type { Bent, Blow, Look } from "@/lib/hyakki";
 
-/** 武器の得意の印（5種類）。装備を選ぶ画面だけで使う */
+/** 武器の得意の印（6種類）。装備を選ぶ画面だけで使う */
 const MARKS: Record<Bent, string> = {
+  spell: "M7 2h10v20H7zM10 7h4M12 7v9M10 12h4",
   hit: "M13 2 5 13h6l-1 9 9-12h-6z",
   grow: "M4 20v-5M10 20V11M16 20V7M22 20V3",
   word: "M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14",

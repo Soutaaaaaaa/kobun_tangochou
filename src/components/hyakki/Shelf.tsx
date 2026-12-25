@@ -3,15 +3,15 @@
 import type { ReactNode } from "react";
 import type { Gist } from "@/lib/hyakki-gist";
 
-/** 棚の1つ分：絵・名前・どれだけ効くか・いつ効くか・今の装備との差 */
-export function Cell({ icon, name, e, gain, tag, weak, off, onPick }: { icon: ReactNode; name: string; e?: Gist; gain?: ReactNode; tag?: string; weak?: boolean; off?: boolean; onPick: () => void }) {
+/** 棚の1つ分：絵・名前・どれだけ効くか・いつ効くか・今の装備との差。foil＝相手の妖術に効く物 */
+export function Cell({ icon, name, e, gain, tag, weak, foil, off, onPick }: { icon: ReactNode; name: string; e?: Gist; gain?: ReactNode; tag?: string; weak?: boolean; foil?: boolean; off?: boolean; onPick: () => void }) {
   return (
     <li>
       <button className={`hy-cell ${tag ? "hy-cell-on" : ""} ${off ? "hy-cell-off" : ""}`} onClick={onPick}>
         <span className="hy-cell-top">
           {icon}
           {tag && <b>{tag}</b>}
-          {weak && <em>弱点</em>}
+          {weak ? <em>弱点</em> : foil && <em className="hy-foil">対策</em>}
         </span>
         <span className="hy-brush">{name}</span>
         {e && (

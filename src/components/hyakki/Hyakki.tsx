@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, GOLD, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, GOLD, breakers, itemOf, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNow } from "@/lib/hyakki-dare";
 import { useFight } from "@/lib/hyakki-fight";
@@ -464,7 +464,7 @@ function Zukan({ onClose }: { onClose: () => void }) {
           {JUTSU_IDS.map((j) => (
             <div key={j}>
               <dt>{JUTSU[j].name}</dt>
-              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}{JUTSU[j].src && <small>{JUTSU[j].src}</small>}</dd>
+              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}{JUTSU[j].src && <small>{JUTSU[j].src}</small>}{breakers(j).length > 0 && <small>効く物　{breakers(j).map((id) => itemOf(id).name).join("・")}</small>}</dd>
             </div>
           ))}
         </dl>

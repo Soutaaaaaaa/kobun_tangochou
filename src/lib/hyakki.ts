@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
 import { judgeAnswer } from "./answer-match";
-import { CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
+import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
@@ -101,37 +101,50 @@ export type Weapon = {
 const base = { every: 3, crit: 2, back: 1.5, guard: 0, first: 0 };
 export const WEAPONS: Record<WeaponId, Weapon> = {
   yumi: { ...base, id: "yumi", luck: "小吉", bow: true, name: "桃の弓", yomi: "もものゆみ", atk: 10, kata: "くせなし", power: "3連ごとに会心", src: "大晦日の宮中行事「追儺」で、鬼を追いはらうのに使った弓", color: "#ff8ea6" },
-  higekiri: { ...base, id: "higekiri", luck: "吉", name: "髭切", yomi: "ひげきり", atk: 12, every: 2, kata: "会心", power: "2連ごとに会心", src: "渡辺綱が鬼の腕を斬った源氏の刀。『平家物語』剣巻", color: "#ff2f4e" },
-  kogitsune: { ...base, id: "kogitsune", luck: "吉", name: "小狐丸", yomi: "こぎつねまる", atk: 14, back: 2, kata: "奪い返し", power: "「まだ」の語を奪い返すと2倍", src: "刀鍛冶の三条宗近が、稲荷の狐に手伝ってもらって打った刀。能『小鍛冶』", color: "#ff9a5c" },
+  higekiri: { ...base, id: "higekiri", luck: "吉", name: "髭切", yomi: "ひげきり", atk: 12, every: 2, kata: "会心", power: "2連ごとに会心。妖怪に「変身」で踏みとどまらせない", src: "渡辺綱が、美女に化けた鬼の腕を斬った源氏の刀。『平家物語』剣巻", color: "#ff2f4e" },
+  kogitsune: { ...base, id: "kogitsune", luck: "吉", name: "小狐丸", yomi: "こぎつねまる", atk: 15, back: 2, every: 2, kata: "奪い返し", power: "「まだ」の語を奪い返すと2倍。2連ごとに会心。化かし合いに強く、分身が効かない", src: "刀鍛冶の三条宗近が、稲荷の狐に手伝ってもらって打った刀。能『小鍛冶』", color: "#ff9a5c" },
   onimaru: { ...base, id: "onimaru", luck: "大吉", name: "鬼丸", yomi: "おにまる", atk: 16, crit: 2.5, kata: "苦手つぶし", power: "苦手の語は必ず会心。会心が2.5倍", src: "北条時政の夢に出て苦しめた小鬼を斬った刀。『太平記』", color: "#b79cf0" },
   kogarasu: { ...base, id: "kogarasu", luck: "大吉", name: "小烏丸", yomi: "こがらすまる", atk: 18, every: 2, kata: "霊玉", power: "2連ごとに会心。会心のたびに霊玉を1つ拾う", src: "大きな烏が運んできたと伝わる、平家の宝の刀", color: "#8fa2d8" },
   shishio: { ...base, id: "shishio", luck: "大吉", name: "獅子王", yomi: "ししおう", atk: 17, every: 2, kata: "大物", power: "強敵・大妖怪・百物語の相手に1.5倍。2連ごとに会心", src: "鵺を退治した源頼政が、ほうびにもらった刀。『平家物語』", color: "#ffc94d" },
-  hizamaru: { ...base, id: "hizamaru", luck: "吉", name: "膝丸", yomi: "ひざまる", atk: 15, guard: 2, kata: "守り", power: "「まだ」でも2回は連が切れない", src: "土蜘蛛を斬って「蜘蛛切」とよばれた源氏の刀。『平家物語』剣巻", color: "#46d8d0" },
-  dojigiri: { ...base, id: "dojigiri", luck: "超大吉", name: "童子切", yomi: "どうじぎり", atk: 20, crit: 3, kata: "一撃", power: "会心が3倍", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
+  hizamaru: { ...base, id: "hizamaru", luck: "吉", name: "膝丸", yomi: "ひざまる", atk: 16, every: 2, guard: 2, kata: "守り", power: "「まだ」でも2回は連が切れない。2連ごとに会心", src: "土蜘蛛を斬って「蜘蛛切」とよばれた源氏の刀。『平家物語』剣巻", color: "#46d8d0" },
+  dojigiri: { ...base, id: "dojigiri", luck: "超大吉", name: "童子切", yomi: "どうじぎり", atk: 22, every: 2, crit: 3, kata: "一撃", power: "2連ごとに会心で、会心が3倍。「鬼の一口」に連を食われない", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
   kusanagi: { ...base, id: "kusanagi", luck: "超大吉", name: "草薙剣", yomi: "くさなぎのつるぎ", atk: 24, every: 2, kata: "連", power: "1連ごとに攻撃+6%（10連まで）。2連ごとに会心", src: "ヤマタノオロチの尾から出た剣。三種の神器の一つ。『古事記』", color: "#8fe0b8" },
   // ここから下は、おみくじでしか出ない
-  uzuchi: { ...base, id: "uzuchi", luck: "小吉", name: "卯槌", yomi: "うづち", atk: 11, guard: 1, kata: "魔よけ", power: "妖怪のしかけと、分身・呪い・武器封じ・弱点かくしが効かない。強敵も回復できない。「まだ」でも1回は連が切れない", src: "正月の最初の卯の日に、魔よけとして贈った小さな槌。『枕草子』にも出てくる", color: "#ffb86b" },
+  uzuchi: { ...base, id: "uzuchi", luck: "小吉", name: "卯槌", yomi: "うづち", atk: 13, guard: 1, kata: "魔よけ", power: "妖怪のしかけと、分身・呪い・武器封じ・弱点かくしが効かない。強敵も回復できない。「まだ」でも1回は連が切れない", src: "正月の最初の卯の日に、魔よけとして贈った小さな槌。『枕草子』にも出てくる", color: "#ffb86b" },
   kuwa: { ...base, id: "kuwa", luck: "小吉", bow: true, name: "桑の弓", yomi: "くわのゆみ", atk: 10, first: 4, kata: "先手", power: "最初の4枚は必ず会心", src: "男の子が生まれると、蓬の矢で天地四方を射て出世を願った。『平家物語』巻三", color: "#b9d873" },
   yoshitsune: { ...base, id: "yoshitsune", luck: "小吉", bow: true, name: "義経の弓", yomi: "よしつねのゆみ", atk: 13, kata: "すばやさ", power: "すばやく答えると1.4倍（カードは4秒でめくる、タイプは意味1つ10秒まで）", src: "海に落とした弱い弓を、敵に笑われまいと命がけで拾った。『平家物語』巻十一", color: "#7cc4ff" },
-  iwatoshi: { ...base, id: "iwatoshi", luck: "吉", name: "岩融", yomi: "いわとおし", atk: 17, kata: "つらぬく", power: "会心でない攻撃が1.5倍。本気の強敵にも、攻撃が半分にならない", src: "武蔵坊弁慶が振るったと伝わる大きな薙刀", color: "#ffd0a8" },
+  iwatoshi: { ...base, id: "iwatoshi", luck: "吉", name: "岩融", yomi: "いわとおし", atk: 17, kata: "つらぬく", power: "会心でない攻撃が1.5倍。本気の強敵にも、攻撃が半分にならない。「手下」もまとめて薙ぎ払う", src: "武蔵坊弁慶が振るったと伝わる大きな薙刀", color: "#ffd0a8" },
   yoichi: { ...base, id: "yoichi", luck: "吉", bow: true, name: "与一の弓", yomi: "よいちのゆみ", atk: 13, crit: 2.5, kata: "一矢", power: "相手ごとに、最初の一矢が4倍。会心が2.5倍", src: "那須与一が、ゆれる小舟の扇を一矢で射落とした。『平家物語』巻十一", color: "#ff5d5d" },
-  nukemaru: { ...base, id: "nukemaru", luck: "吉", name: "抜丸", yomi: "ぬけまる", atk: 14, kata: "追い打ち", power: "正解3回ごとに、ひとりでに抜けてもう一太刀（攻撃が2回分）", src: "ひとりでに鞘から抜けて、平忠盛をねらう大蛇を追いはらった刀。『平治物語』", color: "#9be3a5" },
-  raijodo: { ...base, id: "raijodo", luck: "大吉", bow: true, name: "雷上動", yomi: "らいしょうどう", atk: 17, kata: "雷", power: "5連ごとに雷が落ちて6倍", src: "源頼政が鵺を射たと伝わる弓。『源平盛衰記』", color: "#ffe45c" },
+  nukemaru: { ...base, id: "nukemaru", luck: "吉", name: "抜丸", yomi: "ぬけまる", atk: 12, kata: "追い打ち", power: "正解3回ごとに、ひとりでに抜けてもう一太刀（攻撃が2回分）", src: "ひとりでに鞘から抜けて、平忠盛をねらう大蛇を追いはらった刀。『平治物語』", color: "#9be3a5" },
+  raijodo: { ...base, id: "raijodo", luck: "大吉", bow: true, name: "雷上動", yomi: "らいしょうどう", atk: 17, kata: "雷", power: "5連ごとに雷が落ちて6倍。「見切り」が効かない", src: "源頼政が鵺を射たと伝わる弓。『源平盛衰記』", color: "#ffe45c" },
   juzumaru: { ...base, id: "juzumaru", luck: "大吉", name: "数珠丸", yomi: "じゅずまる", atk: 18, guard: 1, kata: "積み重ね", power: "正解のたびに珠が増え、1つにつき攻撃+5%。「まだ」でも減らない。1回は連も切れない", src: "日蓮が柄に数珠をかけていたと伝わる刀。天下五剣の一つ", color: "#d6b0ff" },
-  odenta: { ...base, id: "odenta", luck: "大吉", name: "大典太", yomi: "おおでんた", atk: 19, every: 2, kata: "立ち直り", power: "「まだ」で切れた連が、次の正解で元に戻る。2連ごとに会心", src: "病をなおす力があると信じられた、前田家の刀。天下五剣の一つ", color: "#ffb0b0" },
+  odenta: { ...base, id: "odenta", luck: "大吉", name: "大典太", yomi: "おおでんた", atk: 19, every: 2, kata: "立ち直り", power: "「まだ」で切れた連が、次の正解で元に戻る。2連ごとに会心。「呪い」も効かない", src: "病をなおす力があると信じられた、前田家の刀。天下五剣の一つ", color: "#ffb0b0" },
   mikazuki: { ...base, id: "mikazuki", luck: "超大吉", name: "三日月宗近", yomi: "みかづきむねちか", atk: 22, kata: "月", power: "正解のたびに月が満ちて、1倍、1.3倍、1.7倍、満月で2.5倍。そのあと新月に戻る", src: "刃に三日月の形の模様が浮かぶ、三条宗近の刀。天下五剣の一つ", color: "#a9c8ff" },
   futsu: { ...base, id: "futsu", luck: "超大吉", name: "布都御魂", yomi: "ふつのみたま", atk: 23, every: 2, guard: 1, kata: "奥義", power: "気が2倍の速さでたまる。2連ごとに会心。「まだ」でも1回は連が切れない", src: "熊野で気を失った神武天皇の軍を、目ざめさせた剣。『古事記』", color: "#fff2b0" },
   ohabari: { ...base, id: "ohabari", luck: "超大吉", name: "天之尾羽張", yomi: "あめのおはばり", atk: 26, crit: 3, kata: "とどめ", power: "体力が半分以下の相手に1.7倍。会心が3倍", src: "イザナギが、火の神カグツチを斬った剣。『古事記』", color: "#ff7a3d" },
   nuboko: { ...base, id: "nuboko", luck: "超大吉", name: "天沼矛", yomi: "あめのぬぼこ", atk: 24, every: 2, kata: "新しい語", power: "まだ覚えていない語に正解すると1.8倍。2連ごとに会心", src: "イザナギとイザナミが海をかき回し、したたるしずくで島を作った矛。『古事記』", color: "#6fe8ff" },
   azusa: { ...base, id: "azusa", luck: "小吉", bow: true, name: "梓弓", yomi: "あずさゆみ", atk: 11, kata: "二の矢", power: "会心の次の1枚も1.5倍", src: "梓の木で作った弓。「梓弓ま弓つき弓年を経て」とよまれた。『伊勢物語』二十四段", color: "#d9a06a" },
-  ayame: { ...base, id: "ayame", luck: "小吉", name: "菖蒲の太刀", yomi: "あやめのたち", atk: 12, kata: "一太刀", power: "意味が1つだけの語に1.6倍", src: "菖蒲は悪いものをはらうとされ、端午の節句には、菖蒲で飾った太刀も作られた", color: "#8f9bff" },
+  ayame: { ...base, id: "ayame", luck: "小吉", name: "菖蒲の太刀", yomi: "あやめのたち", atk: 13, kata: "一太刀", power: "意味が1つだけの語に1.8倍", src: "菖蒲は悪いものをはらうとされ、端午の節句には、菖蒲で飾った太刀も作られた", color: "#8f9bff" },
   yagen: { ...base, id: "yagen", luck: "吉", name: "薬研藤四郎", yomi: "やげんとうしろう", atk: 14, kata: "無傷", power: "その戦いで「まだ」が出るまで、攻撃1.6倍", src: "切腹しようとした主人の腹は切らず、投げると鉄の薬研をつらぬいたと伝わる短刀", color: "#7fd6c2" },
-  tonbo: { ...base, id: "tonbo", luck: "吉", name: "蜻蛉切", yomi: "とんぼきり", atk: 15, kata: "後半", power: "6枚目から1.5倍", src: "刃にとまった蜻蛉が二つに切れたと伝わる、本多忠勝の槍", color: "#ff8f5a" },
-  nikkari: { ...base, id: "nikkari", luck: "大吉", name: "にっかり青江", yomi: "にっかりあおえ", atk: 17, kata: "苦い思い出", power: "前にまちがえたことのある語に1.7倍", src: "にっかりと笑う女の幽霊を斬ると、翌朝、石灯籠が切れていたと伝わる刀", color: "#9fe0ff" },
+  tonbo: { ...base, id: "tonbo", luck: "吉", name: "蜻蛉切", yomi: "とんぼきり", atk: 15, kata: "後半", power: "6枚目から1.7倍", src: "刃にとまった蜻蛉が二つに切れたと伝わる、本多忠勝の槍", color: "#ff8f5a" },
+  nikkari: { ...base, id: "nikkari", luck: "大吉", name: "にっかり青江", yomi: "にっかりあおえ", atk: 17, kata: "苦い思い出", power: "前にまちがえたことのある語に2倍。幽霊を斬った刀なので「生霊」が憑いても攻撃が下がらない", src: "にっかりと笑う女の幽霊を斬ると、翌朝、石灯籠が切れていたと伝わる刀", color: "#9fe0ff" },
   shichishi: { ...base, id: "shichishi", luck: "大吉", name: "七支刀", yomi: "しちしとう", atk: 17, kata: "枝の数", power: "語の意味1つにつき攻撃+15%（5つまで）", src: "枝が左右に3本ずつ出た剣。石上神宮に伝わり、『日本書紀』の「七枝刀」とされる", color: "#e0c36a" },
-  heshikiri: { ...base, id: "heshikiri", luck: "大吉", name: "へし切長谷部", yomi: "へしきりはせべ", atk: 18, every: 2, kata: "勢い", power: "この戦いで妖怪を倒すたびに攻撃+25%（4体まで）。2連ごとに会心", src: "織田信長が、棚の下にかくれた者を、棚ごと圧し切ったと伝わる刀", color: "#ff5f7a" },
-  ikutachi: { ...base, id: "ikutachi", luck: "超大吉", name: "生太刀", yomi: "いくたち", atk: 23, every: 2, kata: "忘れない", power: "もう覚えている語に正解すると2倍。2連ごとに会心", src: "オオクニヌシが、根の国のスサノオのもとから持ち帰った太刀。『古事記』", color: "#7dffb0" },
+  heshikiri: { ...base, id: "heshikiri", luck: "大吉", name: "へし切長谷部", yomi: "へしきりはせべ", atk: 18, every: 2, kata: "勢い", power: "この戦いで妖怪を倒すたびに攻撃+25%（4体まで）。2連ごとに会心。「結界」ごと圧し切る", src: "織田信長が、棚の下にかくれた者を、棚ごと圧し切ったと伝わる刀", color: "#ff5f7a" },
+  ikutachi: { ...base, id: "ikutachi", luck: "超大吉", name: "生太刀", yomi: "いくたち", atk: 23, every: 2, kata: "忘れない", power: "もう覚えている語に正解すると2.3倍。2連ごとに会心", src: "オオクニヌシが、根の国のスサノオのもとから持ち帰った太刀。『古事記』", color: "#7dffb0" },
   makako: { ...base, id: "makako", luck: "超大吉", bow: true, name: "天之麻迦古弓", yomi: "あめのまかこゆみ", atk: 22, every: 2, kata: "高まり", power: "会心を出すたびに、次からの会心の倍率+0.3（6回まで）。2連ごとに会心", src: "地上へつかわされたアメノワカヒコが、天の神から授かった弓。『古事記』", color: "#ffe9a0" },
+  // ここから下は、妖術や挑戦に合わせて足した物（どの妖術を消すかは hyakki-data.ts の BREAK）
+  hama: { ...base, id: "hama", luck: "小吉", bow: true, name: "破魔弓", yomi: "はまゆみ", atk: 13, kata: "魔を射る", power: "相手の妖術1つにつき攻撃+15%", src: "正月に、「はま」という丸い的を射る遊びに使った弓。のちに、魔よけの飾りになった", color: "#ffe3a0" },
+  akuta: { ...base, id: "akuta", luck: "小吉", bow: true, name: "芥川の弓", yomi: "あくたがわのゆみ", atk: 12, guard: 1, kata: "番をする", power: "5連からは攻撃1.4倍。「鬼の一口」に連を食われない。「まだ」でも1回は連が切れない", src: "「男、弓、胡簶を負ひて、戸口にをり」。だが女は、もう鬼に食われていた。『伊勢物語』六段", color: "#a7c4e8" },
+  haya: { ...base, id: "haya", luck: "吉", name: "猪早太の刀", yomi: "いのはやたのかたな", atk: 15, kata: "とどめ", power: "体力が3分の1以下の相手に2.5倍。押さえこむので「大技」を出させない", src: "源頼政の家来。矢に当たって落ちた鵺に駆けより、続けて九回刺した。『平家物語』巻四", color: "#ff9470" },
+  sanko: { ...base, id: "sanko", luck: "吉", name: "三鈷杵", yomi: "さんこしょ", atk: 15, kata: "法力", power: "妖術を持つ相手に1.3倍。「結界」を打ち破る", src: "密教の仏具。弘法大師が唐から投げると、高野山の木に刺さっていた。『今昔物語集』巻十一", color: "#ffd35c" },
+  kotsuren: { ...base, id: "kotsuren", luck: "吉", name: "小通連", yomi: "しょうとうれん", atk: 15, kata: "出ばな", power: "相手ごとに、最初の3回の攻撃が1.5倍。「武器封じ」が効かない", src: "鈴鹿山の鈴鹿御前が持つとされる宝の剣。坂上田村麻呂の鬼退治の物語に出てくる", color: "#86e6d8" },
+  ima: { ...base, id: "ima", luck: "吉", name: "今剣", yomi: "いまのつるぎ", atk: 14, kata: "急所", power: "意味が3つ以上ある語に1.8倍。「急所」を持つ相手なら、さらに1.5倍", src: "源義経の守り刀。三条宗近が打ち、鞍馬寺にあったという。『義経記』", color: "#ffb3c7" },
+  tametomo: { ...base, id: "tametomo", luck: "大吉", bow: true, name: "為朝の弓", yomi: "ためとものゆみ", atk: 19, every: 2, kata: "射ぬく", power: "倒したときに余ったダメージが、2倍になって次の相手に入る。「見切り」が効かない。2連ごとに会心", src: "源為朝の矢は、一人の体をつらぬいて、後ろの一人にまで届いた。『保元物語』", color: "#ff7b52" },
+  hidesato: { ...base, id: "hidesato", luck: "大吉", bow: true, name: "俵藤太の弓", yomi: "たわらとうだのゆみ", atk: 18, kata: "三の矢", power: "相手ごとに、3回目の攻撃が6倍。「弱点かくし」が効かない", src: "二本はね返されても、三本目の矢で大百足の眉間を射ぬいた。『俵藤太物語』", color: "#c7e26a" },
+  tadamori: { ...base, id: "tadamori", luck: "大吉", name: "忠盛の木太刀", yomi: "ただもりのきだち", atk: 19, kata: "抜かない刀", power: "気がいっぱいのあいだ、奥義を出さずにいると攻撃3倍（「まだ」を取り返す番はのぞく）", src: "平忠盛は、銀箔をはった木の刀をちらつかせ、一度も斬らずに宮中の闇討ちを防いだ。『平家物語』巻一", color: "#dfe6f2" },
+  tomoe: { ...base, id: "tomoe", luck: "大吉", name: "巴の大太刀", yomi: "ともえのおおだち", atk: 18, every: 2, kata: "加勢", power: "2本装備していると、2本目の武器の攻撃の半分も足す。2連ごとに会心", src: "巴は木曾義仲といっしょに戦い、「一人当千の兵者」とたたえられた。『平家物語』巻九", color: "#ff86a8" },
+  hateki: { ...base, id: "hateki", luck: "超大吉", name: "破敵剣", yomi: "はてきのけん", atk: 24, every: 2, kata: "妖術破り", power: "相手の妖術1つにつき攻撃+25%。2連ごとに会心", src: "宮中に置かれた霊剣。火事で焼け、安倍晴明が作り直しにかかわったと伝わる", color: "#ffcf5a" },
+  goshin: { ...base, id: "goshin", luck: "超大吉", name: "護身剣", yomi: "ごしんのけん", atk: 24, every: 2, crit: 2.5, guard: 2, kata: "身を守る", power: "妖怪のしかけ・妖術・本気で、攻撃が下がらない。2連ごとに会心で、会心が2.5倍。「まだ」でも2回は連が切れない", src: "破敵剣と一そろいの霊剣。日や月、星の模様がきざまれていたと伝わる", color: "#9fd4ff" },
   // ここから下は、物語のおみくじの限定（期間は hyakki-data.ts の TALES）。計算は bite・haunt・pierce
   makuragami: { ...base, id: "makuragami", luck: "超大吉", name: "枕上の太刀", yomi: "まくらがみのたち", atk: 26, every: 2, kata: "物の怪", power: "正解のたびに物の怪がとりつき、攻撃+12%（10まで）。「まだ」のときも、物の怪が代わりに攻撃する。2連ごとに会心", src: "夢でおそわれ、灯も消えた夜、源氏が引き抜いてそばに置いた太刀。『源氏物語』夕顔", color: "#c08bff" },
   noto: { ...base, id: "noto", luck: "超大吉", name: "能登殿の大長刀", yomi: "のとどののおおなぎなた", atk: 28, every: 2, kata: "左右の手", power: "いっしょに持つ武器の倍率が2回かかる。倍率のない武器なら、攻撃1.6倍。2連ごとに会心", src: "壇ノ浦で、能登守教経が大太刀と大長刀を左右の手に持って戦った。『平家物語』巻十一", color: "#ff4b3a" },
@@ -180,9 +193,9 @@ export const REFUND = 15;
 export type Treasure = { id: TreasureId; name: string; yomi: string; luck: Luck; src: string; at: (lv: number) => Power; fx?: (lv: number) => string };
 export const TREASURES: Record<TreasureId, Treasure> = {
   hiogi: { id: "hiogi", name: "檜扇", yomi: "ひおうぎ", luck: "小吉", src: "檜のうすい板をつないだ扇。貴族の女性が顔をかくすのにも使った", at: (l) => ({ atk: 1 + l }) },
-  kai: { id: "kai", name: "貝合わせの貝", yomi: "かいあわせのかい", luck: "小吉", src: "対になる貝をさがす遊びに使った、絵をかいた蛤", at: (l) => ({ back: 0.1 * l }) },
-  misu: { id: "misu", name: "御簾", yomi: "みす", luck: "小吉", src: "「香炉峰の雪いかならむ」と問われた清少納言が、高く上げさせたすだれ。『枕草子』", at: (l) => ({ ward: 0.1 + 0.1 * l }) },
-  fumi: { id: "fumi", name: "薄様の文", yomi: "うすようのふみ", luck: "小吉", src: "うすい和紙に書いた手紙。花の枝に結びつけて贈った", at: (l) => ({ gem: 1 + 2 * l }) },
+  kai: { id: "kai", name: "貝合わせの貝", yomi: "かいあわせのかい", luck: "小吉", src: "対になる貝をさがす遊びに使った、絵をかいた蛤", at: (l) => ({ back: 0.1 * l, atk: l }), fx: (l) => `「なりすまし」を見抜くと、次の攻撃が${FX.kai(l)}倍（ふつうは2倍）` },
+  misu: { id: "misu", name: "御簾", yomi: "みす", luck: "小吉", src: "「香炉峰の雪いかならむ」と問われた清少納言が、高く上げさせたすだれ。『枕草子』", at: (l) => ({ ward: 0.1 + 0.1 * l, atk: l }) },
+  fumi: { id: "fumi", name: "薄様の文", yomi: "うすようのふみ", luck: "小吉", src: "うすい和紙に書いた手紙。花の枝に結びつけて贈った", at: (l) => ({ gem: 2 + 2 * l, atk: l }) },
   biwa: { id: "biwa", name: "玄象", yomi: "げんじょう", luck: "吉", src: "宮中の琵琶の名器。盗まれて、羅城門の上で鬼が弾いていた。『今昔物語集』", at: (l) => ({ crit: 0.2 + 0.1 * l }) },
   kozuchi: { id: "kozuchi", name: "打出の小槌", yomi: "うちでのこづち", luck: "吉", src: "一寸法師の背を伸ばした、鬼の宝。『御伽草子』", at: (l) => ({ gem: 6 + 3 * l }) },
   hagoromo: { id: "hagoromo", name: "天の羽衣", yomi: "あまのはごろも", luck: "吉", src: "着ると人の心を忘れてしまう、月の都の衣。『竹取物語』", at: (l) => ({ guard: 1, atk: l }) },
@@ -190,7 +203,7 @@ export const TREASURES: Record<TreasureId, Treasure> = {
   hachi: { id: "hachi", name: "仏の御石の鉢", yomi: "ほとけのみいしのはち", luck: "大吉", src: "石作の皇子は、山寺のすすけた鉢を持っていった。『竹取物語』", at: (l) => ({ guard: 2, atk: 2 * l }) },
   kawagoromo: { id: "kawagoromo", name: "火鼠の皮衣", yomi: "ひねずみのかわごろも", luck: "大吉", src: "阿倍の右大臣が買った物は、火をつけるとめらめら焼けた。『竹取物語』", at: (l) => ({ ward: 0.5, atk: 2 + 2 * l }) },
   tama: { id: "tama", name: "龍の首の珠", yomi: "たつのくびのたま", luck: "大吉", src: "大伴の大納言は船で取りに出て、嵐にあった。『竹取物語』", at: (l) => ({ crit: 0.6 + 0.2 * l }) },
-  koyasu: { id: "koyasu", name: "燕の子安貝", yomi: "つばくらめのこやすがい", luck: "大吉", src: "石上の中納言がつかんだのは、燕の古い糞だった。『竹取物語』", at: (l) => ({ first: 2 + l }) },
+  koyasu: { id: "koyasu", name: "燕の子安貝", yomi: "つばくらめのこやすがい", luck: "大吉", src: "石上の中納言がつかんだのは、燕の古い糞だった。『竹取物語』", at: (l) => ({ first: 2 + l, crit: 0.1 + 0.1 * l }) },
   takimono: { id: "takimono", name: "薫物", yomi: "たきもの", luck: "小吉", src: "いろいろな香を練り合わせた物。たいて、着物や部屋に香りをつけた", at: (l) => ({ atk: l, gem: l }) },
   sai: { id: "sai", name: "双六の賽", yomi: "すごろくのさい", luck: "小吉", src: "白河院が、思いどおりにならないとなげいた三つの物の一つ。『平家物語』巻一", at: (l) => ({ crit: 0.1 * l }) },
   mari: { id: "mari", name: "蹴鞠の鞠", yomi: "けまりのまり", luck: "小吉", src: "柏木は、蹴鞠の日に女三の宮の姿を見て恋に落ちた。『源氏物語』若菜上", at: (l) => ({ first: 1, atk: l }) },
@@ -199,7 +212,7 @@ export const TREASURES: Record<TreasureId, Treasure> = {
   kakuremino: { id: "kakuremino", name: "隠れ蓑", yomi: "かくれみの", luck: "吉", src: "着ると姿が見えなくなる蓑。鬼の宝とされた", at: (l) => ({ guard: 1, crit: 0.1 * l }) },
   sessho: { id: "sessho", name: "殺生石", yomi: "せっしょうせき", luck: "大吉", src: "九尾の狐が石になったもの。近づく生き物の命をうばう。能『殺生石』", at: (l) => ({ first: 2, atk: 2 + 2 * l }) },
   seizan: { id: "seizan", name: "青山", yomi: "せいざん", luck: "大吉", src: "平経正が、都落ちのとき仁和寺に返した琵琶の名器。『平家物語』巻七", at: (l) => ({ gem: 12 + 4 * l, atk: 2 + l }) },
-  kagami: { id: "kagami", name: "八咫鏡", yomi: "やたのかがみ", luck: "超大吉", src: "天の岩戸にかくれた天照大神を、外へさそい出した鏡。三種の神器の一つ。『古事記』", at: (l) => ({ crit: 0.6 + 0.2 * l, guard: 2, ward: 0.5 }) },
+  kagami: { id: "kagami", name: "八咫鏡", yomi: "やたのかがみ", luck: "超大吉", src: "天の岩戸にかくれた天照大神を、外へさそい出した鏡。三種の神器の一つ。『古事記』", at: (l) => ({ crit: 0.8 + 0.2 * l, guard: 2, ward: 0.5, atk: 2 * l }) },
   magatama: { id: "magatama", name: "八尺瓊勾玉", yomi: "やさかにのまがたま", luck: "超大吉", src: "天の岩戸の前で、榊の枝にかけられた玉。三種の神器の一つ。『古事記』", at: (l) => ({ atk: 10 + 3 * l, gem: 10 }) },
   kusuri: { id: "kusuri", name: "不死の薬", yomi: "ふしのくすり", luck: "超大吉", src: "かぐや姫が帝に残したが、いちばん高い山の上で焼かれた。『竹取物語』", at: (l) => ({ guard: 3, first: 2 + l, atk: 2 * l }) },
   suzuri: { id: "suzuri", name: "硯箱", yomi: "すずりばこ", luck: "小吉", src: "「つれづれなるままに、日ぐらし硯にむかひて」。『徒然草』の書き出し", at: () => ({}), fx: (l) => `「タイプ」で戦うと攻撃+${FX.suzuri(l)}%` },
@@ -210,6 +223,15 @@ export const TREASURES: Record<TreasureId, Treasure> = {
   tobiume: { id: "tobiume", name: "飛梅の枝", yomi: "とびうめのえだ", luck: "大吉", src: "菅原道真をしたって、都から大宰府まで飛んだと伝わる梅。「東風吹かば」の歌は『大鏡』にもある", at: (l) => ({ atk: 2 + 2 * l }), fx: () => "「まだ」で連が切れても、半分は残る" },
   nyoi: { id: "nyoi", name: "如意宝珠", yomi: "にょいほうじゅ", luck: "超大吉", src: "願いを思いどおりにかなえるという玉。龍王が持つとされた", at: (l) => ({ atk: 4 + 2 * l }), fx: () => "奥義を出しても、気が2つ残る" },
   tokusa: { id: "tokusa", name: "十種神宝", yomi: "とくさのかんだから", luck: "超大吉", src: "ニギハヤヒが天から持って降りたという、十の宝。『先代旧事本紀』", at: () => ({}), fx: (l) => `蔵の力が${FX.tokusa(l)}倍` },
+  momo: { id: "momo", name: "桃の実", yomi: "もものみ", luck: "小吉", src: "イザナギは、桃の実を三つ投げて、黄泉の国の追っ手を追いはらった。『古事記』", at: (l) => ({ atk: 1 + l }) },
+  katashiro: { id: "katashiro", name: "人形", yomi: "ひとがた", luck: "小吉", src: "けがれを移して流す人形。須磨の浜で、源氏は舟に乗せて海に流した。『源氏物語』須磨", at: (l) => ({ crit: 0.1 * l, gem: l }) },
+  hiuchi: { id: "hiuchi", name: "火打石", yomi: "ひうちいし", luck: "吉", src: "野に火をつけられたヤマトタケルは、袋の火打石で向かい火をつけて助かった。『古事記』", at: () => ({}), fx: (l) => `体力が半分以下の相手に攻撃+${FX.hiuchi(l)}%` },
+  keshi: { id: "keshi", name: "芥子", yomi: "けし", luck: "吉", src: "祈祷の火にくべた芥子の香りが、六条御息所の着物にしみついて取れなかった。『源氏物語』葵", at: (l) => ({ atk: 3 + l, crit: 0.1 }), fx: () => "「生霊」が憑いても攻撃が下がらない" },
+  fue: { id: "fue", name: "保昌の笛", yomi: "やすまさのふえ", luck: "吉", src: "藤原保昌が笛を吹いて歩くと、盗賊の袴垂は、どうしても切りかかれなかった。『今昔物語集』巻二十五", at: (l) => ({ guard: 1, crit: 0.1 * l }) },
+  sugi: { id: "sugi", name: "しるしの杉", yomi: "しるしのすぎ", luck: "吉", src: "稲荷の神からたまわる、ご利益のしるしの杉の枝。『更級日記』にも出てくる", at: (l) => ({ gem: 3 + 2 * l }), fx: (l) => `金色の狐が出る割合が${GOLD.rate * 100}%から${FX.sugi(l)}%に` },
+  emaki: { id: "emaki", name: "百鬼夜行絵巻", yomi: "ひゃっきやぎょうえまき", luck: "大吉", src: "古い道具の妖怪たちが、夜の都をねり歩くようすをえがいた、室町時代の絵巻", at: (l) => ({ atk: l }), fx: (l) => `相手の妖術1つにつき攻撃+${FX.emaki(l)}%` },
+  shoma: { id: "shoma", name: "照魔鏡", yomi: "しょうまきょう", luck: "大吉", src: "化けた妖怪の本当の姿を映し出すという、伝説の鏡", at: (l) => ({ atk: 3 + 2 * l }) },
+  darani: { id: "darani", name: "尊勝陀羅尼", yomi: "そんしょうだらに", luck: "超大吉", src: "藤原常行は百鬼夜行に出会ったが、乳母が着物の襟に縫いこんだこのお経のおかげで助かった。『今昔物語集』巻十四", at: (l) => ({ atk: 4 + 3 * l, guard: 1 }), fx: () => "相手の妖術を、いちばん手ごわいもの1つ消す" },
 };
 /** 条件つきの宝物の効果の大きさ（段ごと） */
 const FX = {
@@ -218,7 +240,11 @@ const FX = {
   karagoromo: (l: number) => 12 + 4 * l,
   tosa: (l: number) => 10 + 4 * l,
   tamate: (l: number) => r1(1.7 + 0.2 * l),
-  tokusa: (l: number) => r1(1.4 + 0.2 * l),
+  tokusa: (l: number) => r1(1.6 + 0.3 * l),
+  kai: (l: number) => r1(2.4 + 0.2 * l),
+  hiuchi: (l: number) => 15 + 5 * l,
+  emaki: (l: number) => 6 + 3 * l,
+  sugi: (l: number) => 8 + 2 * l,
 };
 /** 宝物の今の力（段と、金・ダイヤの分） */
 export function trPower(s: HyakkiSave, id: TreasureId): Power {
@@ -240,7 +266,7 @@ export function powerText(p: Power) {
   return out.join("、");
 }
 /** 宝物の今の力の説明 */
-export const trText = (s: HyakkiSave, id: TreasureId) => [TREASURES[id].fx?.(Math.max(1, trLv(s, id))), powerText(trPower(s, id))].filter(Boolean).join("、");
+export const trText = (s: HyakkiSave, id: TreasureId) => [TREASURES[id].fx?.(Math.max(1, trLv(s, id))), BREAK[id] && `${BREAK[id].map((j) => `「${JUTSU[j].name}」`).join("")}が効かない`, powerText(trPower(s, id))].filter(Boolean).join("、");
 /** 蔵の力（%）：武器・宝物・護符を1種類持つごとに1、金の版は+1、ダイヤの版は+2 */
 export const storePct = (s: HyakkiSave) => s.ch.length + ITEM_IDS.reduce((a, id) => a + (ownItem(s, id) ? 1 : 0) + (s.vr[id] & 1 ? 1 : 0) + (s.vr[id] & 2 ? 2 : 0), 0);
 export const setFull = (s: HyakkiSave, x: SetDef) => x.ids.every((id) => ownItem(s, id));
@@ -322,7 +348,7 @@ export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   const ids = eq2 ? [eq, eq2] : [eq];
   const tl = Object.fromEntries(worn.map((id) => [id, trLv(s, id)])) as Partial<Record<TreasureId, number>>;
   const store = Math.round(basis.store * (tl.tokusa ? FX.tokusa(tl.tokusa) : 1));
-  const plain = weaponAtk(s, eq) + sum("atk") + (fu === "su" && eq2 ? Math.round(weaponAtk(s, eq2) / 2) : 0);
+  const plain = weaponAtk(s, eq) + sum("atk") + (eq2 ? Math.round((weaponAtk(s, eq2) / 2) * (Number(fu === "su") + Number(ids.includes("tomoe")))) : 0);
   const set = sum("pct");
   // 武器に宿した語と、その倍率。相棒の技は、見つけるまで目安に入れない（組み合わせを教えてしまわないように）
   const em = new Map([...dwellers(s, ids.length)].map(([n, wrong]) => [n, dwellMul(wrong)] as const));
@@ -429,7 +455,9 @@ export type EdgeAt = { combo: number; right: number; hits: number; hp: number; b
   host: number;
   /** 相棒の技が、この戦いでもう出たか */
   duo: boolean;
-  slain: number; crits: number; lastCrit: boolean; clean: boolean; means: number; missed: boolean; idx: number; rest: number; streak: number; typed: boolean };
+  slain: number; crits: number; lastCrit: boolean; clean: boolean; means: number; missed: boolean; idx: number; rest: number; streak: number; typed: boolean;
+  /** 相手の妖術の数（消した分も数える）・急所があるか・気がいっぱいで奥義を出していないか */
+  spells: number; vital: boolean; full: boolean };
 /** mul＝いつもかかる倍率、plain＝会心でないときの倍率、floor＝この倍率より下にならない、crit＝会心の倍率に足す分、sure＝必ず会心 */
 export type Edge = { mul: number; plain: number; floor: number; crit: number; sure: boolean };
 type Hold = Pick<Kit, "ids" | "tl" | "fu" | "gold" | "hoard">;
@@ -444,6 +472,8 @@ function trEdges({ tl }: Hold, c: EdgeAt): [string, number][] {
   if (tl.yugao && c.idx < 3 && !c.back) times("夕顔の扇", FX.yugao(tl.yugao));
   if (tl.karagoromo && c.combo >= 3) pct("唐衣", FX.karagoromo(tl.karagoromo));
   if (tl.tosa) pct(`連続${c.streak}日`, Math.min(FX.tosa(tl.tosa), c.streak));
+  if (tl.hiuchi && c.hp <= 0.5) pct("火打石", FX.hiuchi(tl.hiuchi));
+  if (tl.emaki) pct("絵巻", FX.emaki(tl.emaki) * c.spells);
   if (tl.tamate && c.rest < 3 && !c.back) times("玉手箱", FX.tamate(tl.tamate));
   return out;
 }
@@ -462,7 +492,7 @@ function fuEdges({ fu }: Hold, c: EdgeAt): [string, number][] {
   }
 }
 /** 蔵から飛んでくる武器（弁慶の千本太刀）になれるもの：倍率だけで決まり、答える前に見せても手がかりにならないもの */
-const FLY: WeaponId[] = ["shishio", "kusanagi", "juzumaru", "nukemaru", "mikazuki", "ohabari", "nuboko", "azusa", "yagen", "tonbo", "nikkari", "heshikiri", "ikutachi"];
+const FLY: WeaponId[] = ["shishio", "kusanagi", "juzumaru", "nukemaru", "mikazuki", "ohabari", "nuboko", "azusa", "yagen", "tonbo", "nikkari", "heshikiri", "ikutachi", "hama", "akuta", "haya", "sanko", "kotsuren", "hateki"];
 const noEdge = (): Edge => ({ mul: 1, plain: 1, floor: 1, crit: 0, sure: false });
 /** 武器1本ぶんの強みを e に足す */
 function bite(k: Hold, id: WeaponId, c: EdgeAt, e: Edge) {
@@ -479,14 +509,23 @@ function bite(k: Hold, id: WeaponId, c: EdgeAt, e: Edge) {
   if (id === "yoichi" && c.hits === 1) e.floor = Math.max(e.floor, 4);
   if (id === "raijodo" && c.combo % 5 === 0) e.floor = Math.max(e.floor, 6);
   if (id === "azusa" && c.lastCrit) e.mul *= 1.5;
-  if (id === "ayame" && c.means === 1) e.mul *= 1.6;
+  if (id === "ayame" && c.means === 1) e.mul *= 1.8;
   if (id === "yagen" && c.clean && !c.back) e.mul *= 1.6;
-  if (id === "tonbo" && c.idx >= 5 && !c.back) e.mul *= 1.5;
-  if (id === "nikkari" && c.missed && !c.back) e.mul *= 1.7;
+  if (id === "tonbo" && c.idx >= 5 && !c.back) e.mul *= 1.7;
+  if (id === "nikkari" && c.missed && !c.back) e.mul *= 2;
   if (id === "shichishi") e.mul *= 1 + 0.15 * Math.min(5, c.means);
   if (id === "heshikiri") e.mul *= 1 + 0.25 * Math.min(4, c.slain);
-  if (id === "ikutachi" && c.known && !c.back) e.mul *= 2;
+  if (id === "ikutachi" && c.known && !c.back) e.mul *= 2.3;
   if (id === "makako") e.crit += 0.3 * Math.min(6, c.crits);
+  if (id === "hama") e.mul *= 1 + 0.15 * c.spells;
+  if (id === "hateki") e.mul *= 1 + 0.25 * c.spells;
+  if (id === "sanko" && c.spells > 0) e.mul *= 1.3;
+  if (id === "akuta" && c.combo >= 5) e.mul *= 1.4;
+  if (id === "haya" && c.hp <= 1 / 3) e.mul *= 2.5;
+  if (id === "kotsuren" && c.hits <= 3) e.mul *= 1.5;
+  if (id === "ima" && c.means >= 3) e.mul *= c.vital ? 2.7 : 1.8;
+  if (id === "hidesato" && c.hits === 3) e.floor = Math.max(e.floor, 6);
+  if (id === "tadamori" && c.full && !c.back) e.mul *= 3;
   if (id === "makuragami" && !c.back) e.mul *= 1 + 0.12 * Math.min(10, c.right);
   if (id === "nata") e.mul *= 1 + k.gold / 100;
   if (id === "senbon") e.mul *= flying(k, c)?.x ?? 1;
@@ -518,7 +557,7 @@ function twice(k: Hold, c: EdgeAt): { e: Edge; id: WeaponId | null } | null {
   return { e, id };
 }
 /** 強みが倍率の武器 */
-const TIMES: WeaponId[] = [...FLY, "yoshitsune", "iwatoshi", "yoichi", "raijodo", "ayame", "shichishi", "makako", "makuragami", "nata", "senbon", "totsuka"];
+const TIMES: WeaponId[] = [...FLY, "yoshitsune", "iwatoshi", "yoichi", "raijodo", "ayame", "shichishi", "makako", "makuragami", "nata", "senbon", "totsuka", "ima", "hidesato", "tadamori"];
 /** 枕上の太刀：「まだ」のときに、物の怪が代わりに与えるダメージ。とどめは刺さない（right＝それまでの正解の数、hp＝相手の残り体力） */
 export const haunt = ({ ids }: Pick<Kit, "ids">, atk: number, right: number, hp: number) => (ids.includes("makuragami") ? Math.max(0, Math.min(hp - 1, Math.round(atk * 0.1 * Math.min(10, right)))) : 0);
 /** 針の刀：相手の残り体力の1割を足す（その一撃の2倍まで） */
@@ -571,18 +610,26 @@ export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: 
       case "azusa": return c.lastCrit ? on("二の矢　1.5倍") : [];
       // 意味の数は、答える前に出すと手がかりになるので、数字は出さない
       case "yagen": return c.clean && !c.back ? on("無傷　1.6倍") : [];
-      case "tonbo": return c.back ? [] : c.idx >= 5 ? on("後半　1.5倍") : off(`あと${5 - c.idx}枚で1.5倍`);
-      case "nikkari": return c.missed && !c.back ? on("前にまちがえた語　1.7倍") : [];
+      case "tonbo": return c.back ? [] : c.idx >= 5 ? on("後半　1.7倍") : off(`あと${5 - c.idx}枚で1.7倍`);
+      case "nikkari": return c.missed && !c.back ? on("前にまちがえた語　2倍") : [];
       case "heshikiri": return c.slain > 0 ? on(`勢い　攻撃+${25 * Math.min(4, c.slain)}%`) : [];
-      case "ikutachi": return c.known && !c.back ? on("覚えている語　2倍") : [];
+      case "ikutachi": return c.known && !c.back ? on("覚えている語　2.3倍") : [];
       case "makuragami": return c.right > 1 && !c.back ? on(`物の怪${Math.min(10, c.right)}　攻撃+${12 * Math.min(10, c.right)}%`) : [];
       case "noto": {
         const t = twice(k, c);
         if (!t) return [];
         // 意味の数で変わる武器と、すばやさの武器は、答える前には出さない
         if (!t.id) return on("左右の手　1.6倍");
-        return !["ayame", "shichishi", "yoshitsune"].includes(t.id) && (t.e.mul > 1 || t.e.floor > 1 || t.e.plain > 1 || t.e.crit > 0) ? on(`左右の手　${WEAPONS[t.id].name}が2回`) : [];
+        return !["ayame", "ima", "shichishi", "yoshitsune"].includes(t.id) && (t.e.mul > 1 || t.e.floor > 1 || t.e.plain > 1 || t.e.crit > 0) ? on(`左右の手　${WEAPONS[t.id].name}が2回`) : [];
       }
+      case "hama": return c.spells > 0 ? on(`魔を射る　攻撃+${15 * c.spells}%`) : [];
+      case "hateki": return c.spells > 0 ? on(`妖術${c.spells}つ　攻撃+${25 * c.spells}%`) : [];
+      case "sanko": return c.spells > 0 ? on("法力　1.3倍") : [];
+      case "akuta": return c.combo >= 5 ? on("5連から　1.4倍") : [];
+      case "haya": return c.hp <= 1 / 3 ? on("とどめ　2.5倍") : [];
+      case "kotsuren": return c.hits <= 3 ? on(`出ばな　1.5倍　あと${4 - c.hits}回`) : [];
+      case "hidesato": return c.hits === 3 ? on("三の矢　6倍") : c.hits < 3 ? off(`三の矢まで　あと${3 - c.hits}回`) : [];
+      case "tadamori": return c.back ? [] : c.full ? on("抜かない刀　3倍") : off("気がたまったら、奥義を出さずに3倍");
       case "nata": return k.gold > 0 ? on(`黄金の竹　攻撃+${k.gold}%`) : [];
       case "senbon": {
         const f = flying(k, c);
@@ -830,11 +877,25 @@ export function trickMul(id: FoeId, c: { combo: number; big: boolean; broke: boo
 }
 /** 1枚ごとの、相手と奥義による倍率（武器の強みは strike の edge） */
 export function foeMul({ ids, fu }: Hold, foe: { id: FoeId; armor: boolean }, c: { weak: boolean; combo: number; big: boolean; broke: boolean; fast: boolean; angry: boolean; art: Ougi | null }) {
-  const trick = Math.max(ids.includes("uzuchi") || fu === "nu" ? 1 : 0, trickMul(foe.id, c));
-  return (c.weak ? WEAK_MUL : 1) * trick * (c.art ? c.art.mul * (c.big ? c.art.crit : 1) : 1) * (c.angry && !c.big && !ids.includes("iwatoshi") ? 0.5 : 1);
+  const trick = Math.max(ids.includes("uzuchi") || ids.includes("goshin") || fu === "nu" ? 1 : 0, trickMul(foe.id, c));
+  return (c.weak ? WEAK_MUL : 1) * trick * (c.art ? c.art.mul * (c.big ? c.art.crit : 1) : 1) * (c.angry && !c.big && !ids.includes("iwatoshi") && !ids.includes("goshin") ? 0.5 : 1);
 }
-/** 魔よけ（卯槌・「ず」の護符）を持っていれば、消せる妖術を除く */
-export const jutsuOn = ({ ids, fu }: Pick<Hold, "ids" | "fu">, js: readonly JutsuId[]) => (ids.includes("uzuchi") || fu === "nu" ? js.filter((id) => !JUTSU[id].calm) : [...js]);
+/** 装備で消した分を除いた、効いている妖術。尊勝陀羅尼は、残った中のいちばん手ごわいもの（先頭）を消す。急所は、こちらの得なので消さない */
+export function jutsuOn({ ids, fu, tl }: Pick<Hold, "ids" | "fu" | "tl">, js: readonly JutsuId[]): JutsuId[] {
+  const off = new Set([...ids, ...(Object.keys(tl) as TreasureId[])].flatMap((id) => BREAK[id] ?? []));
+  const left = js.filter((id) => !off.has(id) && !(fu === "nu" && JUTSU[id].calm));
+  const top = tl.darani ? left.find((id) => id !== "kyusho") : undefined;
+  return left.filter((id) => id !== top);
+}
+/** 今の装備で、その妖術に備えができているか */
+export const readyFor = (k: Pick<Hold, "ids" | "fu" | "tl">, js: readonly JutsuId[], j: JutsuId) =>
+  !jutsuOn(k, js).includes(j) || breakers(j).some((id) => (isWeapon(id) ? k.ids.includes(id) : !!k.tl[id]));
+/** なりすましを見抜いたとき・化かされたときの、次の攻撃の倍率 */
+export const lensOf = ({ tl }: Pick<Hold, "tl">, ok: boolean) => (!ok ? 0.5 : tl.kai ? FX.kai(tl.kai) : 2);
+/** 金色の狐が出る割合 */
+export const goldRate = ({ tl }: Pick<Hold, "tl">) => (tl.sugi ? FX.sugi(tl.sugi) / 100 : GOLD.rate);
+/** 倒したときに余ったダメージのうち、次へ持ちこす分（為朝の弓なら2倍） */
+export const carry = ({ ids }: Pick<Hold, "ids">, over: number) => over * (ids.includes("tametomo") ? 2 : 1);
 /**
  * 妖術の今の様子：ward＝結界があと何回はね返すか、curse＝攻撃が半分になるのがあと何回か、imps＝手下の数、
  * bite＝鬼の一口まであと何枚（金色の狐は、逃げるまで）、blow＝大技まであと何枚、ask＝なりすましの問いまであと何枚、lens＝その答えで決まる次の攻撃の倍率、ghost＝取り憑いた語の番号（0はなし）
@@ -850,9 +911,12 @@ export const spellOf = (js: readonly JutsuId[], missed: number[] = []): Spell =>
 /** 弱点・武器の強みが、いま使えるか（hits＝今の相手に、もう当てた数。combo＝今回を入れた連） */
 export const seesWeak = (js: readonly JutsuId[], hits: number) => !js.includes("kakushi") || hits >= 2;
 export const armsFree = (js: readonly JutsuId[], combo: number) => !js.includes("fuin") || combo >= 3;
-/** 妖術による攻撃の倍率（n＝今の語の番号） */
-export const jutsuMul = (js: readonly JutsuId[], sp: Spell, c: { hits: number; big: boolean; means: number; n: number }) =>
-  (js.includes("bunshin") && c.hits % 2 === 1 && !c.big ? 0.3 : 1) * (sp.curse > 0 ? 0.5 : 1) * (js.includes("kyusho") && c.means >= 3 ? 2 : 1) * sp.lens * (sp.ghost === 0 ? 1 : sp.ghost === c.n ? 2 : 0.4);
+/** 妖術による攻撃の倍率（n＝今の語の番号）。護身剣があれば、下がる分はなくなる */
+export function jutsuMul({ ids, tl }: Pick<Hold, "ids" | "tl">, js: readonly JutsuId[], sp: Spell, c: { hits: number; big: boolean; means: number; n: number }) {
+  const low = ids.includes("goshin") ? 1 : 0;
+  const calm = low || UNHAUNT.some((id) => (isWeapon(id) ? ids.includes(id) : !!tl[id])) ? 1 : 0;
+  return Math.max(low, js.includes("bunshin") && c.hits % 2 === 1 && !c.big ? 0.3 : 1) * Math.max(low, sp.curse > 0 ? 0.5 : 1) * (js.includes("kyusho") && c.means >= 3 ? 2 : 1) * Math.max(low, sp.lens) * (sp.ghost === 0 ? 1 : sp.ghost === c.n ? 2 : Math.max(calm, 0.4));
+}
 /** 1回の攻撃が、結界・手下・見切り・変身を通ってどれだけ入るか。art＝奥義を出しているか */
 export function through(js: readonly JutsuId[], sp: Spell, hit: { dmg: number; big: boolean }, foe: { hp: number; max: number }, art: boolean, n: number): { dmg: number; sp: Spell; stop: "" | "結界" | "手下" | "見切り" | "変身" } {
   const need = art ? 9 : hit.big ? 2 : 1;
@@ -964,7 +1028,8 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   const lost: number[] = [];
   const play = (i: number, idx: number, rest: number, back: boolean) => {
     const kind = SAMPLE[i % 10];
-    if (ki >= KI && !art && foe.rule !== "noart") {
+    // 忠盛の木太刀は、奥義を出さずに気をためておくものとする
+    if (ki >= KI && !art && foe.rule !== "noart" && !k.ids.includes("tadamori")) {
       art = ougiOf(k.weapon.id, k.up);
       ki = kiAfter(k);
       combo += art.now?.combo ?? 0;
@@ -996,11 +1061,11 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     hits++;
     if (combo >= 3) broke = true;
     const fast = i % 2 === 0;
-    const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "" && !DARES.includes(foe.kind as DareKind), weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed };
+    const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "" && !DARES.includes(foe.kind as DareKind), weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed, spells: foe.js.length, vital: js.includes("kyusho"), full: ki >= KI && !art };
     const angry = foe.armor && hp <= foe.max / 2;
     // なりすましの問いは、見抜けるものとする
-    if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: 2, ask: ASK };
-    const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
+    if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: lensOf(k, true), ask: ASK };
+    const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(k, js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
     const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
     const hit = { ...raw, dmg: (foe.rule === "fast" && !fast) || (foe.rule === "combo" && combo < 3) ? 0 : past.dmg };
     const om = omen(js, past.sp, hit.big || !!art);
@@ -1020,14 +1085,19 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     hp += grow;
     dmg -= grow;
     if (hp <= 0) {
+      // しるしの杉で、金色の狐が多く出る分（つかまえられるのは7割とみる）
+      if (foe.kind === "") gem += (goldRate(k) - GOLD.rate) * GOLD.gem * 0.7;
       slain++;
       hits = 0;
+      const over = -hp;
       foe = after(foe);
       weak = isWeakTo(gear, foe.id);
       broke = foe.id === "kitsune";
       js = jutsuOn(k, foe.js);
       sp = spellOf(js, back ? [] : wf(i + 1));
-      hp = Math.max(1, foe.hp - spill(js, -hp, foe.max));
+      hp = Math.max(1, foe.hp - spill(js, carry(k, over), foe.max));
+      // 余りのうち、武器の力で増えた分だけを足す（もとの余りは、もう dmg に入っている）
+      dmg += Math.max(0, Math.min(carry(k, over) - over, foe.hp - hp - over));
     } else {
       if (whole && turned(js, hp, foe.max)) {
         foe = { ...foe, id: turnInto(foe.id) };
@@ -1047,7 +1117,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   for (let i = 0; i < first.size; i++) play(i, i, first.size - 1 - i, false);
   combo = saved = 0;
   lost.slice().forEach((i, n) => play(i, 99, lost.length - 1 - n, true));
-  return { dmg: Math.round(dmg), gem, slain };
+  return { dmg: Math.round(dmg), gem: Math.round(gem), slain };
 }
 /** その相手と戦うときの持ち物。宝物なしの難題では、宝物を外す */
 export const kitFor = (s: HyakkiSave, gear: Gear, foe: { rule?: Rule }, basis?: ReturnType<typeof kitBase>) => loadout(s, foe.rule === "notr" ? { ...gear, tq: "", tq2: "" } : gear, basis);
@@ -1066,6 +1136,9 @@ export const GOALS: Record<Goal, { name: string; text: string }> = {
   safe: { name: "まちがえても強い", text: "半分くらい「まだ」になりそうなとき" },
   gem: { name: "霊玉を集める", text: "1戦でもらえる霊玉がいちばん多い" },
 };
+/** おすすめを探すとき、2周目から試す武器の数・宝物を選び直す武器の組の数・組み合わせを試す宝物の数 */
+const KEEP_W = 22;
+const BEAM = 6;
 const KEEP = 12;
 export type Advice = { goal: Goal; gear: Gear; dmg: number; gem: number; slain: number };
 /**
@@ -1089,18 +1162,41 @@ function search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Advice {
   const look = (g: Gear) => {
     const p = point(g);
     if (p > top) [best, top] = [g, p];
+    return p;
   };
+  /** 武器はそのままで、宝物を選び直す。1つずつつけてみて良かった順に KEEP 個を残し、その中の組み合わせを試す */
+  const tuneT = (w: Gear) => {
+    const cs = ts.map((id) => [id, look({ ...w, tq: id, tq2: "" })] as const).sort((a, b) => b[1] - a[1]).slice(0, KEEP).map(([id]) => id);
+    cs.forEach((a, i) => cs.slice(i + 1).forEach((b) => look({ ...w, tq: a, tq2: b })));
+  };
+  /** 宝物はそのままで、武器の組を全部試し、良かった順に返す */
+  const tuneW = ({ tq, tq2 }: Gear, arms: WeaponId[]) => {
+    const all: [Gear, number][] = [];
+    // もろ矢の弓は、2本目を持たないほうが強い
+    for (const eq of arms)
+      for (const eq2 of ws.length < 2 ? ([""] as const) : eq === "moroya" ? ([...arms, ""] as const) : arms)
+        if (eq !== eq2) {
+          const g = { eq, eq2, tq, tq2 };
+          all.push([g, look(g)]);
+        }
+    return all.sort((a, b) => b[1] - a[1]).map(([g]) => g);
+  };
+  // いちばん良い組だけを追うと、宝物との組み合わせで化ける武器を見のがすので、上位のいくつかで宝物を選び直す
+  tuneT(best);
+  let arms = ws;
   for (let n = 0; n < 3; n++) {
     const was = best;
-    const { tq, tq2 } = best;
-    // もろ矢の弓は、2本目を持たないほうが強い
-    for (const eq of ws) for (const eq2 of ws.length < 2 ? ([""] as const) : eq === "moroya" ? ([...ws, ""] as const) : ws) if (eq !== eq2) look({ eq, eq2, tq, tq2 });
-    const w = best;
-    if (n > 0 && w === was) break;
-    // 宝物は、1つずつつけてみて良かった順に KEEP 個を残し、その中の組み合わせを試す
-    const cs = ts.map((id) => [id, point({ ...w, tq: id, tq2: "" })] as const).sort((a, b) => b[1] - a[1]).slice(0, KEEP).map(([id]) => id);
-    cs.forEach((a, i) => (cs.length > 1 ? cs.slice(i + 1) : ([""] as const)).forEach((b) => look({ ...w, tq: a, tq2: b })));
-    if (best === w && n > 0) break;
+    const list = tuneW(best, arms);
+    if (n === 0) arms = [...new Set(list.flatMap(({ eq, eq2 }) => (eq2 ? [eq, eq2] : [eq])))].slice(0, KEEP_W);
+    else if (best === was) break;
+    const tried = new Set<string>();
+    for (const g of list) {
+      const key = [g.eq, g.eq2].sort().join();
+      if (tried.has(key)) continue;
+      tried.add(key);
+      tuneT(g);
+      if (tried.size >= BEAM) break;
+    }
   }
   return { goal, gear: best, ...run(best, false) };
 }

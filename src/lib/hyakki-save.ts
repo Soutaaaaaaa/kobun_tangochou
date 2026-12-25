@@ -8,12 +8,14 @@ export type WeaponId =
   | "yumi" | "higekiri" | "kogitsune" | "hizamaru" | "onimaru" | "kogarasu" | "shishio" | "dojigiri" | "kusanagi"
   | "uzuchi" | "kuwa" | "yoshitsune" | "iwatoshi" | "yoichi" | "nukemaru" | "raijodo" | "juzumaru" | "odenta" | "mikazuki" | "futsu" | "ohabari" | "nuboko"
   | "azusa" | "ayame" | "yagen" | "tonbo" | "nikkari" | "shichishi" | "heshikiri" | "ikutachi" | "makako"
+  | "hama" | "akuta" | "haya" | "sanko" | "kotsuren" | "ima" | "tametomo" | "hidesato" | "tadamori" | "tomoe" | "hateki" | "goshin"
   | "makuragami" | "noto" | "nata" | "senbon" | "moroya" | "totsuka" | "michinaga" | "hari";
 export type BossId = "nue" | "shuten" | "orochi";
 export type TreasureId =
   | "hiogi" | "kai" | "misu" | "fumi" | "biwa" | "kozuchi" | "hagoromo" | "eda" | "hachi" | "kawagoromo" | "tama" | "koyasu"
   | "takimono" | "sai" | "mari" | "saeda" | "fusego" | "kakuremino" | "sessho" | "seizan" | "kagami" | "magatama" | "kusuri"
-  | "suzuri" | "yugao" | "karagoromo" | "tosa" | "tamate" | "tobiume" | "nyoi" | "tokusa";
+  | "suzuri" | "yugao" | "karagoromo" | "tosa" | "tamate" | "tobiume" | "nyoi" | "tokusa"
+  | "momo" | "katashiro" | "hiuchi" | "keshi" | "fue" | "sugi" | "emaki" | "shoma" | "darani";
 export type ItemId = WeaponId | TreasureId;
 export type QuestId = "learn" | "redo" | "combo" | "crit" | "ougi" | "kill" | "typed" | "ex" | "raid" | "fresh" | "many" | "clean" | "fast" | "weak" | "large";
 /** 怨霊になった語の記録：[日をあけて正解した回数の合計, 最後に正解した日, 成仏したときのまちがいの数] */
@@ -110,13 +112,15 @@ export const BOSS_IDS: BossId[] = ["nue", "shuten", "orochi"];
 export const LIMITED: WeaponId[] = ["makuragami", "noto", "nata", "senbon", "moroya", "totsuka", "michinaga", "hari"];
 /** おみくじでしか手に入らない武器（限定も入れる） */
 export const DRAW_WEAPONS: WeaponId[] = ["uzuchi", "kuwa", "yoshitsune", "iwatoshi", "yoichi", "nukemaru", "raijodo", "juzumaru", "odenta", "mikazuki", "futsu", "ohabari", "nuboko",
-  "azusa", "ayame", "yagen", "tonbo", "nikkari", "shichishi", "heshikiri", "ikutachi", "makako", ...LIMITED,
+  "azusa", "ayame", "yagen", "tonbo", "nikkari", "shichishi", "heshikiri", "ikutachi", "makako",
+  "hama", "akuta", "haya", "sanko", "kotsuren", "ima", "tametomo", "hidesato", "tadamori", "tomoe", "hateki", "goshin", ...LIMITED,
 ];
 export const WEAPON_IDS: WeaponId[] = [...STAGE_WEAPONS, ...BOSS_IDS.map((b) => BOSS_WEAPON[b]), ...DRAW_WEAPONS];
 export const TREASURE_IDS: TreasureId[] = [
   "hiogi", "kai", "misu", "fumi", "takimono", "sai", "mari", "biwa", "kozuchi", "hagoromo", "saeda", "fusego", "kakuremino",
   "eda", "hachi", "kawagoromo", "tama", "koyasu", "sessho", "seizan", "kagami", "magatama", "kusuri",
   "suzuri", "yugao", "karagoromo", "tosa", "tamate", "tobiume", "nyoi", "tokusa",
+  "momo", "katashiro", "hiuchi", "keshi", "fue", "sugi", "emaki", "shoma", "darani",
 ];
 export const ITEM_IDS: ItemId[] = [...WEAPON_IDS, ...TREASURE_IDS];
 export const MAX_LV = 10;

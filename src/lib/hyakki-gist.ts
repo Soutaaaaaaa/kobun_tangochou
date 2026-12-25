@@ -1,4 +1,4 @@
-import { AWAKE, TREASURES, WEAPONS, awake, isWeapon, trLv, trPower, type ItemId, type TreasureId, type WeaponId } from "./hyakki";
+import { AWAKE, BREAK, JUTSU, TREASURES, WEAPONS, awake, isWeapon, trLv, trPower, type ItemId, type TreasureId, type WeaponId } from "./hyakki";
 import type { HyakkiSave } from "./hyakki-save";
 import type { Power } from "./hyakki-data";
 
@@ -19,7 +19,7 @@ const WEAPON_GIST: Record<WeaponId, (c: string) => Gist> = {
   onimaru: (c) => g("苦手の語", c, "必ず会心"),
   kogarasu: () => g("会心のたび", "+1", "霊玉"),
   shishio: () => g("強敵・大妖怪・百物語", "1.5倍", "攻撃"),
-  dojigiri: (c) => g("3連ごと", c, "会心"),
+  dojigiri: (c) => g("2連ごと", c, "会心"),
   kusanagi: () => g("連が続くほど", "+60%", "攻撃 最大"),
   uzuchi: () => g("妖怪のしかけ", "無効", "攻撃が下がらない"),
   kuwa: (c) => g("最初の4枚", c, "必ず会心"),
@@ -35,14 +35,26 @@ const WEAPON_GIST: Record<WeaponId, (c: string) => Gist> = {
   ohabari: () => g("相手の体力が半分以下", "1.7倍", "攻撃"),
   nuboko: () => g("まだ覚えていない語", "1.8倍", "攻撃"),
   azusa: () => g("会心の次の1枚", "1.5倍", "攻撃"),
-  ayame: () => g("意味が1つの語", "1.6倍", "攻撃"),
+  ayame: () => g("意味が1つの語", "1.8倍", "攻撃"),
   yagen: () => g("「まだ」が出るまで", "1.6倍", "攻撃"),
-  tonbo: () => g("6枚目から", "1.5倍", "攻撃"),
-  nikkari: () => g("前にまちがえた語", "1.7倍", "攻撃"),
+  tonbo: () => g("6枚目から", "1.7倍", "攻撃"),
+  nikkari: () => g("前にまちがえた語", "2倍", "攻撃"),
   shichishi: () => g("意味が多い語ほど", "+75%", "攻撃 最大"),
   heshikiri: () => g("妖怪を倒すたび", "+25%", "攻撃 4体まで"),
-  ikutachi: () => g("覚えている語", "2倍", "攻撃"),
+  ikutachi: () => g("覚えている語", "2.3倍", "攻撃"),
   makako: () => g("会心を出すたび", "+0.3倍", "会心 6回まで"),
+  hama: () => g("妖術1つにつき", "+15%", "攻撃"),
+  akuta: () => g("5連から", "1.4倍", "攻撃"),
+  haya: () => g("相手の体力が3分の1以下", "2.5倍", "攻撃"),
+  sanko: () => g("妖術を持つ相手", "1.3倍", "攻撃"),
+  kotsuren: () => g("相手ごとの最初の3回", "1.5倍", "攻撃"),
+  ima: () => g("意味が3つ以上の語", "1.8倍", "攻撃"),
+  tametomo: () => g("余ったダメージが", "2倍", "次の相手に"),
+  hidesato: () => g("相手ごとの3回目", "6倍", "攻撃"),
+  tadamori: () => g("気がいっぱいのあいだ", "3倍", "攻撃"),
+  tomoe: () => g("2本目の武器の", "半分", "攻撃を足す"),
+  hateki: () => g("妖術1つにつき", "+25%", "攻撃"),
+  goshin: () => g("しかけ・妖術でも", "無効", "攻撃が下がらない"),
   makuragami: () => g("「まだ」のときも", "攻撃", "物の怪が代わりに"),
   noto: () => g("もう1本の武器の倍率", "2回", "かかる"),
   nata: () => g("持っている霊玉3個ごと", "+1%", "攻撃 +100%まで"),
@@ -65,7 +77,7 @@ const POWER_GIST: Record<keyof Power, (x: number) => Gist> = {
 };
 /** 力がいくつかある宝物で、先に見せるもの（書いていなければ、1つしかない） */
 const MAIN: Partial<Record<TreasureId, keyof Power>> = {
-  hagoromo: "guard", hachi: "guard", kawagoromo: "ward", takimono: "atk", mari: "first", saeda: "atk", fusego: "ward", kakuremino: "guard", sessho: "first", seizan: "gem", kagami: "crit", magatama: "atk", kusuri: "guard",
+  hagoromo: "guard", hachi: "guard", kawagoromo: "ward", takimono: "atk", mari: "first", saeda: "atk", fusego: "ward", kakuremino: "guard", sessho: "first", seizan: "gem", kagami: "crit", magatama: "atk", kusuri: "guard", koyasu: "first", misu: "ward", kai: "back", fumi: "gem",
 };
 /** 条件つきの宝物。数字は説明の文（fx）から取るので、強さを変えても食いちがわない */
 const FX_GIST: Partial<Record<TreasureId, (x: string) => Gist>> = {
@@ -76,11 +88,19 @@ const FX_GIST: Partial<Record<TreasureId, (x: string) => Gist>> = {
   tamate: (x) => g("最後の3枚", x, "攻撃"),
   tobiume: () => g("連が切れても", "半分", "残る"),
   nyoi: () => g("奥義のあとも", "2つ", "気が残る"),
+  hiuchi: (x) => g("相手の体力が半分以下", x, "攻撃"),
+  emaki: (x) => g("妖術1つにつき", x, "攻撃"),
+  sugi: (x) => g("金色の狐が出る割合", x, "に上がる"),
   tokusa: (x) => g("蔵の力が", x, "になる"),
 };
 
 export function gistOf(s: HyakkiSave, id: ItemId): Gist {
   if (isWeapon(id)) return WEAPON_GIST[id](`${r1(WEAPONS[id].crit + (awake(s, id) ? AWAKE.crit : 0))}倍`);
+  // 妖術を消す宝物は、それをいちばん大きく見せる
+  const off = BREAK[id];
+  if (off && id !== "hiuchi") return g(off.map((j) => JUTSU[j].name).join("・"), "無効", "妖術が効かない");
+  if (id === "keshi") return g("生霊が憑いても", "無効", "攻撃が下がらない");
+  if (id === "darani") return g("相手の妖術を", "1つ", "消す");
   const fx = FX_GIST[id];
   // 説明の文の最後の数字（「最初の3枚が1.5倍」なら 1.5倍）
   if (fx) return fx(TREASURES[id].fx!(Math.max(1, trLv(s, id))).match(/\+?[\d.]+(?:倍|%)/g)?.at(-1) ?? "");

@@ -535,6 +535,8 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-hero span:first-child { text-align: right; }
 .hy-hero b { font-size: 36px; line-height: 1.2; color: #ffce3a; font-variant-numeric: tabular-nums; }
 .hy-badges { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 700; }
+.hy-foil.hy-foil { background: #6a3fc0; }
+.hy-power > .hy-foils { justify-content: flex-start; gap: 6px 8px; } .hy-foils > span { padding: 1px 10px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px rgba(217, 184, 255, .5); color: #d9b8ff; font-size: 13px; } .hy-foils > .hy-ready { background: #6a3fc0; box-shadow: none; color: #fff; } .hy-foils small { margin-left: 6px; color: #ffe08a; }
 .hy-badges em { padding: 0 9px; border-radius: 5px; background: #d92b48; font-style: normal; }
 .hy-spec { display: grid; gap: 8px; }
 .hy-spec > div { display: grid; grid-template-columns: 3em 1fr; align-items: baseline; gap: 8px; }
