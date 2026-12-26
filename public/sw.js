@@ -2,21 +2,23 @@
 // 役割はよっつ:
 //  (1) PWA としてインストール可能にするための fetch ハンドラを持つこと
 //  (2) 静的ファイル（アイコン・背景・/_next/static）と文字（Google Fonts）をキャッシュして体感を軽くすること
-//  (3) 通信が弱いときだけ、前に開いた画面の骨組みを先に出すこと（学習記録は入っていない。記録は画面の中で読み込む）
+//  (3) 通信が弱いときと圏外のときだけ、前に開いた画面の骨組みを先に出すこと（学習記録は入っていない。記録は画面の中で読み込む）
 //  (4) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
 // API・認証・Supabase など、ほかの通信はキャッシュせず必ずネットワークに通す。
 
 // 背景画像などを差し替えたときは数字を上げると、古いキャッシュがまるごと消える。
 const CACHE = "kg-static-v2";
 const FONTS = "kg-fonts-v1";
-// 画面の骨組み。PAGES は VersionWatch（新しい版に読み込み直すとき）、RSC は layout.tsx（版が変わったとき）も消すので、名前をそろえる
-const PAGES = "kg-pages-v1";
+// 画面の骨組み。src/lib/offline.ts も書き、RSC は layout.tsx（版が変わったとき）も消すので、名前をそろえる
+const PAGES = "kg-pages-v2";
+// 新しい版に読み込み直すときの印（src/lib/offline.ts の FRESH）
+const FRESH = "/__fresh";
 const RSC = "kg-rsc-v1";
 const KEEP = [CACHE, FONTS, PAGES, RSC];
 // 画面の返事をこれだけ待っても来なければ、前に開いたときの骨組みを出す（ミリ秒）
 const PATIENCE = 400;
 // 残しておく数（古い版のファイルがたまり続けないように、古い順に消す）
-const LIMIT = { [CACHE]: 400, [FONTS]: 500, [PAGES]: 20, [RSC]: 80 };
+const LIMIT = { [CACHE]: 400, [FONTS]: 500, [PAGES]: 40, [RSC]: 80 };
 
 async function save(name, req, res) {
   const cache = await caches.open(name);
@@ -69,7 +71,7 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com") return font(event, url);
   if (url.origin === self.location.origin && !url.pathname.startsWith("/api/") && !/^\/(login|signup)/.test(url.pathname)) {
-    if (req.mode === "navigate") return page(event);
+    if (req.mode === "navigate") return page(event, url);
     if (req.headers.get("RSC") === "1" && url.searchParams.has("_rsc")) return part(event);
   }
   if (!isCacheableStatic(url)) return; // API・認証・外部はそのままネットワークへ
@@ -113,8 +115,20 @@ async function forget() {
   await Promise.all([caches.delete(PAGES), caches.delete(RSC)]);
 }
 
+/** 残す名前。? 以降がちがっても骨組みは同じ。セクションは番号だけがちがうので、1つの見本を使う */
+const pageKey = (url) => (/^\/section\/[\w%.-]+$/.test(url.pathname) ? "/section/kg-any" : url.pathname);
+
+/** 残してある画面（なければ undefined） */
+async function kept(url) {
+  const key = pageKey(url);
+  const old = await caches.open(PAGES).then((c) => c.match(key));
+  if (!old || !key.endsWith("kg-any")) return old;
+  const id = url.pathname.slice("/section/".length);
+  return new Response((await old.text()).replaceAll("kg-any", id), { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
 /** 画面を残す。使うファイルが全部そろってから残す（公開のあとに古いファイルが無くなっても、残した画面は開けるように） */
-async function keepPage(req, res, at) {
+async function keepPage(url, res, at) {
   const html = await res.clone().text();
   const files = [...new Set(html.match(/\/_next\/static\/[\w./%()\[\]~-]+?\.(?:js|css)/g) || [])];
   const cache = await caches.open(CACHE);
@@ -129,32 +143,44 @@ async function keepPage(req, res, at) {
       await cache.put(f, r);
     })
   );
-  if (at === era) await save(PAGES, req.url, res);
+  if (at === era) await save(PAGES, url.pathname, res);
 }
 
-/** 画面を開くとき。ふだんは必ず新しいものを待ち、PATIENCE を過ぎたときだけ前の骨組みを出す（届いた分は次のために残す） */
-function page(event) {
-  const req = event.request;
+/**
+ * 画面を開くとき。ふだんは必ず新しいものを待ち、PATIENCE を過ぎたときと圏外のときだけ、残してある骨組みを出す。
+ * 残すのは、いつも開くトップだけ（ほかの画面は src/lib/offline.ts が、電波のあるうちにまとめて残す）
+ */
+function page(event, url) {
   const at = era;
-  const net = fetch(req);
+  const net = fetch(event.request);
   event.waitUntil(
     net
       .then((res) => {
         // ログインが切れていた
         if (res.type === "opaqueredirect" || res.redirected) return forget();
-        if (res.ok) return keepPage(req, res.clone(), at);
+        if (res.ok && url.pathname === "/" && !url.search) return keepPage(url, res.clone(), at);
       })
       .catch(() => {})
   );
   event.respondWith(
     (async () => {
-      const old = await caches.open(PAGES).then((c) => c.match(req.url));
-      if (!old) return net;
-      const late = new Promise((ok) => setTimeout(() => ok(null), PATIENCE));
-      // サーバーの一時的な失敗のときも、前の骨組みを出す。
-      // 圏外のとき（net が失敗）は今までどおり開かない
-      const res = await Promise.race([net, late]);
-      return res && res.status < 500 ? res : old;
+      const pages = await caches.open(PAGES);
+      const old = await kept(url);
+      // 新しい版に読み込み直すとき（VersionWatch）は、遅くても新しいものを待つ
+      const fresh = await pages.match(FRESH);
+      if (fresh) await pages.delete(FRESH);
+      try {
+        if (!old) return await net;
+        const late = new Promise((ok) => setTimeout(() => ok(null), fresh ? 20000 : PATIENCE));
+        const res = await Promise.race([net, late]);
+        // サーバーの一時的な失敗のときも、残してある骨組みを出す
+        return res && res.status < 500 ? res : old;
+      } catch (e) {
+        if (old) return old;
+        // 圏外で、その画面を残していない：トップへ
+        if (url.pathname !== "/" && (await pages.match("/"))) return Response.redirect("/", 302);
+        throw e;
+      }
     })()
   );
 }

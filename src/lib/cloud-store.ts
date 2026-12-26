@@ -32,8 +32,26 @@ export function setCloudPusher(fn: ((row: CloudRow) => void) | null) {
 }
 /** 端末の記録を書いた／消したあとに呼ぶ（消したときは value を省く） */
 export function cloudMirror(localKey: string, value?: unknown) {
-  if (!pusher || !isSynced(localKey)) return;
-  pusher({ key: toCloud(localKey), value: value === undefined ? ({ deleted: true, at: Date.now() } satisfies Deleted) : value });
+  if (!isSynced(localKey)) return;
+  const at = Date.now();
+  if (value === undefined) noteGone(localKey, at);
+  pusher?.({ key: toCloud(localKey), value: value === undefined ? ({ deleted: true, at } satisfies Deleted) : value });
+}
+
+/**
+ * 終えた・やめた学習の「消した時刻」。圏外で終えると、消した印をアカウントに送れないので、端末に覚えておいて次に合わせるときに送る
+ * （覚えておかないと、アカウントに残った古い続きが「中断中」としてよみがえる）
+ */
+const GONE = "kobun-gone";
+const readGone = () => {
+  const x = readLocal(GONE);
+  return (x && typeof x === "object" ? x : {}) as Record<string, number>;
+};
+function noteGone(localKey: string, at: number) {
+  if (!localKey.startsWith(SESSION)) return;
+  // 30日より前のものは、もういらない
+  const keep = Object.entries(readGone()).filter(([, t]) => at - t < 30 * 864e5);
+  writeLocal(GONE, { ...Object.fromEntries(keep), [localKey]: at });
 }
 
 /* ---------- アカウントの記録と、この端末の記録を合わせる ---------- */
@@ -83,8 +101,9 @@ export function mergeFromCloud(rows: CloudRow[]): CloudRow[] {
     }
   } catch {}
 
+  const gone = readGone();
   for (const key of keys) {
-    const local = readLocal(key);
+    const local = readLocal(key) ?? (key.startsWith(SESSION) && gone[key] ? ({ deleted: true, at: gone[key] } satisfies Deleted) : undefined);
     const cloud = remote.get(key);
     if (key.startsWith(SESSION)) {
       // 新しく保存した方を残す（消した印も「消した時刻」で比べる）

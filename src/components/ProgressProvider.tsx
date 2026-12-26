@@ -7,6 +7,7 @@ import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { stepRecall, type RecallMap } from "@/lib/recall";
 import { readSnapshot, writeSnapshot } from "@/lib/snapshot";
+import { PAGES, RSC, nextChance, prepareOffline } from "@/lib/offline";
 import { makeOutbox, type JobInput } from "@/lib/outbox";
 import { dayKey, type DayMap } from "@/lib/streak";
 
@@ -59,15 +60,23 @@ const weakNet = () => {
   return !!n && n.responseStart - n.fetchStart >= 390;
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-/** 読み込みに失敗したら、少しあけてもう2回まで試す（通信が一瞬切れただけのときのため） */
-async function retry<T extends { error: unknown }>(get: () => PromiseLike<T>): Promise<T> {
+/**
+ * 読み込みに失敗したら、少しあけてもう2回まで試す（通信が一瞬切れただけのときのため）。
+ * keep＝写しを出しているあいだは、あきらめずに、つながるまで待って試す（圏外）
+ */
+async function retry<T extends { error: unknown }>(get: () => PromiseLike<T>, keep: () => boolean): Promise<T> {
   for (const ms of [1500, 4000]) {
     const r = await get();
     // code があるのは、サーバーまで届いて断られたとき。やり直しても同じ
     if (!r.error || (r.error as { code?: string }).code) return r;
+    if (keep()) break;
     await sleep(ms);
   }
-  return get();
+  for (;;) {
+    const r = await get();
+    if (!r.error || (r.error as { code?: string }).code || !keep()) return r;
+    await nextChance();
+  }
 }
 
 const COLS =
@@ -152,7 +161,7 @@ export default function ProgressProvider({
     void supabase.auth.getSession().then(async ({ data, error }) => {
       if (error || data.session?.user.id === userId) return;
       try {
-        await Promise.all(["kg-pages-v1", "kg-rsc-v1"].map((k) => caches.delete(k)));
+        await Promise.all([PAGES, RSC].map((k) => caches.delete(k)));
       } catch {}
       window.location.replace("/");
     });
@@ -173,7 +182,7 @@ export default function ProgressProvider({
       if (!got.days) setDays(snap.days);
       if (!got.recall && snap.recall) setRecall(snap.recall);
       if (!got.prefs && snap.prefs) setPrefs(snap.prefs);
-    }, weakNet() ? 0 : PATIENCE);
+    }, !navigator.onLine || weakNet() ? 0 : PATIENCE);
     return () => clearTimeout(t);
   }, [userId]);
 
@@ -188,7 +197,7 @@ export default function ProgressProvider({
     const settled = async <T extends { error: unknown }>(get: () => PromiseLike<T>, show: (r: T) => void) => {
       for (let k = 0; alive; k++) {
         const at = sent.current.n;
-        const r = await retry(get);
+        const r = await retry(get, () => alive && sent.current.shown);
         if (!alive) return;
         const clean = sent.current.n === at && outbox.size() === 0;
         if (clean || (k === 0 && !sent.current.shown)) show(r);
@@ -234,6 +243,7 @@ export default function ProgressProvider({
             .eq("user_id", userId)
             .order("word_no")
             .range(from, from + PAGE - 1),
+          () => alive && sent.current.shown,
         );
         if (!alive) return;
         if (error) {
@@ -258,6 +268,15 @@ export default function ProgressProvider({
     };
   }, [supabase, userId]);
 
+  // 圏外でも開けるように、記録がそろって落ち着いたら、画面を端末に用意しておく（版ごとに1回）
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => {
+      if (real.current.progress) void prepareOffline(userId);
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [loading, userId]);
+
   // 写しを残す：全部届いたあとと、画面を離れるとき（答えるたびに書くと重いので、書かない）
   const now = useRef({ progress, days, recall, prefs });
   now.current = { progress, days, recall, prefs };
@@ -266,8 +285,9 @@ export default function ProgressProvider({
     const keep = () => {
       const { progress, days, recall, prefs } = now.current;
       const got = real.current;
-      // 読めなかったもの（空や既定値）は残さない
-      if (got.progress && days && (got.days || sent.current.shown)) writeSnapshot(userId, { progress, days, recall, prefs: got.prefs ? prefs : null });
+      const { shown } = sent.current;
+      // 読めなかったもの（空や既定値）は残さない。圏外で写しの上に答えた分は残す（圏外のまま開き直しても見えるように）
+      if ((got.progress || shown) && days && (got.days || shown)) writeSnapshot(userId, { progress, days, recall, prefs: got.prefs || shown ? prefs : null });
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") keep();
@@ -324,7 +344,16 @@ export default function ProgressProvider({
   /* ---------- 目標と通知 ---------- */
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  /** 変えたけれど、まだアカウントに届いていない項目 */
   const edited = useRef<Partial<KgPrefs>>({});
+  const sendEdited = useCallback(async () => {
+    const patch = edited.current;
+    if (Object.keys(patch).length === 0) return null;
+    // 変えた項目だけを送る（古い値で、ほかの端末の変更を上書きしないように）
+    const { error } = await supabase.from("kg_prefs").upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() });
+    if (!error && edited.current === patch) edited.current = {};
+    return error;
+  }, [supabase, userId]);
   useEffect(() => {
     let alive = true;
     const PREF_COLS = "daily_goal,remind_enabled,remind_min,remind_only_if_needed";
@@ -366,7 +395,7 @@ export default function ProgressProvider({
     };
 
     (async () => {
-      let { data, error } = await retry(() => supabase.from("kg_prefs").select(`${PREF_COLS},settings`).eq("user_id", userId).maybeSingle());
+      let { data, error } = await retry(() => supabase.from("kg_prefs").select(`${PREF_COLS},settings`).eq("user_id", userId).maybeSingle(), () => alive && sent.current.shown);
       // 0029 の SQL が未実行（settings 列がない）なら、設定はこの端末だけに保存する
       const synced = !(error && error.code === "42703");
       if (!synced) ({ data, error } = await supabase.from("kg_prefs").select(PREF_COLS).eq("user_id", userId).maybeSingle());
@@ -377,7 +406,8 @@ export default function ProgressProvider({
         real.current.prefs = true;
         prevAnswers.current = null;
       }
-      // 待つあいだに変えた分（edited）は、届いた設定より新しい
+      // 待つあいだに変えた分（edited）は、届いた設定より新しい。まだ送れていなければ送る
+      if (!error) void sendEdited();
       if (!error || !prefsRef.current) setPrefs(error ? KG_DEFAULT : { ...KG_DEFAULT, ...rest, ...edited.current });
       if (error || !synced) return;
       // 読み込み前にこの端末で変えていた／アカウントにまだ無いときは、この端末の設定を保存する
@@ -385,19 +415,25 @@ export default function ProgressProvider({
       else upload(getSettings());
       setSettingsSaver(save);
       document.addEventListener("visibilitychange", pull);
+      window.addEventListener("online", pull);
       document.addEventListener("visibilitychange", onHide);
       window.addEventListener("pagehide", flush);
     })();
+    // 圏外で変えた目標を、つながったときに送る
+    const onOnline = () => void sendEdited();
+    window.addEventListener("online", onOnline);
 
     return () => {
       alive = false;
       flush();
       setSettingsSaver(null);
       document.removeEventListener("visibilitychange", pull);
+      window.removeEventListener("online", pull);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flush);
     };
-  }, [supabase, userId]);
+  }, [supabase, userId, sendEdited]);
 
   // ---------- 中断中の学習・タイムアタックの自己ベストをアカウントに保存する（kg_saves / cloud-store） ----------
   useEffect(() => {
@@ -438,9 +474,11 @@ export default function ProgressProvider({
       else timer = setTimeout(flush, 1200);
     };
 
-    // 0031 の SQL が未実行（表がない）なら、この端末だけに保存する
+    // 0031 の SQL が未実行（表がない）なら、この端末だけに保存する。
+    // first＝開いて最初の読み込み。圏外なら、つながるまで待つ
+    let first = true;
     const pull = async () => {
-      const { data, error } = await supabase.from("kg_saves").select("key,value").eq("user_id", userId);
+      const { data, error } = await retry(() => supabase.from("kg_saves").select("key,value").eq("user_id", userId), () => alive && first);
       if (!alive) return false;
       if (error) {
         if (error.code !== "42P01" && error.code !== "PGRST205") console.error("kg_saves load", error);
@@ -458,9 +496,12 @@ export default function ProgressProvider({
     };
 
     void (async () => {
-      if (!(await pull()) || !alive) return;
+      const ok = await pull();
+      first = false;
+      if (!ok || !alive) return;
       setCloudPusher(push);
       document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("online", onVisible);
       window.addEventListener("pagehide", flush);
     })();
 
@@ -469,6 +510,7 @@ export default function ProgressProvider({
       flush();
       setCloudPusher(null);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
       window.removeEventListener("pagehide", flush);
     };
   }, [supabase, userId]);
@@ -477,13 +519,12 @@ export default function ProgressProvider({
     async (patch: Partial<KgPrefs>) => {
       const next = { ...(prefsRef.current ?? KG_DEFAULT), ...patch };
       setPrefs(next);
-      if (!real.current.prefs) edited.current = { ...edited.current, ...patch };
-      // 本物が届く前は、変えた項目だけを送る（写しの古い値で、ほかの端末の変更を上書きしないように）
-      const { error } = await supabase.from("kg_prefs").upsert({ user_id: userId, ...(real.current.prefs ? next : patch), updated_at: new Date().toISOString() });
-      if (error) setError(`目標・通知の設定を保存できませんでした。（詳細: ${error.code ?? ""} ${error.message}）`);
+      edited.current = { ...edited.current, ...patch };
+      const error = await sendEdited();
+      if (error) setError(error.code ? `目標・通知の設定を保存できませんでした。（詳細: ${error.code} ${error.message}）` : "目標・通知の設定は、まだ送れていません。このまま開いておくと、つながったときに送ります。");
       return !error;
     },
-    [supabase, userId],
+    [sendEdited],
   );
   const todayAnswers = days?.get(dayKey())?.answers ?? 0;
 
