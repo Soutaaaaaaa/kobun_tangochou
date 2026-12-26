@@ -852,9 +852,7 @@ export function makeRiddle(book: BookId, progress: ProgressMap, deck: Word[], do
 
 /** なりすまし：覚えた語の意味が、本物か偽物か。ok は 0＝本物、1＝偽物 */
 export type Fake = { word: Word; mean: string; ok: 0 | 1; truth: string };
-export function makeFake(book: BookId, progress: ProgressMap, deck: Word[], done: Word[]): Fake | null {
-  const q = makeRiddle(book, progress, deck, done);
-  if (!q) return null;
+export function makeFake(q: Riddle): Fake {
   const word = q.words[q.ok];
   if (Math.random() < 0.5) return { word, mean: q.mean, ok: 0, truth: q.mean };
   // まぎらわしい語の意味のうち、この語にも当てはまるものは使わない
@@ -882,10 +880,15 @@ export function foeMul({ ids, fu }: Hold, foe: { id: FoeId; armor: boolean }, c:
 }
 /** 装備で消した分を除いた、効いている妖術。尊勝陀羅尼は、残った中のいちばん手ごわいもの（先頭）を消す。急所は、こちらの得なので消さない */
 export function jutsuOn({ ids, fu, tl }: Pick<Hold, "ids" | "fu" | "tl">, js: readonly JutsuId[]): JutsuId[] {
-  const off = new Set([...ids, ...(Object.keys(tl) as TreasureId[])].flatMap((id) => BREAK[id] ?? []));
-  const left = js.filter((id) => !off.has(id) && !(fu === "nu" && JUTSU[id].calm));
+  if (!js.length) return [];
+  const off = (j: JutsuId) => {
+    for (const id of ids) if (BREAK[id]?.includes(j)) return true;
+    for (const id in tl) if (BREAK[id as TreasureId]?.includes(j)) return true;
+    return fu === "nu" && !!JUTSU[j].calm;
+  };
+  const left = js.filter((id) => !off(id));
   const top = tl.darani ? left.find((id) => id !== "kyusho") : undefined;
-  return left.filter((id) => id !== top);
+  return top ? left.filter((id) => id !== top) : left;
 }
 /** 今の装備で、その妖術に備えができているか */
 export const readyFor = (k: Pick<Hold, "ids" | "fu" | "tl">, js: readonly JutsuId[], j: JutsuId) =>
@@ -980,8 +983,14 @@ export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
   return usual;
 }
 
-/** その相手を倒したあとに出てくる相手（実際の戦いと同じ順） */
+/** その相手を倒したあとに出てくる相手（実際の戦いと同じ順）。おすすめを探すとき何千回も呼ぶので、答えを覚えておく */
+const AFTER = new WeakMap<Target, Target>();
 function after(t: Target): Target {
+  let n = AFTER.get(t);
+  if (!n) AFTER.set(t, (n = nextOf(t)));
+  return n;
+}
+function nextOf(t: Target): Target {
   if (t.floor && t.floor < TOWER_TOP) {
     const n = towerAt(t.floor + 1);
     return { ...t, id: n.id, hp: n.max, max: n.max, armor: n.armor, js: towerJutsu(t.floor + 1), floor: t.floor + 1 };
@@ -1016,7 +1025,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   let weak = isWeakTo(gear, foe.id);
   let js = jutsuOn(k, foe.js);
   // 生霊は、このあと最初に出る苦手な語に取り憑くものとする（語の番号のかわりに、何枚目か＋1を使う）
-  const wf = (from: number) => Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k + 1).filter((n) => SAMPLE[(n - 1) % 10] === "w");
+  const wf = (from: number) => !js.includes("ikiryo") ? [] : Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k + 1).filter((n) => SAMPLE[(n - 1) % 10] === "w");
   let sp = spellOf(js, wf(0));
   let [dmg, gem, combo, saved, guard, right, hits, ki, crits, slain, hp] = [0, k.gem, 0, 0, k.weapon.guard, 0, 0, 0, 0, 0, foe.hp];
   let [lastCrit, broke] = [false, foe.id === "kitsune"];
@@ -1143,9 +1152,10 @@ const KEEP = 12;
 export type Advice = { goal: Goal; gear: Gear; dmg: number; gem: number; slain: number };
 /**
  * 持っている物の中から、その相手にいちばん合う装備を探す。
- * 武器と宝物をいっぺんに全部試すと遅いので、武器の組と宝物の組をかわるがわる選び直す
+ * 武器と宝物をいっぺんに全部試すと遅いので、武器の組と宝物の組をかわるがわる選び直す。
+ * 何千通りも試すので、とちゅうで止められるように、少し試すごとに yield する（adviseSoon）
  */
-function search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Advice {
+function* search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Generator<void, Advice> {
   const basis = kitBase(s);
   const ws = WEAPON_IDS.filter((id) => s.lv[id] > 0);
   const ts = TREASURE_IDS.filter((id) => s.tr[id] > 0);
@@ -1165,28 +1175,34 @@ function search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Advice {
     return p;
   };
   /** 武器はそのままで、宝物を選び直す。1つずつつけてみて良かった順に KEEP 個を残し、その中の組み合わせを試す */
-  const tuneT = (w: Gear) => {
+  const tuneT = function* (w: Gear) {
     const cs = ts.map((id) => [id, look({ ...w, tq: id, tq2: "" })] as const).sort((a, b) => b[1] - a[1]).slice(0, KEEP).map(([id]) => id);
-    cs.forEach((a, i) => cs.slice(i + 1).forEach((b) => look({ ...w, tq: a, tq2: b })));
+    yield;
+    for (const [i, a] of cs.entries()) {
+      for (const b of cs.slice(i + 1)) look({ ...w, tq: a, tq2: b });
+      yield;
+    }
   };
   /** 宝物はそのままで、武器の組を全部試し、良かった順に返す */
-  const tuneW = ({ tq, tq2 }: Gear, arms: WeaponId[]) => {
+  const tuneW = function* ({ tq, tq2 }: Gear, arms: WeaponId[]) {
     const all: [Gear, number][] = [];
     // もろ矢の弓は、2本目を持たないほうが強い
-    for (const eq of arms)
+    for (const eq of arms) {
       for (const eq2 of ws.length < 2 ? ([""] as const) : eq === "moroya" ? ([...arms, ""] as const) : arms)
         if (eq !== eq2) {
           const g = { eq, eq2, tq, tq2 };
           all.push([g, look(g)]);
         }
+      yield;
+    }
     return all.sort((a, b) => b[1] - a[1]).map(([g]) => g);
   };
   // いちばん良い組だけを追うと、宝物との組み合わせで化ける武器を見のがすので、上位のいくつかで宝物を選び直す
-  tuneT(best);
+  yield* tuneT(best);
   let arms = ws;
   for (let n = 0; n < 3; n++) {
     const was = best;
-    const list = tuneW(best, arms);
+    const list: Gear[] = yield* tuneW(best, arms);
     if (n === 0) arms = [...new Set(list.flatMap(({ eq, eq2 }) => (eq2 ? [eq, eq2] : [eq])))].slice(0, KEEP_W);
     else if (best === was) break;
     const tried = new Set<string>();
@@ -1194,28 +1210,68 @@ function search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Advice {
       const key = [g.eq, g.eq2].sort().join();
       if (tried.has(key)) continue;
       tried.add(key);
-      tuneT(g);
+      yield* tuneT(g);
       if (tried.size >= BEAM) break;
     }
   }
   return { goal, gear: best, ...run(best, false) };
 }
 const found = new Map<string, Advice>();
-/** おすすめの装備。同じ持ち物・相手・戦い方なら、前の答えを使う */
+const adviceKey = (s: HyakkiSave, foe: Target, st: Style) => JSON.stringify([s.lv, s.wd, s.aw, s.tr, s.vr, s.fu, [...dwellers(s, 2).values()], foe, st, s.lv.nata ? kitBase(s).gold : 0]);
+function remember(key: string, a: Advice) {
+  if (found.size > 60) found.clear();
+  found.set(key, a);
+}
+/** 今の装備でも同じ強さなら、今のまま */
+function orNow(a: Advice, s: HyakkiSave, foe: Target, st: Style): Advice {
+  if (a.goal !== "max" || sameGear(a.gear, s)) return a;
+  const now = guess(s, foe, st);
+  return now.dmg >= a.dmg && now.slain >= a.slain ? { goal: a.goal, gear: gearOf(s), ...now } : a;
+}
+/** おすすめの装備。同じ持ち物・相手・戦い方なら、前の答えを使う。その場で全部計算するので、画面を出すときは adviseSoon を使う */
 export function advise(s: HyakkiSave, foe: Target, st: Style, goals: Goal[] = ["max", "safe", "gem"]): Advice[] {
-  const base = JSON.stringify([s.lv, s.wd, s.aw, s.tr, s.vr, s.fu, [...dwellers(s, 2).values()], foe, st, s.lv.nata ? kitBase(s).gold : 0]);
+  const base = adviceKey(s, foe, st);
   return goals.map((goal) => {
-    const key = goal + base;
-    const a = found.get(key) ?? search(s, foe, st, goal);
-    if (found.size > 60) found.clear();
-    found.set(key, a);
-    // 今の装備でも同じ強さなら、今のまま
-    if (goal === "max" && !sameGear(a.gear, s)) {
-      const now = guess(s, foe, st);
-      if (now.dmg >= a.dmg && now.slain >= a.slain) return { goal, gear: gearOf(s), ...now };
+    let a = found.get(goal + base);
+    if (!a) {
+      const run = search(s, foe, st, goal);
+      let r = run.next();
+      while (!r.done) r = run.next();
+      a = r.value;
     }
-    return a;
+    remember(goal + base, a);
+    return orNow(a, s, foe, st);
   });
+}
+/** 1回に続けて計算する時間（ミリ秒）。画面の1コマ（約16ms）より短くして、動きや押した反応を止めない */
+const SLICE = 6;
+/** advise と同じ答えを、少しずつ計算して done に渡す。返すのは、とちゅうでやめる関数 */
+export function adviseSoon(s: HyakkiSave, foe: Target, st: Style, goals: Goal[], done: (list: Advice[]) => void): () => void {
+  const base = adviceKey(s, foe, st);
+  const got: Advice[] = [];
+  let run: ReturnType<typeof search> | null = null;
+  let t: ReturnType<typeof setTimeout>;
+  const step = () => {
+    const end = performance.now() + SLICE;
+    while (got.length < goals.length) {
+      const key = goals[got.length] + base;
+      let a = found.get(key);
+      if (!a) {
+        run ??= search(s, foe, st, goals[got.length]);
+        let r = run.next();
+        while (!r.done && performance.now() < end) r = run.next();
+        if (!r.done) return void (t = setTimeout(step, 8));
+        a = r.value;
+        run = null;
+        remember(key, a);
+      }
+      got.push(orNow(a, s, foe, st));
+    }
+    done(got);
+  };
+  // 開いた画面が出てから始める。もう答えがあるときは、すぐに出す
+  t = setTimeout(step, goals.every((g) => found.has(g + base)) ? 0 : 250);
+  return () => clearTimeout(t);
 }
 export const sameGear = (a: Gear, b: Gear) => [a.eq, a.eq2].sort().join() === [b.eq, b.eq2].sort().join() && a.eq === b.eq && [a.tq, a.tq2].sort().join() === [b.tq, b.tq2].sort().join();
 /** 装備を変える。自分で選んだときは、おまかせを切る（次の戦いで勝手に変わらないように） */

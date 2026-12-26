@@ -75,11 +75,18 @@ function learn(k: string, r: string) {
   }
 }
 let kreadReady = false;
-function ensureKread() {
-  if (kreadReady) return;
-  kreadReady = true;
+let kreadLeft: Iterator<[string, string[]]> | null = null;
+/** until（performance.now の時刻）までに終わらなければ、そこで止めて false を返す。次に呼ぶと続きから作る */
+function ensureKread(until = Infinity): boolean {
+  if (kreadReady) return true;
   ensureYomi();
-  for (const [k, rs] of YOMI) for (const r of rs) learn(k, r);
+  kreadLeft ??= YOMI.entries();
+  for (let x = kreadLeft.next(); !x.done; x = kreadLeft.next()) {
+    for (const r of x.value[1]) learn(x.value[0], r);
+    if (performance.now() > until) return false;
+  }
+  kreadLeft = null;
+  return (kreadReady = true);
 }
 
 /** 漢字まじりの文字列 → ひらがなにした形（いくつか読みがあれば数通り。分からない漢字はそのまま） */
@@ -146,6 +153,8 @@ const GROUPS: string[][] = [];
 /** グループの語（語幹にしていない形）。候補全体を言い換えるときに使う */
 const GROUP_WORDS: string[][] = [];
 const SYNS: Syn[] = [];
+/** 語幹 → SYNS の何番目か。答えの中の言葉から引いて、表全体を見ずに済むようにする */
+const BY_STEM = new Map<string, number[]>();
 let synsReady = false;
 /** 類義語の語幹。「ない」は落とさない（心配がない → 心配、はっきりしない → はっきり と取りちがえないように） */
 const synStem = (m: string) => (NEG.test(m) || m.endsWith("ない") ? m : stem(m));
@@ -174,6 +183,11 @@ function ensureSyns() {
   }
   // 長い語から先に探す
   SYNS.sort((a, b) => b.stem.length - a.stem.length);
+  SYNS.forEach(({ stem: m }, i) => {
+    const at = BY_STEM.get(m);
+    if (at) at.push(i);
+    else BY_STEM.set(m, [i]);
+  });
 }
 
 /** 単語帳の意味（とその読み）か類義語の表に、1つの語として載っている言葉 */
@@ -195,10 +209,17 @@ const knownStem = (x: string) => {
   return s.length >= 3 || KANJI.test(s) ? `${s}#` : x;
 };
 
-/** 答えの判定に使う表を先に作っておく（タイムアタックの画面が出たあと、手が空いたときに呼ぶ） */
-export function warmAnswerTables() {
-  ensureKread();
-  isKnownWord("");
+/** 答えの判定に使う表を、画面が止まらないよう少しずつ先に作っておく（画面が出たあとに呼ぶ）。全部できたら done を呼ぶ。返すのは、やめる関数 */
+export function warmAnswerTables(done?: () => void): () => void {
+  let t: ReturnType<typeof setTimeout>;
+  const steps = [() => (ensureYomi(), true), () => ensureKread(performance.now() + 6), () => (ensureSyns(), true), () => (isKnownWord(""), true)];
+  const step = () => {
+    if (steps[0]()) steps.shift();
+    if (steps.length) t = setTimeout(step, 12);
+    else done?.();
+  };
+  t = setTimeout(step, 0);
+  return () => clearTimeout(t);
 }
 
 /**
@@ -212,12 +233,16 @@ function synonymsOf(alt: string): { whole: string[]; part: string[] } {
   const part = new Set<string>();
   ensureSyns();
   const st = synStem(alt);
-  for (const { stem: m, group, word } of SYNS) {
+  // 語幹が入っていない語は、全体も一部も当てはまらない
+  const near = new Set<number>();
+  for (let i = 0; i < alt.length; i++) for (let j = i + 1; j <= alt.length; j++) BY_STEM.get(alt.slice(i, j))?.forEach((k) => near.add(k));
+  for (const k of [...near].sort((a, b) => a - b)) {
+    const { stem: m, group, word } = SYNS[k];
     // 語幹が同じでも、かな 2 文字の語幹は 3 文字めも同じときだけ（ようす と ようい は別）
     // 漢字1字の名詞（主）は、語尾の付いた別の語（主に）と同じとみなさない
     const isWhole = alt === word || (st === m && alt.length > 1 && sameKind(alt.slice(st.length), word.slice(m.length)) && (m.length >= 3 || KANJI.test(m) || alt[m.length] === word[m.length]));
     // 一部だけの置き換えは、3 文字以上か漢字を含む語だけ（かな 2 文字は別の語の一部のことが多い）
-    if (!isWhole && (m.length < 3 && !KANJI.test(m) ? true : !alt.includes(m))) continue;
+    if (!isWhole && m.length < 3 && !KANJI.test(m)) continue;
     const at = alt.indexOf(m);
     if (isWhole) for (const other of GROUP_WORDS[group]) whole.add(other);
     else
@@ -329,6 +354,7 @@ const allowedTypos = (len: number) => (len >= 7 ? 2 : len >= 4 ? 1 : 0);
 const COPULA = /(だ|です|である)$/;
 /** A・B・C の順が入れかわっているか（「CにBされる」のように省いただけなら、入れかわりとはみなさない） */
 function swapped(a: string, b: string): boolean {
+  if (!/[a-c]/.test(a) || !/[a-c]/.test(b)) return false;
   const x = a.replace(/[^a-c]/g, "");
   const y = b.replace(/[^a-c]/g, "");
   return x !== y && x.length > 0 && y.length > 0 && lcs(x, y) < Math.min(x.length, y.length);
@@ -384,17 +410,26 @@ function synScore(a: string, alt: string, known: boolean): number {
   return v >= 0.8 && Math.min(stem(a).length, stem(alt).length) >= 4 ? Math.min(v, 0.85) : 0;
 }
 
+/** 入力をそろえた形・知っている語か・ひらがなの形。同じ入力を何十もの候補と続けて比べるので、1つ前の分を覚えておく */
+let last = { input: "", a: "", known: false, kana: [] as string[] };
+function readInput(input: string) {
+  if (last.input !== input) {
+    const a = normalize(input);
+    last = { input, a, known: !!a && isKnownWord(a), kana: a ? toKana(a) : [] };
+  }
+  return last;
+}
+
 /** 入力と意味の候補の近さ（0〜1）。level: 候補の使い方（alts を参照） */
 export function similarity(input: string, alt: string, level: Level | boolean = 2): number {
   const lv: Level = level === true ? 2 : level === false ? 1 : level;
-  const a = normalize(input);
+  const { a, known, kana } = readInput(input);
   if (!a || !alt) return 0;
   const base = lv === 2;
-  const known = isKnownWord(a);
   let best = lv === 1 ? synScore(a, alt, known) : score(a, alt, lv > 0, base, known);
   // 漢字まじりで答えたときは、ひらがなに直した形でも比べる（気のどく・申しあげる・変換ミスなど）。
   // 読みの推測はずれることがあるので、完全一致・語幹一致・打ち間違いだけにする
-  if (best < 1) for (const k of toKana(a)) best = Math.max(best, score(k, alt, false, base, known));
+  if (best < 1) for (const k of kana) best = Math.max(best, score(k, alt, false, base, known));
   return best;
 }
 

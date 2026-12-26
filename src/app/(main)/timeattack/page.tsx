@@ -166,16 +166,21 @@ function Bomb({ frac, danger, exploded }: { frac: number; danger: boolean; explo
   );
 }
 
-/** 導火線の先端の火花（SVG の getPointAtLength で位置を求める） */
+/** 導火線の先端の火花。位置は最初に一度だけ測っておく（毎回測ると、時間が減るたびに重い） */
+const SPOTS = 60;
 function Spark({ path, frac }: { path: string; frac: number }) {
   const ref = useRef<SVGPathElement>(null);
-  const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
+  const [spots, setSpots] = useState<{ x: number; y: number }[]>([]);
   useEffect(() => {
     const p = ref.current;
     if (!p) return;
-    const q = p.getPointAtLength(p.getTotalLength() * frac);
-    setPt({ x: q.x, y: q.y });
-  }, [frac]);
+    const len = p.getTotalLength();
+    setSpots(Array.from({ length: SPOTS + 1 }, (_, i) => p.getPointAtLength((len * i) / SPOTS)).map(({ x, y }) => ({ x, y })));
+  }, [path]);
+  const i = Math.min(SPOTS - 1, Math.floor(frac * SPOTS));
+  const [from, to] = [spots[i], spots[i + 1]];
+  const k = frac * SPOTS - i;
+  const pt = from && to && { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
   return (
     <>
       <path ref={ref} d={path} fill="none" stroke="none" />

@@ -329,11 +329,27 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     };
   }, [typed]);
   // 答えの判定に使う表を、はじめる前に作っておく
+  // 狐の問い・なりすましは、作るのに時間がかかる。めくった瞬間に止まらないよう、手の空いたときに1つ先に作っておく
+  const spare = useRef<Riddle | null>(null);
+  const askNew = useCallback(() => {
+    const c = ref.current;
+    const q = spare.current ?? makeRiddle(currentBook, progress, c.deck, c.deck.slice(0, c.i));
+    spare.current = null;
+    later(() => (spare.current = makeRiddle(currentBook, progress, ref.current.deck, [])), 700);
+    return q;
+  }, [currentBook, later, progress]);
   useEffect(() => {
-    if (!typed) return;
-    const t = setTimeout(warmAnswerTables, 200);
-    return () => clearTimeout(t);
-  }, [typed]);
+    let stop = () => {};
+    const t = setTimeout(() => {
+      stop = warmAnswerTables(() => (spare.current ??= makeRiddle(currentBook, progress, ref.current.deck, [])));
+    }, 600);
+    return () => {
+      clearTimeout(t);
+      stop();
+    };
+    // 始めたときに1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const place = () => {
     const w = root.current?.clientWidth ?? 390;
@@ -374,13 +390,13 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     const enter: Partial<G> = c.coming ? { foe: c.coming, hp: c.coming.hp, coming: null, broke: false, asked: false, sp: spellFor(c.coming, c, start), hits: 0, pose: "come", poseKey: c.poseKey + 1 } : {};
     // 九尾の狐は、1体につき1回、もう答えた語の意味を問うてくる
     if (c.foe.id === "kitsune" && !c.foe.then && !c.foe.unit && !c.coming && !c.asked && c.phase === 1 && c.i >= 2 && c.i + 1 < c.deck.length) {
-      const q = makeRiddle(currentBook, progress, c.deck, c.deck.slice(0, c.i));
+      const q = askNew();
       if (q) return put({ asked: true, flipped: false, riddle: { ...q, pick: -1 }, ...clear });
     }
     // なりすまし：何枚かごとに、本物か偽物かを問うてくる
     if (jutsuOn(start, c.foe.js).includes("narisumashi") && !c.coming && c.sp.ask === 0 && c.phase === 1 && c.i + 1 < c.deck.length) {
-      const q = makeFake(currentBook, progress, c.deck, c.deck.slice(0, c.i));
-      if (q) return put({ sp: { ...c.sp, ask: ASK }, flipped: false, fake: { ...q, pick: -1 }, ...clear });
+      const q = askNew();
+      if (q) return put({ sp: { ...c.sp, ask: ASK }, flipped: false, fake: { ...makeFake(q), pick: -1 }, ...clear });
     }
     if (c.i + 1 < c.deck.length) return put({ i: c.i + 1, flipped: false, busy: false, ...enter, ...clear });
     if (c.phase === 1 && c.lost.length > 0 && c.foe.dare !== "ada") {
@@ -388,7 +404,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       return later(() => put({ i: 0, flipped: false, busy: false, ...clear }), 1000);
     }
     finish();
-  }, [currentBook, finish, later, progress, put, start]);
+  }, [askNew, finish, later, put, start]);
   const solveRiddle = useCallback(
     (k: number) => {
       const c = ref.current;

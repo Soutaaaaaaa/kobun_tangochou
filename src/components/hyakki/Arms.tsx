@@ -4,13 +4,13 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  advise, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
-import { foeFor } from "@/lib/hyakki-dare";
+import { foeFor, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
@@ -40,17 +40,8 @@ function useAdvice(kind: FoeKind, goals: string) {
   const foe = useMemo(() => foeFor(s, kind, today, st), [s, kind, today, st]);
   const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);
-  useEffect(() => {
-    if (loading) return;
-    // 1つずつ間をあけて計算する（持ち物が多くても、画面が止まらないように）
-    let t: ReturnType<typeof setTimeout>;
-    const step = (todo: Goal[], got: Advice[]) => {
-      if (!todo.length) return setList(got);
-      t = setTimeout(() => step(todo.slice(1), [...got, ...advise(s, foe, st, [todo[0]])]), 30);
-    };
-    step(goals.split(",") as Goal[], []);
-    return () => clearTimeout(t);
-  }, [s, foe, st, goals, loading]);
+  // 持ち物が多くても画面が止まらないように、少しずつ計算する
+  useEffect(() => (loading ? undefined : adviseSoon(s, foe, st, goals.split(",") as Goal[], setList)), [s, foe, st, goals, loading]);
   return { s, foe, st, now, list };
 }
 
@@ -58,9 +49,11 @@ const times = (a: number, b: number) => (Math.round((a / Math.max(1, b)) * 10) /
 
 /** 弱点と、1戦で与えるダメージの目安。もっと合う装備があれば、その場で変えられる */
 export function GearTip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
-  const { s, foe, now, list } = useAdvice(kind, "max");
+  const { s, foe, st, now, list } = useAdvice(kind, "max");
   const best = list?.[0];
   const [done, setDone] = useState(false);
+  // トップにいるあいだに、挑戦の相手の強さも少しずつ計算しておく（挑戦を開いた瞬間に止まらないように）
+  useEffect(() => (list && !kind ? warmPower(s, st, dayKey()) : undefined), [list, kind, s, st]);
   const better = !!best && (best.dmg > now.dmg * 1.05 || (!!kind && best.slain > 0 && !now.slain));
   const gear = s.auto && best ? best.gear : s;
   const on = isWeakTo(gear, foe.id);

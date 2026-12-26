@@ -11,7 +11,14 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 /* 筆文字の「1」は「7」に見えるので、数字だけ別の字にする（Hyakki.tsx で数字だけ読み込む） */
 .hy-brush { font-family: "Zen Antique", "Yuji Boku", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 400; }
 .hy-scene, .hy-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.hy-scene { overflow: visible; }
+/* 都の絵。--u は絵の1目もりの長さ（390×800 の絵を、画面に収まる大きさにする） */
+.hy-scene { --u: min(100cqw / 390, 100cqh / 800); }
+.hy-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hy-cloud, .hy-boss { position: absolute; left: calc(50% - 195 * var(--u)); width: calc(390 * var(--u)); }
+.hy-cloud { top: calc(var(--y) * var(--u)); height: calc(260 * var(--u)); overflow: visible; }
+.hy-boss { top: 0; height: calc(480 * var(--u)); }
+.hy-boss div, .hy-boss svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hy-boss .hy-flip { transform: scaleX(-1); }
 .hy-fx { z-index: 8; pointer-events: none; }
 @media (min-width: 700px) { .hy-cloud { display: none; } }
 .hy-ui {
@@ -197,17 +204,18 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-eye { fill: #ffce3a; } .hy-rage .hy-eye { fill: #ff2038; }
 .hy-moon { fill: #ffe4ca; transition: fill 1s; } .hy-rage .hy-moon { fill: #ff5a48; }
 .hy-sky2 { opacity: 0; transition: opacity 1s; } .hy-rage .hy-sky2 { opacity: 1; }
-.hy-boss { transform-box: view-box; transform-origin: 195px 230px; }
+/* 動かすのは SVG の外側だけ（中を動かすと、毎コマ描き直しになる）。支点は 390×480 の枠の中の割合 */
+.hy-boss { transform-origin: 50% 48%; }
 .hy-breath { animation: hy-breath 3.8s ease-in-out infinite alternate; }
 @keyframes hy-breath { to { transform: translateY(4px); } }
-.hy-tail { transform-box: view-box; transform-origin: 195px 262px; transform: rotate(var(--r)); animation: hy-tail 4.6s ease-in-out infinite alternate; }
-@keyframes hy-tail { from { transform: rotate(calc(var(--r) - 2.5deg)); } to { transform: rotate(calc(var(--r) + 3deg)); } }
-.hy-leg { transform-box: view-box; transform-origin: 160px 220px; animation: hy-leg 2.6s ease-in-out infinite alternate; }
+.hy-tail { transform-origin: 50% 54.6%; animation: hy-tail 4.6s ease-in-out infinite alternate; }
+@keyframes hy-tail { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
+.hy-leg { transform-origin: 41% 45.8%; animation: hy-leg 2.6s ease-in-out infinite alternate; }
 @keyframes hy-leg { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg); } }
-.hy-wing { transform-box: view-box; transform-origin: 176px 250px; animation: hy-wing 3.4s ease-in-out infinite alternate; }
+.hy-wing { transform-origin: 45.1% 52.1%; animation: hy-wing 3.4s ease-in-out infinite alternate; }
 @keyframes hy-wing { from { transform: rotate(-2deg); } to { transform: rotate(4deg); } }
 .hy-cloud { animation: hy-cloud 46s linear infinite alternate; }
-@keyframes hy-cloud { to { transform: translateX(-90px); } }
+@keyframes hy-cloud { to { transform: translateX(-23%); } }
 .hy-hit0 { animation: hy-hit0 .42s; } .hy-hit1 { animation: hy-hit1 .42s; }
 @keyframes hy-hit0 { 20% { transform: translate(-13px, 4px) rotate(-3deg); } 45% { transform: translate(11px, -3px) rotate(2deg); } 70% { transform: translate(-6px, 0); } }
 @keyframes hy-hit1 { 20% { transform: translate(13px, 4px) rotate(3deg); } 45% { transform: translate(-11px, -3px) rotate(-2deg); } 70% { transform: translate(6px, 0); } }
@@ -301,9 +309,9 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-bosses h2 { margin-top: 8px; }
 .hy-drop { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-weight: 700; }
 .hy-drop svg { width: 40px; height: 40px; }
-.hy-snake { animation: hy-snake 3s ease-in-out infinite alternate; transform-box: view-box; transform-origin: 270px 372px; }
+.hy-snake { animation: hy-snake 3s ease-in-out infinite alternate; transform-origin: 69.2% 77.5%; }
 @keyframes hy-snake { from { transform: rotate(-2deg); } to { transform: rotate(3deg); } }
-.hy-neck { transform-box: view-box; animation: hy-neck 3.6s ease-in-out infinite alternate; }
+.hy-neck { animation: hy-neck 3.6s ease-in-out infinite alternate; }
 @keyframes hy-neck { from { transform: rotate(-1.6deg); } to { transform: rotate(2.2deg); } }
 .hy-cup { animation: hy-breath 2.4s ease-in-out infinite alternate; }
 

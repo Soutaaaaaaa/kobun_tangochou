@@ -11,10 +11,13 @@ export const DEFS = `<defs>
 const roof = (x: number, y: number, k: number) =>
   `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-150 0C-112-8-92-30-80-54H80C92-30 112-8 150 0L142 12H-142ZM-104-54C-76-62-60-80-50-98H50C60-80 76-62 104-54L98-46H-98Z"/><path d="M-54-98C-56-108-50-112-44-104H44C50-112 56-108 54-98ZM-112 12h14v170h-14zM98 12h14v170H98zM-44 12h12v170h-12zM32 12h12v170H32zM-112 70h224v9h-224z"/></g>`;
 const cloud = (y: number, o: number, f: string) =>
-  `<path class="hy-cloud" d="M-20 ${y}C40 ${y - 14} 70 ${y + 2} 110 ${y - 8} 150 ${y - 26} 190 ${y - 20} 214 ${y - 4} 262 ${y - 18} 300 ${y} 350 ${y - 6} 400 ${y - 16} 450 ${y + 2} 510 ${y - 6}V${y + 9}C420 ${y + 18} 380 ${y + 4} 320 ${y + 14} 250 ${y + 22} 220 ${y + 6} 150 ${y + 14} 90 ${y + 20} 40 ${y + 6} -20 ${y + 12}Z" fill="${f}" opacity="${o}"/>`;
+  `<path d="M-20 ${y}C40 ${y - 14} 70 ${y + 2} 110 ${y - 8} 150 ${y - 26} 190 ${y - 20} 214 ${y - 4} 262 ${y - 18} 300 ${y} 350 ${y - 6} 400 ${y - 16} 450 ${y + 2} 510 ${y - 6}V${y + 9}C420 ${y + 18} 380 ${y + 4} 320 ${y + 14} 250 ${y + 22} 220 ${y + 6} 150 ${y + 14} 90 ${y + 20} 40 ${y + 6} -20 ${y + 12}Z" fill="${f}" opacity="${o}"/>`;
 /** 後ろ（空・月）と手前（都の屋根）。あいだに妖怪を置く */
-export const SKY = `<rect x="-1200" width="2790" height="1700" fill="url(#hy-sky)"/><rect class="hy-sky2" x="-1200" width="2790" height="1700" fill="url(#hy-sky2)"/><circle cx="195" cy="178" r="230" fill="url(#hy-glow)"/><circle class="hy-moon" cx="195" cy="178" r="146"/><g fill="#f3bd9c" opacity=".5"><circle cx="112" cy="140" r="20"/><circle cx="262" cy="90" r="13"/><circle cx="285" cy="232" r="24"/></g>${cloud(300, 0.55, "#7b2a63")}${cloud(92, 0.5, "#3a1a58")}`;
-export const CITY = `<g fill="#4a1a4f">${roof(40, 470, 0.6)}${roof(356, 462, 0.55)}</g><path d="M-1200 516H-400C-100 500 60 500 170 506S310 494 790 512H1590V1700H-1200Z" fill="#4a1a4f"/><g fill="#1d0b2e">${roof(195, 560, 1.02)}</g><path d="M-1200 650H-400C90 632 180 648 250 640S340 632 790 640H1590V1700H-1200Z" fill="#1d0b2e"/>${cloud(470, 0.35, "#ffb08a")}${cloud(600, 0.4, "#8a2c5c")}`;
+export const SKY = `<rect x="-1200" width="2790" height="1700" fill="url(#hy-sky)"/><rect class="hy-sky2" x="-1200" width="2790" height="1700" fill="url(#hy-sky2)"/><circle cx="195" cy="178" r="230" fill="url(#hy-glow)"/><circle class="hy-moon" cx="195" cy="178" r="146"/><g fill="#f3bd9c" opacity=".5"><circle cx="112" cy="140" r="20"/><circle cx="262" cy="90" r="13"/><circle cx="285" cy="232" r="24"/></g>`;
+/** 雲。横に流れるので、空・屋根とは別の層にする */
+export const CLOUDS_BACK = cloud(300, 0.55, "#7b2a63") + cloud(92, 0.5, "#3a1a58");
+export const CLOUDS_FRONT = cloud(470, 0.35, "#ffb08a") + cloud(600, 0.4, "#8a2c5c");
+export const CITY = `<g fill="#4a1a4f">${roof(40, 470, 0.6)}${roof(356, 462, 0.55)}</g><path d="M-1200 516H-400C-100 500 60 500 170 506S310 494 790 512H1590V1700H-1200Z" fill="#4a1a4f"/><g fill="#1d0b2e">${roof(195, 560, 1.02)}</g><path d="M-1200 650H-400C90 632 180 648 250 640S340 632 790 640H1590V1700H-1200Z" fill="#1d0b2e"/>`;
 
 /* ---------- 武器（120×120 の枠に、右上がりに置く） ---------- */
 export const katana = (blade: string, tsuba: string, hilt: string, wrap: string, w = 9) =>

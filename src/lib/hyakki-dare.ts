@@ -1,5 +1,5 @@
 import {
-  HAND, MAX_TR, TREASURES, YOKAI, advise, askMean, askMeans, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
+  HAND, MAX_TR, TREASURES, YOKAI, advise, adviseSoon, askMean, askMeans, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
 } from "./hyakki";
 import { DARES, type DareKind, type Rule } from "./hyakki-data";
 import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
@@ -22,10 +22,19 @@ function hash(text: string): number {
 }
 
 /* ---------- 相手の強さ：持ち物の中でいちばん強い装備が、1戦で与えるダメージに合わせる ---------- */
+const wallOf = (size: number, rule?: Rule): Target => ({ kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 });
 /** 弱点もしかけもない相手に、size 語で与えるダメージの目安 */
-function power(s: HyakkiSave, st: Style, size: number, rule?: Rule): number {
-  const wall: Target = { kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 };
-  return Math.max(20, advise(s, wall, st, ["max"])[0].dmg);
+const power = (s: HyakkiSave, st: Style, size: number, rule?: Rule) => Math.max(20, advise(s, wallOf(size, rule), st, ["max"])[0].dmg);
+/** 今挑める挑戦で power が使う計算を、画面を止めずに先に済ませておく。返すのは、とちゅうでやめる関数 */
+export function warmPower(s: HyakkiSave, st: Style, today: string): () => void {
+  const walls = [wallOf(HAND, kaguyaNow(s).task.rule), ...(tabiNow(s).storm && s.tb.d !== today ? [wallOf(HAND)] : []), ...(s.su.run?.room ? [wallOf(NEST.hand)] : [])];
+  let stop = () => {};
+  const go = () => {
+    const w = walls.shift();
+    if (w) stop = adviseSoon(s, w, st, ["max"], go);
+  };
+  go();
+  return () => stop();
 }
 const round = (x: number) => (x < 100 ? Math.round(x) : Math.round(x / 10) * 10);
 
