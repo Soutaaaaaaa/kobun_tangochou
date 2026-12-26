@@ -3,7 +3,6 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
-import ClientOnly from "@/components/ClientOnly";
 import FlashCards from "@/components/FlashCards";
 import { useProgress } from "@/components/ProgressProvider";
 import Quiz, { type QuizFormat } from "@/components/Quiz";
@@ -154,10 +153,8 @@ function StudyKeyed() {
 
 export default function StudyPage() {
   return (
-    <ClientOnly>
-      <Suspense>
-        <StudyKeyed />
-      </Suspense>
-    </ClientOnly>
+    <Suspense>
+      <StudyKeyed />
+    </Suspense>
   );
 }

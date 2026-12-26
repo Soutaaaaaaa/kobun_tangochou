@@ -20,7 +20,6 @@ export default function WeakPage() {
   const [{ currentBook: book }] = useSettings();
   const bookName = BOOKS.find((b) => b.id === book)?.name ?? "";
   const [logs, setLogs] = useState<Log[] | null>(null);
-  const [logsFailed, setLogsFailed] = useState(false);
 
   const weak = useMemo(
     () =>
@@ -47,9 +46,7 @@ export default function WeakPage() {
       .eq("correct", false)
       .order("created_at", { ascending: false })
       .limit(300)
-      .then(({ data, error }) => {
-        setLogsFailed(!!error);
-        if (error) return;
+      .then(({ data }) => {
         // 選んでいる単語帳の単語だけにする
         const inBook = new Set(BOOK_WORDS[book].map((w) => w.n));
         setLogs(((data as Log[]) ?? []).filter((l) => inBook.has(l.word_no)).slice(0, 30));
@@ -90,7 +87,7 @@ export default function WeakPage() {
         <h2 className="-mb-2 px-0.5 text-[13px] text-muted">最近間違えた記録</h2>
         <div className="panel overflow-hidden">
           {logs === null ? (
-            <p className="p-4 text-center text-sm text-muted">{logsFailed ? "通信がつながると見られます。" : "読み込み中…"}</p>
+            <p className="p-4 text-center text-sm text-muted">読み込み中…</p>
           ) : logs.length === 0 ? (
             <p className="p-4 text-center text-sm text-muted">まだ記録はありません。</p>
           ) : (

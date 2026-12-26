@@ -2,18 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { FRESH, PAGES } from "@/lib/offline";
 
 /** この画面を読み込んだときのアプリの版（ビルド時に埋め込む。next.config.ts） */
 const BUILT = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
-/** 新しい版で読み込み直す。残してある前の画面（public/sw.js）がまた開かないように、印を付けてから読み込み直す（途中で圏外になったら前の画面が開くように、消しはしない） */
+/** 新しい版で読み込み直す。通信が弱いときに出す前の画面（public/sw.js の PAGES）を先に消し、また古い版が開かないようにする */
 const reload = async (v: string) => {
   try {
     // 同じ版のために読み込み直すのは一度だけ（公開の途中で古い画面が返ってきても、くり返さないように）
     if (sessionStorage.getItem("kobun-reload") === v) return;
     sessionStorage.setItem("kobun-reload", v);
-    await (await caches.open(PAGES)).put(FRESH, new Response(""));
+    await caches.delete("kg-pages-v1");
   } catch {}
   window.location.reload();
 };

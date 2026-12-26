@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
-import ClientOnly from "@/components/ClientOnly";
 import { useProgress } from "@/components/ProgressProvider";
 import WordList from "@/components/WordList";
 import { isKnown } from "@/lib/progress";
@@ -16,14 +15,6 @@ import RelatedToggle from "@/components/RelatedToggle";
 const PREF_KEY = "kobun400-section-prefs";
 
 export default function SectionPage() {
-  return (
-    <ClientOnly>
-      <Section />
-    </ClientOnly>
-  );
-}
-
-function Section() {
   const { id } = useParams<{ id: string }>();
   const s = sectionById(decodeURIComponent(id));
   const { progress } = useProgress();
