@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
+import ClientOnly from "@/components/ClientOnly";
 import { useProgress } from "@/components/ProgressProvider";
 import type { QuizFormat } from "@/components/Quiz";
 import { studyHref } from "@/lib/study-url";
@@ -293,9 +294,11 @@ export default function RandomPage() {
   return (
     <>
       <AppBar title="ランダム出題" back="/" compact />
-      <Suspense>
-        <RandomForm />
-      </Suspense>
+      <ClientOnly>
+        <Suspense>
+          <RandomForm />
+        </Suspense>
+      </ClientOnly>
     </>
   );
 }

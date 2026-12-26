@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { loadCharms } from "@/lib/lazy";
+import { loadPart } from "@/lib/load-part";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
@@ -23,8 +25,8 @@ import { Cell, Gain, Hero, Pips } from "./Shelf";
 import { calm, ItemIcon, Sheet, VBadge } from "./parts";
 
 // ドリルの問題を読み込むので、開いたときだけ
-const Charms = dynamic(() => import("./Charms"), { ssr: false, loading: () => <p className="hy-none">読み込み中</p> });
-const CharmCard = dynamic(() => import("./Charms").then((m) => m.CharmCard), { ssr: false });
+const Charms = dynamic(() => loadPart(loadCharms), { ssr: false, loading: () => <p className="hy-none">読み込み中</p> });
+const CharmCard = dynamic(() => loadPart(loadCharms).then((m) => m.CharmCard), { ssr: false });
 const nameOf = (id: ItemId) => (isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name);
 
 /** 今の持ち物・相手・戦い方で、1戦の目安とおすすめの装備を出す。計算は画面を出したあとにする */

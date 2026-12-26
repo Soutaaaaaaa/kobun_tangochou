@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { loadCharmGet } from "@/lib/lazy";
+import { loadPart } from "@/lib/load-part";
 import { useEffect, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import ChoiceDrill, { type DrillQ } from "@/components/ChoiceDrill";
@@ -9,7 +11,7 @@ import { noteGrammar, useDrill } from "@/lib/drill-store";
 import { GROUPS, ITEMS, TOPICS, gChoices, gDone, itemsOf, pickGrammar, type GItem, type Topic } from "@/lib/grammar";
 import { useSettings } from "@/lib/settings";
 
-const CharmGet = dynamic(() => import("@/components/hyakki/CharmGet"), { ssr: false });
+const CharmGet = dynamic(() => loadPart(loadCharmGet), { ssr: false });
 /** 1回に出す問題の数：おまかせ／種類ごと */
 const MIX = 15;
 const ONE = 10;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import GoalSettings from "@/components/GoalSettings";
+import OfflineReady from "@/components/OfflineReady";
 import { Portrait } from "@/components/hyakki/Scene";
 import { DEFAULTS, buzz, useSettings, type FontSize, type ResumeMode, type Theme } from "@/lib/settings";
 
@@ -390,6 +391,7 @@ export default function SettingsPage() {
             </button>
           )}
           <p className="px-0.5 text-center text-[11px] text-muted">設定はアカウントに保存され、ログインしたどの端末でも同じになります。</p>
+          <OfflineReady />
           <Link prefetch href="/settings/updates" className="mx-auto px-2 py-1 text-[11px] text-muted underline underline-offset-2">
             これまでのアップデート
           </Link>

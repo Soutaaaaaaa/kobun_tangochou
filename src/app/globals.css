@@ -527,3 +527,4 @@ html[data-hyakki="1"] .normal-home::before, .hy-boot::before {
   content: "読み込み中"; visibility: visible; position: fixed; inset: 0; z-index: 41; display: grid; place-content: center;
   background: #1b0f3d; color: #fff; font-size: 17px;
 }
+.hy-boot p { position: fixed; inset: auto 0 34%; z-index: 42; padding: 0 20px; text-align: center; color: #fff; font-size: 14px; }
