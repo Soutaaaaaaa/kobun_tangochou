@@ -22,11 +22,6 @@ import Omikuji from "./Omikuji";
 import { ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { Portrait, Scene } from "./Scene";
 
-const FONT_ID = "hy-font";
-const FONT = "https://fonts.googleapis.com/css2?family=Yuji+Boku&display=swap";
-/** 筆文字の「1」は「7」に見えるので、数字だけこの字を使う */
-const FONT_NUM = "https://fonts.googleapis.com/css2?family=Zen+Antique&text=0123456789&display=swap";
-
 /** 戦いの画面の名前（?v=…）と、戦い方 */
 const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
 
@@ -71,19 +66,9 @@ export default function Hyakki() {
     if (!loading && !fighting) autoDwell(headwords(currentBook), progress);
   }, [loading, fighting, currentBook, progress, s.eq, s.eq2]);
 
-  // この画面のあいだだけ、上端の帯をかくして背景を夕暮れの色にする。題字の筆文字もここで読み込む
+  // この画面のあいだだけ、上端の帯をかくして背景を夕暮れの色にする
   useLayoutEffect(() => {
     document.documentElement.dataset.game = "1";
-    if (!document.getElementById(FONT_ID)) {
-      for (const [id, href] of [[FONT_ID, FONT], [`${FONT_ID}-num`, FONT_NUM]]) {
-        const l = document.createElement("link");
-        l.id = id;
-        l.rel = "stylesheet";
-        l.crossOrigin = "anonymous";
-        l.href = href;
-        document.head.append(l);
-      }
-    }
     return () => {
       delete document.documentElement.dataset.game;
     };

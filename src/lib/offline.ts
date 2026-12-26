@@ -1,5 +1,6 @@
 "use client";
 
+import { FONTS_CORE, FONTS_GAME, FONT_V } from "./font-files";
 import { loadAllParts } from "./lazy";
 
 /**
@@ -31,6 +32,12 @@ async function fill(files: Iterable<string>) {
   }
 }
 
+/** 書体（src/app/fonts.css）。なくても端末の書体で読めるので、画面の用意のあとに取る。百鬼夜行の筆文字は、そのモードのときだけ */
+async function fillFonts() {
+  await fill([...FONTS_CORE, ...(document.documentElement.dataset.hyakki ? FONTS_GAME : [])]);
+  localStorage.setItem("kobun-fonts", FONT_V);
+}
+
 let busy = false;
 /** 用意する。版と人ごとに1回だけで、途中で切れたら次に続きから。そろっているときは、欠けた部品がないかだけを見る */
 export async function prepareOffline(userId: string) {
@@ -40,7 +47,10 @@ export async function prepareOffline(userId: string) {
     const tag = `${BUILT}:${userId}`;
     const pages = await caches.open(PAGES);
     const mark = (await (await pages.match(READY))?.json()) as { tag: string; files: string[] } | undefined;
-    if (mark?.tag === tag) return await fill(mark.files);
+    if (mark?.tag === tag) {
+      await fill(mark.files);
+      return await fillFonts();
+    }
     const files = new Set<string>();
     const add = (html: string) => {
       for (const f of html.match(/\/_next\/static\/[\w./%()[\]~-]+?\.(?:js|css)/g) ?? []) files.add(f);
@@ -70,6 +80,7 @@ export async function prepareOffline(userId: string) {
     // 途中で消えた部品がないか、最後にもう一度全部を見る
     await fill(files);
     await pages.put(READY, new Response(JSON.stringify({ tag, files: [...files] })));
+    await fillFonts();
   } catch {
     // 途中で切れた。次に開いたときに続きから
   } finally {

@@ -1,24 +1,23 @@
 // 古典学習帳 のサービスワーカー。
 // 役割はよっつ:
 //  (1) PWA としてインストール可能にするための fetch ハンドラを持つこと
-//  (2) 静的ファイル（アイコン・背景・/_next/static）と文字（Google Fonts）をキャッシュして体感を軽くすること
+//  (2) 静的ファイル（アイコン・背景・/_next/static・書体の /fonts）をキャッシュして体感を軽くすること
 //  (3) 通信が弱いときと圏外のときだけ、前に開いた画面の骨組みを先に出すこと（学習記録は入っていない。記録は画面の中で読み込む）
 //  (4) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
 // API・認証・Supabase など、ほかの通信はキャッシュせず必ずネットワークに通す。
 
 // 背景画像などを差し替えたときは数字を上げると、古いキャッシュがまるごと消える。
 const CACHE = "kg-static-v3";
-const FONTS = "kg-fonts-v1";
 // 画面の骨組み。src/lib/offline.ts も書き、RSC は layout.tsx（版が変わったとき）も消すので、名前をそろえる
 const PAGES = "kg-pages-v3";
 // 新しい版に読み込み直すときの印（src/lib/offline.ts の FRESH）
 const FRESH = "/__fresh";
 const RSC = "kg-rsc-v1";
-const KEEP = [CACHE, FONTS, PAGES, RSC];
+const KEEP = [CACHE, PAGES, RSC];
 // 画面の返事をこれだけ待っても来なければ、前に開いたときの骨組みを出す（ミリ秒）
 const PATIENCE = 400;
 // 残しておく数（古い版のファイルがたまり続けないように、古い順に消す）
-const LIMIT = { [CACHE]: 400, [FONTS]: 500, [PAGES]: 40, [RSC]: 80 };
+const LIMIT = { [CACHE]: 600, [PAGES]: 40, [RSC]: 80 };
 
 /** 部品を取ってくる。通信が一瞬切れただけなら、少しあけてもう2回まで試す（1つでも届かないと画面が出ないため） */
 async function steady(req) {
@@ -62,6 +61,7 @@ function isCacheableStatic(url) {
   const p = url.pathname;
   return (
     p.startsWith("/_next/static/") ||
+    p.startsWith("/fonts/") ||
     p.startsWith("/sky/") ||
     p.startsWith("/icon") ||
     p.startsWith("/apple-icon") ||
@@ -82,17 +82,16 @@ self.addEventListener("fetch", (event) => {
     if (url.origin === self.location.origin) event.waitUntil(forget());
     return;
   }
-  if (url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com") return font(event, url);
   if (url.origin === self.location.origin && !url.pathname.startsWith("/api/") && !/^\/(login|signup)/.test(url.pathname)) {
     if (req.mode === "navigate") return page(event, url);
     if (req.headers.get("RSC") === "1" && url.searchParams.has("_rsc")) return part(event);
   }
   if (!isCacheableStatic(url)) return; // API・認証・外部はそのままネットワークへ
 
-  // /_next/static はファイル名に中身のハッシュが入るのでキャッシュ優先でよい。
+  // /_next/static と /fonts はファイル名に中身のハッシュが入るのでキャッシュ優先でよい。
   // /sky/・アイコン・manifest は同じ名前のまま中身を差し替えるので、
   // キャッシュを返しつつ裏で取り直す（次に開いたときには新しい版になる）。
-  const hashed = url.pathname.startsWith("/_next/static/");
+  const hashed = /^\/(_next\/static|fonts)\//.test(url.pathname);
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
@@ -212,27 +211,6 @@ function part(event) {
         event.waitUntil(copy.blob().then((b) => (at === era ? save(RSC, req.url, new Response(b, { headers: copy.headers })) : undefined)).catch(() => {}));
       }
       return res;
-    })()
-  );
-}
-
-// ---------- 文字 ----------
-/** 文字のファイルは名前ごとに中身が変わらないので、残してあればそれを使う。一覧（CSS）は、返しつつ裏で取り直す */
-function font(event, url) {
-  const req = event.request;
-  // どのサイトの返事か確かめられる形（cors）のものだけ残す
-  if (req.mode !== "cors") return;
-  const load = () =>
-    fetch(req).then((res) => {
-      if (res.ok) event.waitUntil(save(FONTS, req.url, res.clone()).catch(() => {}));
-      return res;
-    });
-  event.respondWith(
-    (async () => {
-      const hit = await caches.open(FONTS).then((c) => c.match(req.url, { ignoreVary: true }));
-      if (!hit) return load();
-      if (url.hostname === "fonts.googleapis.com") event.waitUntil(load().catch(() => {}));
-      return hit;
     })()
   );
 }

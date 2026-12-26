@@ -9,7 +9,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy button, .hy a { touch-action: manipulation; }
 .hy :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* 筆文字の「1」は「7」に見えるので、数字だけ別の字にする（Hyakki.tsx で数字だけ読み込む） */
-.hy-brush { font-family: "Zen Antique", "Yuji Boku", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 400; }
+.hy-brush { font-family: var(--f-brush); font-weight: 400; }
 .hy-scene, .hy-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* 都の絵。--u は絵の1目もりの長さ（390×800 の絵を、画面に収まる大きさにする） */
 .hy-scene { --u: min(100cqw / 390, 100cqh / 800); }
@@ -91,7 +91,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-front small { position: absolute; right: 14px; bottom: 11px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .hy-rear { transform: rotateY(180deg); padding: 20px 22px; border: 7px solid #fffafa; box-shadow: inset 0 0 0 1.5px rgba(211, 34, 59, .75), 0 14px 40px rgba(10, 2, 24, .55); overflow-y: auto; overscroll-behavior: contain; font-size: 14px; line-height: 1.7; }
 .hy-rear h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 30px; font-weight: 900; line-height: 1.25; }
-.hy-rear h2 small { font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; font-size: 14px; font-weight: 500; color: var(--muted); }
+.hy-rear h2 small { font-family: var(--f-body); font-size: 14px; font-weight: 500; color: var(--muted); }
 .hy-rear ol { margin: 10px 0 12px; font-size: 18px; font-weight: 700; line-height: 1.5; }
 .hy-rear li { display: grid; grid-template-columns: 1.35em 1fr; }
 .hy-rear li > span:first-child, .hy-exno { color: #c81a3e; }
@@ -237,7 +237,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 @keyframes hy-stick { from { transform: translateY(70px); } to { transform: none; } }
 .hy-line { min-height: 44px; margin-top: 8px; padding: 0 22px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); font-size: 15px; font-weight: 700; }
 .hy-line[aria-pressed="true"] { background: #ffd9a0; color: #2b1238; box-shadow: none; }
-.hy-v { display: inline-block; align-self: center; margin: 0 2px; padding: 0 8px; border-radius: 8px; font: 700 12px/20px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #2b1238; vertical-align: middle; white-space: nowrap; }
+.hy-v { display: inline-block; align-self: center; margin: 0 2px; padding: 0 8px; border-radius: 8px; font: 700 12px/20px var(--f-body); color: #2b1238; vertical-align: middle; white-space: nowrap; }
 .hy-v1 { background: linear-gradient(100deg, #ffe89a, #f0a91e); }
 .hy-v2 { background: linear-gradient(100deg, #fff, #7fe3ff); }
 .hy-twinkle { transform-box: fill-box; transform-origin: center; animation: hy-twinkle 2.8s ease-in-out infinite; }
@@ -322,7 +322,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-prize h2, .hy-sheet h2.hy-brush { font-size: 32px; line-height: 1.2; }
 .hy-prize h2, .hy-sheet h2.hy-brush { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .hy-prize h2 { justify-content: center; }
-.hy-prize h2 small, .hy-sheet h2.hy-brush small { margin-left: 0; font: 500 13px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
+.hy-prize h2 small, .hy-sheet h2.hy-brush small { margin-left: 0; font: 500 13px var(--f-body); color: #cbbfd9; }
 .hy-prize button { min-width: 160px; margin-top: 8px; }
 /* 小さい画面や大きい文字で入りきらないときは、たてに動かせるようにする */
 .hy-ui.hy-result { left: 0; right: 0; width: 100%; max-width: none; margin: 0; padding-inline: max(18px, calc(50% - 222px)); transform: none; overflow: hidden auto; }
@@ -474,7 +474,7 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-scroll-top h2 { font-size: 30px; line-height: 1.25; }
 .hy-scroll-top .hy-x { justify-self: end; margin: 0 -10px 0 0; }
 .hy-scroll .hy-bosses h2 { font-size: 26px; line-height: 1.3; }
-.hy-scroll .hy-bosses h2 small { margin-left: 8px; font: 500 13px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
+.hy-scroll .hy-bosses h2 small { margin-left: 8px; font: 500 13px var(--f-body); color: #cbbfd9; }
 .hy-scroll .hy-bosses svg:not(.hy-drop svg) { aspect-ratio: 1.9; height: auto; }
 .hy-scroll .hy-chal { gap: 12px; padding: 4px 0 0; border: 0; }
 .hy-loot { display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 700; color: #ffd9a0; }
@@ -535,7 +535,7 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 /* 札の見出しと、いちばん大事な効果 */
 .hy-scroll-top h2 small { display: block; }
 .hy-sheet h2.hy-brush, .hy-scroll-top h2 { min-width: 0; }
-.hy-scroll-top h2 small { font: 500 13px/1.5 "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; color: #cbbfd9; }
+.hy-scroll-top h2 small { font: 500 13px/1.5 var(--f-body); color: #cbbfd9; }
 .hy-scroll-top > .hy-icon { height: 104px; }
 .hy-scroll-top > .hy-fu { width: 46px; height: 80px; }
 .hy-scroll-top.hy-no-art { grid-template-columns: 1fr 44px; }

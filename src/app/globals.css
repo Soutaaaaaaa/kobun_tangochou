@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 書体（src/app/fonts.css）。data-fonts が付くまでは端末の書体で出し、ファイルを読みに行かない（FontLoader・layout.tsx） */
+:root {
+  --f-body: "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --f-word: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --f-brush: "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+html[data-fonts] {
+  --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --f-word: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --f-brush: "Zen Antique", "Yuji Boku", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
 /* 藍（主色）・朱（まだ/不正解）・若竹（覚えた/正解）。カテゴリ色 c1–c4 */
 :root {
   --bg: #eef1f6; --surface: #ffffff; --surface-2: #f6f8fb; --ink: #1a2132; --muted: #5d667c; --line: #d8dde8;
