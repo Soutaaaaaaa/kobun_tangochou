@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALE_DAYS, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
 import { buzz } from "@/lib/settings";
@@ -29,7 +29,7 @@ ${lantern(38, 366)}${lantern(352, 366)}`;
 export default function Omikuji({ at, open, onClose }: { at: string; open: (v: string) => void; onClose: () => void }) {
   const { s, wear, equip } = useHyakki();
   const today = dayKey();
-  const { tale, left: days, next } = taleNow(today);
+  const { tale, next } = taleNow(today);
   /** 物語のおみくじを引くか、いつものおみくじを引くか */
   const [story, setStory] = useState(true);
   const [shake, setShake] = useState(false);
@@ -112,7 +112,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           </span>
         </header>
         <div className="hy-tabs hy-tale-tabs">
-          {([[true, tale.name, days === 1 ? "今日まで" : `あと${days}日`], [false, "いつもの", ""]] as const).map(([k, name, sub]) => (
+          {([[true, tale.name, "今日だけ"], [false, "いつもの", ""]] as const).map(([k, name, sub]) => (
             <button
               key={name}
               aria-pressed={story === k}
@@ -174,7 +174,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                 <button className="hy-enshrined" disabled={shake} onClick={() => open("omikuji&at=lim")}>
                   <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
                   <b className="hy-brush">{WEAPONS[tale.lim].name}</b>
-                  <small>{ownItem(s, tale.lim) ? "限定（持っている）" : "今だけの限定"}</small>
+                  <small>{ownItem(s, tale.lim) ? "限定（持っている）" : "今日だけの限定"}</small>
                   <Eff id={tale.lim} />
                 </button>
               )}
@@ -220,7 +220,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           </p>
           <p className="hy-src">{WEAPONS[tale.lim].src}</p>
           <p className="hy-src">
-            {LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。{days === 1 ? "今日まで" : `あと${days}日`}です。
+            {LIMIT_RATE}%で出て、{LIMIT_PITY}回以内に必ず1回出ます。出るのは今日だけで、{TALES.length}日ごとにまた回ってきます。
           </p>
         </Panel>
       )}
@@ -246,7 +246,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
               })}
             </ul>
             <p className="hy-src">
-              {TALE_DAYS}日ごとに入れかわります。次は「{next.name}」で、限定は「{WEAPONS[next.lim].name}」。
+              毎日、夜の0時に入れかわります。明日は「{next.name}」で、限定は「{WEAPONS[next.lim].name}」。
             </p>
           </section>
         )}
@@ -270,7 +270,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   <span>{WEAPONS[id].name}</span>
                   <Eff id={id} />
                   <i>{t.name}</i>
-                  <i>{d ? `${d}日後` : "今だけ"}</i>
+                  <i>{d ? (d === 1 ? "明日" : `${d}日後`) : "今日だけ"}</i>
                 </li>
               );
             })}

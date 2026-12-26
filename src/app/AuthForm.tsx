@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { submitKeepingFields } from "@/lib/form-submit";
+import { clearSnapshot } from "@/lib/snapshot";
 import type { AuthState } from "./auth-actions";
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
 export default function AuthForm({ mode, action }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const signup = mode === "signup";
+  // ログアウトしたら、この端末に残した学習記録の写しを消す
+  useEffect(clearSnapshot, []);
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-var(--top))] max-w-sm flex-col justify-center gap-6 px-4 py-10">
       <div className="text-center">

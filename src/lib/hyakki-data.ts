@@ -200,10 +200,9 @@ export const CHARMS: Charm[] = [
   { id: "houkou", name: "奉", mean: "敬意の方向", when: "「まだ」を取り返すと", v: "+1.5倍", n: "攻撃", text: "「まだ」の語を取り返すときの倍率+1.5", power: { back: 1.5 } },
 ];
 
-/* ---------- 物語のおみくじ：3日ごとに入れかわる ---------- */
-/** ids＝ゆかりの物（いつものおみくじからも出る）、lim＝その期間だけ出る限定の武器 */
+/* ---------- 物語のおみくじ：毎日入れかわる ---------- */
+/** ids＝ゆかりの物（いつものおみくじからも出る）、lim＝その日だけ出る限定の武器 */
 export type Tale = { id: string; name: string; ids: ItemId[]; lim: WeaponId; text: string };
-export const TALE_DAYS = 3;
 /** 運（大吉など）が決まったあと、その物語の物になる割合 */
 export const TALE_RATE = 0.5;
 /** 限定の武器が出る割合（%。小吉から分ける）と、必ず出るまでの回数。回数は、物語が変わっても引きつぐ */

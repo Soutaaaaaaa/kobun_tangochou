@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
 import { judgeAnswer } from "./answer-match";
-import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_DAYS, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
+import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
@@ -373,19 +373,16 @@ export const itemOf = (id: ItemId): Weapon | Treasure => (isWeapon(id) ? WEAPONS
 export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] : s.tr[id]) > 0;
 /** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
 export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number; lim: boolean };
-/** 今日の物語と、残りの日数（今日を入れて）・次の物語。日付だけで決まるので、どの端末でも同じ */
-export function taleNow(today: string): { tale: Tale; left: number; next: Tale } {
+/** 今日の物語と、明日の物語。日付だけで決まるので、どの端末でも同じ */
+export function taleNow(today: string): { tale: Tale; next: Tale } {
   const d = parseDayKey(today);
   const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-  const k = Math.floor(n / TALE_DAYS);
-  return { tale: TALES[k % TALES.length], left: TALE_DAYS - (n % TALE_DAYS), next: TALES[(k + 1) % TALES.length] };
+  return { tale: TALES[n % TALES.length], next: TALES[(n + 1) % TALES.length] };
 }
-/** その限定の武器が次に出るまでの日数（0＝今出る） */
+/** その限定の武器が次に出るまでの日数（0＝今日出る） */
 export function limitedIn(today: string, id: WeaponId): { tale: Tale; days: number } {
-  const { tale, left } = taleNow(today);
   const k = TALES.findIndex((x) => x.lim === id);
-  const wait = (k - TALES.indexOf(tale) + TALES.length) % TALES.length;
-  return { tale: TALES[k], days: wait ? left + (wait - 1) * TALE_DAYS : 0 };
+  return { tale: TALES[k], days: (k - TALES.indexOf(taleNow(today).tale) + TALES.length) % TALES.length };
 }
 /**
  * tale＝物語のおみくじ。運の決まり方は同じで、その中の半分が物語の物になる。

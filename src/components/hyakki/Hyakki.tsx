@@ -79,6 +79,7 @@ export default function Hyakki() {
         const l = document.createElement("link");
         l.id = id;
         l.rel = "stylesheet";
+        l.crossOrigin = "anonymous";
         l.href = href;
         document.head.append(l);
       }

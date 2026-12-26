@@ -1,12 +1,29 @@
 // 古典学習帳 のサービスワーカー。
-// 役割はみっつ:
+// 役割はよっつ:
 //  (1) PWA としてインストール可能にするための fetch ハンドラを持つこと
-//  (2) 静的ファイル（アイコン・背景・/_next/static）だけをキャッシュして体感を軽くすること
-//  (3) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
-// ページ本体・API・認証・Supabase など外部通信はキャッシュせず必ずネットワークに通す。
+//  (2) 静的ファイル（アイコン・背景・/_next/static）と文字（Google Fonts）をキャッシュして体感を軽くすること
+//  (3) 通信が弱いときだけ、前に開いた画面の骨組みを先に出すこと（学習記録は入っていない。記録は画面の中で読み込む）
+//  (4) 毎日の通知（Web Push）を表示し、押されたらアプリを開くこと
+// API・認証・Supabase など、ほかの通信はキャッシュせず必ずネットワークに通す。
 
 // 背景画像などを差し替えたときは数字を上げると、古いキャッシュがまるごと消える。
 const CACHE = "kg-static-v2";
+const FONTS = "kg-fonts-v1";
+// 画面の骨組み。PAGES は VersionWatch（新しい版に読み込み直すとき）、RSC は layout.tsx（版が変わったとき）も消すので、名前をそろえる
+const PAGES = "kg-pages-v1";
+const RSC = "kg-rsc-v1";
+const KEEP = [CACHE, FONTS, PAGES, RSC];
+// 画面の返事をこれだけ待っても来なければ、前に開いたときの骨組みを出す（ミリ秒）
+const PATIENCE = 400;
+// 残しておく数（古い版のファイルがたまり続けないように、古い順に消す）
+const LIMIT = { [CACHE]: 400, [FONTS]: 500, [PAGES]: 20, [RSC]: 80 };
+
+async function save(name, req, res) {
+  const cache = await caches.open(name);
+  await cache.put(req, res);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - LIMIT[name])).map((k) => cache.delete(k)));
+}
 
 self.addEventListener("install", (event) => {
   // 新しい SW をすぐ有効化する
@@ -18,7 +35,7 @@ self.addEventListener("activate", (event) => {
     (async () => {
       // 古いバージョンのキャッシュを掃除
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k)));
       await self.clients.claim();
     })()
   );
@@ -26,7 +43,7 @@ self.addEventListener("activate", (event) => {
 
 // キャッシュ対象は「同一オリジンの GET」かつ「静的アセットのパス」だけ。
 function isCacheableStatic(url) {
-  if (url.origin !== self.location.origin) return false; // Supabase・Google Fonts などは対象外
+  if (url.origin !== self.location.origin) return false; // Supabase などは対象外
   const p = url.pathname;
   return (
     p.startsWith("/_next/static/") ||
@@ -39,15 +56,23 @@ function isCacheableStatic(url) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return; // 認証・更新系は触らない
-
   let url;
   try {
     url = new URL(req.url);
   } catch {
     return;
   }
-  if (!isCacheableStatic(url)) return; // ページ・API・認証・外部はそのままネットワークへ
+  if (req.method !== "GET") {
+    // ログイン・ログアウト・名前の変更：前の人の画面が残らないよう、骨組みを捨てる。通信そのものには触らない
+    if (url.origin === self.location.origin) event.waitUntil(forget());
+    return;
+  }
+  if (url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com") return font(event, url);
+  if (url.origin === self.location.origin && !url.pathname.startsWith("/api/") && !/^\/(login|signup)/.test(url.pathname)) {
+    if (req.mode === "navigate") return page(event);
+    if (req.headers.get("RSC") === "1" && url.searchParams.has("_rsc")) return part(event);
+  }
+  if (!isCacheableStatic(url)) return; // API・認証・外部はそのままネットワークへ
 
   // /_next/static はファイル名に中身のハッシュが入るのでキャッシュ優先でよい。
   // /sky/・アイコン・manifest は同じ名前のまま中身を差し替えるので、
@@ -69,7 +94,7 @@ self.addEventListener("fetch", (event) => {
       }
       try {
         const res = await fetch(req);
-        if (res && res.ok) cache.put(req, res.clone());
+        if (res && res.ok) event.waitUntil(save(CACHE, req, res.clone()));
         return res;
       } catch (e) {
         const fallback = await cache.match(req);
@@ -79,6 +104,99 @@ self.addEventListener("fetch", (event) => {
     })()
   );
 });
+
+// ---------- 画面の骨組み ----------
+// 捨てたあとに、捨てる前に頼んだ返事を残さないための番号
+let era = 0;
+async function forget() {
+  era++;
+  await Promise.all([caches.delete(PAGES), caches.delete(RSC)]);
+}
+
+/** 画面を残す。使うファイルが全部そろってから残す（公開のあとに古いファイルが無くなっても、残した画面は開けるように） */
+async function keepPage(req, res, at) {
+  const html = await res.clone().text();
+  const files = [...new Set(html.match(/\/_next\/static\/[\w./%()\[\]~-]+?\.(?:js|css)/g) || [])];
+  const cache = await caches.open(CACHE);
+  const lacks = async () => (await Promise.all(files.map((f) => cache.match(f)))).some((x) => !x);
+  // 画面が自分で読み込んでいる最中なら、同じものを二重に頼まないように待つ
+  if (await lacks()) await new Promise((ok) => setTimeout(ok, 6000));
+  await Promise.all(
+    files.map(async (f) => {
+      if (await cache.match(f)) return;
+      const r = await fetch(f);
+      if (!r.ok) throw new Error(f);
+      await cache.put(f, r);
+    })
+  );
+  if (at === era) await save(PAGES, req.url, res);
+}
+
+/** 画面を開くとき。ふだんは必ず新しいものを待ち、PATIENCE を過ぎたときだけ前の骨組みを出す（届いた分は次のために残す） */
+function page(event) {
+  const req = event.request;
+  const at = era;
+  const net = fetch(req);
+  event.waitUntil(
+    net
+      .then((res) => {
+        // ログインが切れていた
+        if (res.type === "opaqueredirect" || res.redirected) return forget();
+        if (res.ok) return keepPage(req, res.clone(), at);
+      })
+      .catch(() => {})
+  );
+  event.respondWith(
+    (async () => {
+      const old = await caches.open(PAGES).then((c) => c.match(req.url));
+      if (!old) return net;
+      const late = new Promise((ok) => setTimeout(() => ok(null), PATIENCE));
+      // サーバーの一時的な失敗のときも、前の骨組みを出す。
+      // 圏外のとき（net が失敗）は今までどおり開かない（答えを保存できないまま学習してしまわないように）
+      const res = await Promise.race([net, late]);
+      return res && res.status < 500 ? res : old;
+    })()
+  );
+}
+
+/** 画面を移るとき。中身は版が同じなら毎回同じなので、残してあればすぐ返す（_rsc は、今の画面と行き先から Next.js が決める番号） */
+function part(event) {
+  const req = event.request;
+  const at = era;
+  event.respondWith(
+    (async () => {
+      const hit = await caches.open(RSC).then((c) => c.match(req.url, { ignoreVary: true }));
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok && !res.redirected && (res.headers.get("content-type") || "").startsWith("text/x-component")) {
+        const copy = res.clone();
+        event.waitUntil(copy.blob().then((b) => (at === era ? save(RSC, req.url, new Response(b, { headers: copy.headers })) : undefined)).catch(() => {}));
+      }
+      return res;
+    })()
+  );
+}
+
+// ---------- 文字 ----------
+/** 文字のファイルは名前ごとに中身が変わらないので、残してあればそれを使う。一覧（CSS）は、返しつつ裏で取り直す */
+function font(event, url) {
+  const req = event.request;
+  // どのサイトの返事か確かめられる形（cors）のものだけ残す
+  if (req.mode !== "cors") return;
+  const load = () =>
+    fetch(req).then((res) => {
+      if (res.ok) event.waitUntil(save(FONTS, req.url, res.clone()).catch(() => {}));
+      return res;
+    });
+  event.respondWith(
+    (async () => {
+      const hit = await caches.open(FONTS).then((c) => c.match(req.url, { ignoreVary: true }));
+      if (!hit) return load();
+      if (url.hostname === "fonts.googleapis.com") event.waitUntil(load().catch(() => {}));
+      return hit;
+    })()
+  );
+}
 
 // ---------- 毎日の通知 ----------
 self.addEventListener("push", (event) => {

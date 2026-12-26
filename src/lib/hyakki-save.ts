@@ -108,7 +108,7 @@ export const STAGE_WEAPONS: WeaponId[] = ["yumi", "higekiri", "kogitsune", "hiza
 /** 強敵を倒すと手に入る武器 */
 export const BOSS_WEAPON: Record<BossId, WeaponId> = { nue: "shishio", shuten: "dojigiri", orochi: "kusanagi" };
 export const BOSS_IDS: BossId[] = ["nue", "shuten", "orochi"];
-/** 物語のおみくじの限定の武器。その物語の期間にしか出ない（どの物語かは TALES の lim） */
+/** 物語のおみくじの限定の武器。その物語の日にしか出ない（どの物語かは TALES の lim） */
 export const LIMITED: WeaponId[] = ["makuragami", "noto", "nata", "senbon", "moroya", "totsuka", "michinaga", "hari"];
 /** おみくじでしか手に入らない武器（限定も入れる） */
 export const DRAW_WEAPONS: WeaponId[] = ["uzuchi", "kuwa", "yoshitsune", "iwatoshi", "yoichi", "nukemaru", "raijodo", "juzumaru", "odenta", "mikazuki", "futsu", "ohabari", "nuboko",
