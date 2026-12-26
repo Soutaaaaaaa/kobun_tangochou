@@ -7,7 +7,7 @@ import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { stepRecall, type RecallMap } from "@/lib/recall";
 import { readSnapshot, writeSnapshot } from "@/lib/snapshot";
-import { sending } from "@/lib/sending";
+import { makeOutbox, type JobInput } from "@/lib/outbox";
 import { dayKey, type DayMap } from "@/lib/streak";
 
 /** 1日の目標と毎日の通知（Supabase の kg_prefs。アカウントごと） */
@@ -118,13 +118,30 @@ export default function ProgressProvider({
   const [prefs, setPrefs] = useState<KgPrefs | null>(null);
 
   // 写しを出しているあいだに答えた分を、あとから届いた記録で消さないための控え
-  // n＝答えなどを送った回数、words＝その語、shown＝写しを出したか（まだ返事の来ていない数は sending.open）
+  // n＝答えなどを送った回数、words＝その語、shown＝写しを出したか
   const sent = useRef({ n: 0, words: new Set<number>(), shown: false });
-  const send = useCallback((wordNo: number) => {
-    sent.current.n++;
-    sending.open++;
-    sent.current.words.add(wordNo);
-  }, []);
+  /** アカウントへの送り待ち（送れなかった分は自動で送り直す）と、送れずに待っている数 */
+  const outbox = useMemo(() => makeOutbox(supabase, userId), [supabase, userId]);
+  const [stuck, setStuck] = useState(0);
+  const send = useCallback(
+    (job: JobInput) => {
+      sent.current.n++;
+      sent.current.words.add(job.n);
+      outbox.add(job);
+    },
+    [outbox],
+  );
+  useEffect(() => {
+    const stop = outbox.start({
+      // 同じ語の答えがまだ残っていれば、その分を足した画面の記録のほうが新しい
+      saved: (row, last) => last && setProgress((prev) => new Map(prev).set(row.word_no, row)),
+      refused: (m) => setError(`学習記録を保存できませんでした。（詳細: ${m}）`),
+      stuck: setStuck,
+    });
+    // 前に開いたときに送れなかった分も、届いてから数を読み直す
+    for (const n of outbox.words()) sent.current.words.add(n);
+    return stop;
+  }, [outbox]);
   /** 届いた記録。もう本物が入っているものに、写しを上書きしない */
   const real = useRef({ progress: false, days: false, recall: false, prefs: false });
   /** 前の回までの「今日の解答数」（目標に届いた瞬間を見つける）。写しから本物に入れかえるときは数え直す */
@@ -163,31 +180,36 @@ export default function ProgressProvider({
   useEffect(() => {
     let alive = true;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Tokyo";
-    /** 数えた結果（日ごとの数・覚え具合）は、送っている途中の答えが入ったか見分けられない。写しを出したあとに答えたら、送り終わってから読み直す */
-    const settled = async <T extends { error: unknown }>(get: () => PromiseLike<T>): Promise<T> => {
-      for (let k = 0; ; k++) {
+    /**
+     * 数えた結果（日ごとの数・覚え具合）は、送っている途中の答えが入ったか見分けられない。
+     * 読むあいだに答えたり、送り待ちが残っていたりしたら、送り終わってから読み直す。
+     * まだ何も出していなければ、1回目に読めたものを先に出しておく
+     */
+    const settled = async <T extends { error: unknown }>(get: () => PromiseLike<T>, show: (r: T) => void) => {
+      for (let k = 0; alive; k++) {
         const at = sent.current.n;
         const r = await retry(get);
-        if (!alive || !sent.current.shown || (sent.current.n === at && sending.open === 0)) return r;
+        if (!alive) return;
+        const clean = sent.current.n === at && outbox.size() === 0;
+        if (clean || (k === 0 && !sent.current.shown)) show(r);
+        if (clean) return;
         do await sleep(3000 * Math.min(k + 1, 5));
-        while (alive && sending.open > 0);
+        while (alive && outbox.size() > 0);
       }
     };
-    void settled(() => supabase.rpc("study_days", { p_tz: tz })).then(({ data, error }) => {
-      if (!alive) return;
-      // 読めなかったときは、出している写しをそのまま使う（写しもなければ空。0005 の SQL が未実行でも他の機能は動くように）
-      if (error && sent.current.shown) return;
+    void settled(() => supabase.rpc("study_days", { p_tz: tz }), ({ data, error }) => {
+      // 読めなかったときは、出しているものをそのまま使う（何もなければ空。0005 の SQL が未実行でも他の機能は動くように）
+      if (error && (sent.current.shown || real.current.days)) return;
       real.current.days = !error;
       prevAnswers.current = null;
       const rows = error ? [] : ((data ?? []) as { day: string; answers: number; wrong: number }[]);
       setDays(new Map(rows.map((r) => [r.day, { answers: r.answers, wrong: r.wrong }])));
     });
     // 0033 の SQL が未実行なら、忘れかけ復習だけが使えない
-    void settled(() => supabase.rpc("kg_recall", { p_tz: tz })).then(({ data, error }) => {
-      if (!alive) return;
+    void settled(() => supabase.rpc("kg_recall", { p_tz: tz }), ({ data, error }) => {
       if (error) {
         console.error("kg_recall", error);
-        if (!sent.current.shown) setRecallFailed(true);
+        if (!sent.current.shown && !real.current.recall) setRecallFailed(true);
       } else {
         real.current.recall = true;
         setRecall(new Map(Object.entries((data ?? {}) as Record<string, [number, string]>).map(([n, r]) => [Number(n), r])));
@@ -196,7 +218,7 @@ export default function ProgressProvider({
     return () => {
       alive = false;
     };
-  }, [supabase]);
+  }, [supabase, outbox]);
 
   useEffect(() => {
     let alive = true;
@@ -226,7 +248,7 @@ export default function ProgressProvider({
         if (rows.length < PAGE) break;
       }
       real.current.progress = true;
-      // 読み込みを待つあいだに答えた語は、答えたときの返事（record_answer）のほうが新しい
+      // 読み込みを待つあいだに答えた語は、答えたときの返事（kg_answer）のほうが新しい
       const { words } = sent.current;
       setProgress((prev) => new Map([...all.map((r) => [r.word_no, r] as const), ...[...prev].filter(([n]) => words.has(n))]));
       setLoading(false);
@@ -260,10 +282,6 @@ export default function ProgressProvider({
     };
   }, [ready, userId]);
 
-  const put = useCallback((row: WordProgress) => {
-    setProgress((prev) => new Map(prev).set(row.word_no, row));
-  }, []);
-
   const record = useCallback(
     (wordNo: number, correct: boolean, mode: StudyMode) => {
       setProgress((prev) => new Map(prev).set(wordNo, applyLocal(prev.get(wordNo) ?? empty(wordNo), correct)));
@@ -275,29 +293,17 @@ export default function ProgressProvider({
         return next;
       });
       setRecall((prev) => prev && new Map(prev).set(wordNo, stepRecall(prev.get(wordNo), correct, dayKey())));
-      send(wordNo);
-      supabase
-        .rpc("record_answer", { p_word_no: wordNo, p_correct: correct, p_mode: mode })
-        .then(({ data, error }) => {
-          sending.open--;
-          if (error) setError(`学習記録を保存できませんでした。通信状況を確認してください。（詳細: ${error.code ?? ""} ${error.message}）`);
-          else if (data) put(data as WordProgress);
-        });
+      send({ n: wordNo, do: "answer", ok: correct, mode });
     },
-    [supabase, put, send],
+    [send],
   );
 
   const setWeak = useCallback(
     (wordNo: number, weak: boolean) => {
       setProgress((prev) => new Map(prev).set(wordNo, { ...(prev.get(wordNo) ?? empty(wordNo)), is_weak: weak, streak: 0 }));
-      send(wordNo);
-      supabase.rpc("set_weak", { p_word_no: wordNo, p_weak: weak }).then(({ data, error }) => {
-        sending.open--;
-        if (error) setError(`苦手リストを保存できませんでした。通信状況を確認してください。（詳細: ${error.code ?? ""} ${error.message}）`);
-        else if (data) put(data as WordProgress);
-      });
+      send({ n: wordNo, do: "weak", on: weak });
     },
-    [supabase, put, send],
+    [send],
   );
 
   const setKnown = useCallback(
@@ -310,14 +316,9 @@ export default function ProgressProvider({
           : { ...p, last_result: null };
         return new Map(prev).set(wordNo, next);
       });
-      send(wordNo);
-      supabase.rpc("set_known", { p_word_no: wordNo, p_known: known }).then(({ data, error }) => {
-        sending.open--;
-        if (error) setError(`学習記録を保存できませんでした。通信状況を確認してください。（詳細: ${error.code ?? ""} ${error.message}）`);
-        else if (data) put(data as WordProgress);
-      });
+      send({ n: wordNo, do: "known", on: known });
     },
-    [supabase, put, send],
+    [send],
   );
 
   /* ---------- 目標と通知 ---------- */
@@ -518,6 +519,11 @@ export default function ProgressProvider({
             閉じる
           </button>
         </div>
+      )}
+      {stuck > 0 && (
+        <p role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--top)+4px)] z-30 mx-auto w-fit rounded-full bg-ink px-3 py-1 text-center text-[11px] font-medium text-surface opacity-90">
+          {stuck}件が送信待ち（自動で送ります）
+        </p>
       )}
       {celebrate && <GoalToast goal={goal} onClose={() => setCelebrate(false)} />}
       {children}

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { sending } from "@/lib/sending";
 
 /** この画面を読み込んだときのアプリの版（ビルド時に埋め込む。next.config.ts） */
 const BUILT = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
@@ -34,13 +33,9 @@ export default function VersionWatch() {
 
   useEffect(() => {
     if (BUILT === "dev") return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // トップ画面にいるあいだに読み込み直す。答えを送っている途中なら、終わるまで待つ
+    // トップ画面にいるあいだに読み込み直す（送っている途中の答えは端末に残っていて、読み込み直したあとに送り直される）
     const top = () => {
-      clearTimeout(timer);
-      if (!stale.current || !atTop() || document.visibilityState !== "visible") return;
-      if (sending.open > 0) timer = setTimeout(top, 500);
-      else void reload(stale.current);
+      if (stale.current && atTop() && document.visibilityState === "visible") void reload(stale.current);
     };
     const check = async () => {
       try {
@@ -62,7 +57,6 @@ export default function VersionWatch() {
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("popstate", top);
-      clearTimeout(timer);
     };
   }, []);
 
@@ -72,7 +66,7 @@ export default function VersionWatch() {
       first.current = false;
       return;
     }
-    if (stale.current && sending.open === 0) void reload(stale.current);
+    if (stale.current) void reload(stale.current);
   }, [pathname]);
 
   return null;

@@ -121,4 +121,4 @@ update public.profiles set is_admin = true  where username = 'admin';   -- 管�
 update public.profiles set is_admin = false where username = 'admin';   -- 解除する
 ```
 
-解答の記録は `record_answer` 関数で、状態の更新とログの追加を1回で行います。
+解答の記録は `kg_answer` 関数で、状態の更新とログの追加を1回で行います。答えごとの番号（`study_logs.answer_id`）で見分けるので、同じ答えが2度届いても1回しか数えません。送れなかった答えは `src/lib/outbox.ts` が端末に残し、自動で送り直します。

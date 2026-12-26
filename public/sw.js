@@ -152,7 +152,7 @@ function page(event) {
       if (!old) return net;
       const late = new Promise((ok) => setTimeout(() => ok(null), PATIENCE));
       // サーバーの一時的な失敗のときも、前の骨組みを出す。
-      // 圏外のとき（net が失敗）は今までどおり開かない（答えを保存できないまま学習してしまわないように）
+      // 圏外のとき（net が失敗）は今までどおり開かない
       const res = await Promise.race([net, late]);
       return res && res.status < 500 ? res : old;
     })()
