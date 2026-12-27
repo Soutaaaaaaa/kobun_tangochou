@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RAIDS, RANKS, TOWER, TOWER_TOP, TRICK, JUTSU, JUTSU_IDS, JUTSU_GEM, GOLD, breakers, itemOf, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, defeats, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, learnedTotal, loadout, questCount, questsOf, raidNow, rankOf, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNow } from "@/lib/hyakki-dare";
 import { useFight } from "@/lib/hyakki-fight";
@@ -19,8 +19,10 @@ import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
 import { AdaBox, KaguyaBox, KimoBox, KimoScreen, NestBox, NestScreen, SoudoriBox, TabiBox } from "./Dares";
 import ChallengeMap, { Loot, Rules, type Spot } from "./ChallengeMap";
 import Omikuji from "./Omikuji";
-import { ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
-import { Portrait, Scene } from "./Scene";
+import { Onmyoji, type Act } from "./Onmyoji";
+import { Gems, ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
+import { Portrait, Scene, Token, type Pose } from "./Scene";
+import Zukan from "./Zukan";
 
 /** 戦いの画面の名前（?v=…）と、戦い方 */
 const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
@@ -102,7 +104,7 @@ export default function Hyakki() {
       ) : view === "arms" ? (
         <Arms at={params.get("at") ?? ""} open={open} onClose={close} />
       ) : view === "zukan" ? (
-        <Zukan onClose={close} />
+        <Zukan at={params.get("at") ?? ""} open={open} onClose={close} />
       ) : view === "range" ? (
         <RangePick onClose={close} />
       ) : (
@@ -117,6 +119,19 @@ function Home({ open }: { open: (v: string) => void }) {
   const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
   const { s } = useHyakki();
   const fight = useFight();
+  // 妖怪を押すと、自分が斬りかかる。3回に1回は、おどかし返される（遊び。体力は減らない）
+  const [poke, setPoke] = useState<{ pose: Pose; k: number }>({ pose: "", k: 0 });
+  const [me, setMe] = useState<{ act: Act; k: number }>({ act: "", k: 0 });
+  const wait = useRef(0);
+  useEffect(() => () => clearTimeout(wait.current), []);
+  const tease = () => {
+    const back = me.k % 3 === 2;
+    const flinch = () => setPoke((p) => ({ pose: back ? "eat" : "hit", k: p.k + 1 }));
+    clearTimeout(wait.current);
+    setMe({ act: back ? "hurt" : WEAPONS[s.eq].bow ? "shot" : "atk", k: me.k + 1 });
+    if (back) flinch();
+    else wait.current = window.setTimeout(flinch, 280);
+  };
   const y0 = yokaiAt(s.stage);
   const left = Math.max(1, y0.max - s.dmg);
   // 変身しているときは、その姿としかけを見せる
@@ -134,23 +149,52 @@ function Home({ open }: { open: (v: string) => void }) {
   const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
   return (
     <>
-      <Scene yokai={y.id} />
+      <Scene yokai={y.id} pose={poke.pose} poseKey={poke.k} />
       <div className="hy-ui">
-        <div className="hy-row">
-          <span className="hy-chips">
-            {streak > 0 && <b>{streak}日連続</b>}
-            {goal > 0 && <b>{todayAnswers >= goal ? "今日の目標達成" : `今日 ${todayAnswers}/${goal}`}</b>}
-            <button onClick={() => open("quest")}>依頼 {done}/{quests.length * 3}</button>
-          </span>
+        <div className="hy-row hy-hud">
+          <div>
+            <RankBar progress={progress} />
+            <span className="hy-chips">
+              {streak > 0 && (
+                <b role="img" aria-label={`${streak}日連続`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M13 1C14 6 20 9 20 15A8 8 0 0 1 4 15C4 11 7 9 7 5 10 6 11 8 11 10 13 8 13 4 13 1Z" fill="#ff7a3d" />
+                    <path d="M12 12C13 14 15.500 15 15.500 18A3.500 3.500 0 0 1 8.500 18C8.500 15.500 11 15 12 12Z" fill="#ffd84a" />
+                  </svg>
+                  {streak}日
+                </b>
+              )}
+              {goal > 0 && (
+                <b role="img" aria-label={todayAnswers >= goal ? "今日の目標達成" : `今日 ${todayAnswers}/${goal}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" fill="#fff" />
+                    <circle cx="12" cy="12" r="6.500" fill="#e0263f" />
+                    <circle cx="12" cy="12" r="2.800" fill="#fff" />
+                  </svg>
+                  {todayAnswers >= goal ? "達成" : `${todayAnswers}/${goal}`}
+                </b>
+              )}
+              <Gems n={gemsOf(s)} />
+            </span>
+          </div>
           <Link prefetch href="/settings" className="hy-gear" aria-label="設定">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
               <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
             </svg>
           </Link>
         </div>
-        <div className="hy-sp" />
+        <button className="hy-ema" onClick={() => open("quest")}>
+          依頼
+          <b>
+            {done}/{quests.length * 3}
+          </b>
+        </button>
+        <div className="hy-sp" onClick={tease} />
         <div className="hy-foot">
-          <h1 className="hy-brush">{y.name}</h1>
+          <div className="hy-meet" onClick={tease}>
+            <h1 className="hy-brush">{y.name}</h1>
+            <Onmyoji s={s} eq={s.eq} act={me.act} k={me.k} glow={0} aura="" />
+          </div>
           <div className="hy-hpline">
             <div className="hy-meter hy-hp">
               <i style={{ width: `${(left / y.max) * 100}%` }} />
@@ -160,7 +204,7 @@ function Home({ open }: { open: (v: string) => void }) {
             </span>
           </div>
           <GearTip trick={y.id} />
-          <RankBar progress={progress} />
+          <Parade stage={s.stage} now={y.id} />
           <ModeSwitch />
           {fight ? (
             <div className="hy-go">
@@ -176,6 +220,7 @@ function Home({ open }: { open: (v: string) => void }) {
             </div>
           ) : (
             <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
+              <ItemIcon id={s.eq} v={vrOf(s, s.eq)} />
               退治に行く<small>10語</small>
             </button>
           )}
@@ -195,29 +240,48 @@ function Home({ open }: { open: (v: string) => void }) {
               <small>{WEAPONS[s.eq].name}</small>
             </button>
             <button onClick={() => open("omikuji")} className={canDraw(s, today) ? "hy-dot" : ""}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 9l4-3h6l4 3v10l-4 2H9l-4-2zM5 9l4 2h6l4-2M9 11v10M15 11v10M12 8V2" fill="none" stroke="#ffd9a0" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M22 2H28V18H22Z" fill="#ffe9c4" />
+                <path d="M22 2H28V7H22Z" fill="#e0263f" />
+                <path d="M9 15L18 9H31L40 15 31 21H18Z" fill="#6b2a22" />
+                <path d="M9 15L18 21V46L9 40Z" fill="#8f2f28" />
+                <path d="M18 21H31V46H18Z" fill="#d04a3c" />
+                <path d="M31 21L40 15V40L31 46Z" fill="#7a241f" />
+                <path d="M9 18L18 24H31L40 18V21L31 27H18L9 21Z" fill="#ffc94d" />
+                <path d="M21 30H28V43H21Z" fill="#fff4e2" />
               </svg>
               おみくじ
-              <small>{free ? "1回無料" : `霊玉${gemsOf(s)}`}</small>
+              <small>{free ? "1回無料" : canDraw(s, today) ? "引ける" : "霊玉不足"}</small>
             </button>
             <button onClick={() => open("boss")} className={fresh ? "hy-dot" : ""}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 9C3 7 3 4 4 2c1 3 3 4 5 4h6c2 0 4-1 5-4 1 2 1 5-2 7 1 6-2 11-6 13-4-2-7-7-6-13zM8.500 12l2.500 1.500M15.500 12L13 13.500M9 17l1.500-1h3l1.500 1" fill="none" stroke="#ffd9a0" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M12 18C5 14 4 7 7 2 10 9 15 10 19 12ZM36 18C43 14 44 7 41 2 38 9 33 10 29 12Z" fill="#ffe9c4" />
+                <path d="M10 20C10 11 38 11 38 20 41 33 33 43 24 46 15 43 7 33 10 20Z" fill="#d92b48" />
+                <path d="M13 22L22 26 14 28ZM35 22L26 26 34 28Z" fill="#ffd84a" />
+                <path d="M16 35H32L29 40H19Z" fill="#5a0f22" />
+                <path d="M18 35H21L19.500 40ZM27 35H30L28.500 40Z" fill="#fff" />
               </svg>
               挑戦
               <small>百物語{s.tower}話</small>
             </button>
             <button onClick={() => open("zukan")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M9.5 8h6M9.5 12h6" fill="none" stroke="#ffd9a0" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M9 4H37A3 3 0 0 1 40 7V41A3 3 0 0 1 37 44H9Z" fill="#4a6be0" />
+                <path d="M9 4H15V44H9Z" fill="#2c43a0" />
+                <path d="M9 10H15M9 17H15M9 31H15M9 38H15" stroke="#ffd9a0" strokeWidth="2" />
+                <circle cx="28" cy="22" r="9" fill="#ffe6c4" />
+                <path d="M21 25L22 15 26 19H30L34 15 35 25 28 31Z" fill="#1d0e33" />
+                <path d="M23.500 22L27 24ZM32.500 22L29 24Z" stroke="#ffd84a" strokeWidth="1.800" />
               </svg>
               図鑑
               <small>退治{s.stage}</small>
             </button>
             <Link prefetch href="/words">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 7h11v13H4zM8 7V4h12v13h-5" fill="none" stroke="#ffd9a0" strokeWidth="1.8" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M16 4H42V34H16Z" fill="#8a6cc4" transform="rotate(8 29 19)" />
+                <path d="M7 11H34V44H7Z" fill="#fffafa" />
+                <path d="M10 14H31V41H10Z" fill="none" stroke="#e0263f" strokeWidth="1.500" />
+                <path d="M15 22H26M15 28H26M15 34H22" stroke="#2b1238" strokeWidth="2.500" strokeLinecap="round" />
               </svg>
               単語帳
               <small>クイズ</small>
@@ -226,6 +290,30 @@ function Home({ open }: { open: (v: string) => void }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** 妖怪の行列：倒した妖怪にはお札、今の相手には灯り。まだ会っていない妖怪は影で見せる */
+function Parade({ stage, now }: { stage: number; now: (typeof YOKAI)[number]["id"] }) {
+  const here = stage % YOKAI.length;
+  return (
+    <ol className="hy-parade" aria-label="妖怪の行列">
+      {YOKAI.map((x, k) => {
+        const met = stage >= k;
+        return (
+          <li key={x.id} className={k < here ? "hy-past" : k === here ? "hy-now" : ""}>
+            <Token yokai={k === here ? now : x.id} dark={!met} />
+            <span className="sr-only">
+              {met ? x.name : "まだ会っていない妖怪"}
+              {k < here ? "（退治した）" : k === here ? "（今の相手）" : ""}
+            </span>
+          </li>
+        );
+      })}
+      <li className="hy-lap">
+        <b>{Math.floor(stage / YOKAI.length) + 2}周目へ</b>
+      </li>
+    </ol>
   );
 }
 
@@ -437,88 +525,6 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
   ];
   return (
     <ChallengeMap spots={items} at={at} right={<b>霊玉 {gemsOf(s)}</b>} onPick={(id) => open(`boss&at=${id}`)} onShut={onClose} onClose={onClose} />
-  );
-}
-
-function Zukan({ onClose }: { onClose: () => void }) {
-  const { progress } = useProgress();
-  const { s } = useHyakki();
-  const r = rankOf(learnedTotal(progress));
-  return (
-    <Sheet title="図鑑" right={<b>退治 {s.stage}</b>} onClose={onClose}>
-      <section className="hy-tier">
-        <h3>妖術</h3>
-        <p className="hy-src">いつもの妖怪は2周目から、百物語は11話から、強敵と大妖怪は一度倒すと使ってきます。いつもの妖怪は、妖術1つにつき、倒したときの霊玉が{JUTSU_GEM}個増えます。いつもの妖怪を倒すと、まれに金色の狐が出ます。{GOLD.turns}枚のうちに{GOLD.hp}回当てれば（会心は2回分）、霊玉{GOLD.gem}個。</p>
-        <dl className="hy-spells">
-          {JUTSU_IDS.map((j) => (
-            <div key={j}>
-              <dt>{JUTSU[j].name}</dt>
-              <dd>{JUTSU[j].text}{JUTSU[j].calm && "（魔よけで消せる）"}{JUTSU[j].src && <small>{JUTSU[j].src}</small>}{breakers(j).length > 0 && <small>効く物　{breakers(j).map((id) => itemOf(id).name).join("・")}</small>}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <ul className="hy-zukan">
-        {YOKAI.map((y, k) => {
-          const n = defeats(s.stage, k);
-          const met = s.stage >= k;
-          return (
-            <li key={y.id}>
-              <Portrait yokai={y.id} dark={!met} />
-              <div>
-                <h2 className="hy-brush">{met ? y.name : "？？？"}</h2>
-                {met ? (
-                  <>
-                    <p>
-                      <b>{n > 0 ? `${n}回 退治` : "まだ倒していない"}</b>
-                    </p>
-                    <p>弱点　{WEAK[y.id].name}</p>
-                    <p>しかけ「{TRICK[y.id].name}」　{TRICK[y.id].text}</p>
-                    <p className="hy-src">{y.src}</p>
-                    <p className="hy-src">{WEAK[y.id].why}</p>
-                  </>
-                ) : (
-                  <p>{YOKAI[k - 1].name}を倒すと現れる</p>
-                )}
-              </div>
-            </li>
-          );
-        })}
-        {[...BOSS_IDS, ...RAIDS.map((x) => x.id)].map((id) => {
-          const b = BOSS_IDS.find((x) => x === id);
-          const met = b ? s.stage >= BOSSES[b].from : true;
-          return (
-            <li key={id}>
-              <Portrait yokai={id} dark={!met} />
-              <div>
-                <h2 className="hy-brush">{met ? foeInfo(id).name : "？？？"}</h2>
-                {met && (
-                  <>
-                    <p>
-                      <b>{b ? (s.boss[b] > 0 ? `${s.boss[b]}回 退治` : "まだ倒していない") : "週がわりの大妖怪"}</b>
-                    </p>
-                    <p>弱点　{WEAK[id].name}</p>
-                    <p className="hy-src">{foeInfo(id).src}</p>
-                    <p className="hy-src">{WEAK[id].why}</p>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <h2 className="hy-sub">
-        官位<small>一度でも正解した単語 {learnedTotal(progress)}語</small>
-      </h2>
-      <RankBar progress={progress} />
-      <p className="hy-ranks">
-        {RANKS.map((x, i) => (
-          <span key={x} className={i === r.i ? "hy-now" : i < r.i ? "" : "hy-yet"}>
-            {x}
-          </span>
-        ))}
-      </p>
-    </Sheet>
   );
 }
 

@@ -54,7 +54,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-hpline, .hy-rank { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
 .hy-rank b { font-size: 15px; }
 .hy-big { width: 100%; min-height: 68px; border-radius: 12px; background: var(--red); color: #fff; font-size: 21px; font-weight: 700; transition: transform .1s; }
-.hy-dot::after { content: ""; position: absolute; top: 5px; left: calc(50% + 13px); width: 10px; height: 10px; border-radius: 50%; background: #ff3d55; box-shadow: 0 0 0 2px #160a26; }
+.hy-dot::after { content: ""; position: absolute; top: -2px; left: calc(50% + 15px); width: 13px; height: 13px; border-radius: 50%; background: #ff3d55; box-shadow: 0 0 0 2px #160a26; }
 .hy-big small { margin-left: 10px; font-size: 14px; font-weight: 500; }
 .hy-big:disabled { opacity: .6; }
 /* 次の画面が出る前でも、押したことがすぐわかるように */
@@ -71,8 +71,10 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-two button:disabled { opacity: .5; }
 .hy-two small { margin-left: 6px; font-weight: 500; font-size: 12px; }
 .hy-nav { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 -10px; }
-.hy-nav > * { position: relative; display: grid; justify-items: center; align-content: center; min-height: 66px; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-.hy-nav :is(svg, .hy-live) { width: 28px; height: 28px; }
+.hy-nav > * { position: relative; display: grid; justify-items: center; align-content: center; min-height: 82px; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.hy-nav > * > :is(svg, .hy-live) { width: 46px; height: 46px; margin-bottom: 2px; padding: 5px; border-radius: 13px; background: linear-gradient(#5b3590, #2b1550); box-shadow: inset 0 0 0 1.500px #8d6cc4, 0 3px 0 #0d0418; }
+.hy-nav > * > .hy-live { padding: 0; }
+.hy-nav > :active > :is(svg, .hy-live) { transform: translateY(2px); }
 .hy-nav small { font-size: 11px; font-weight: 500; color: #cbbfd9; }
 
 /* 戦い */
@@ -434,12 +436,8 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-locked { align-items: center; }
 .hy-locked h2 { color: #cbbfd9; }
 .hy-hint { padding: 16px 0; color: #cbbfd9; }
-.hy-zukan > li { display: grid; grid-template-columns: 124px 1fr; align-items: center; gap: 16px; padding: 12px 0; }
-.hy-zukan svg { width: 124px; height: 124px; border-radius: 12px; overflow: hidden; }
 .hy-sheet .hy-sub { margin: 24px 0 8px; font-size: 18px; font-weight: 700; }
 .hy-sub small { margin-left: 10px; font-size: 13px; font-weight: 500; color: #cbbfd9; }
-.hy-ranks { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 14px 0; }
-.hy-yet { opacity: .55; }
 .hy-now { color: #ffd9a0; font-weight: 700; }
 .hy-range { display: grid; gap: 10px; padding-top: 10px; }
 .hy-range button { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; padding: 16px; border-radius: 12px; background: rgba(255, 255, 255, .08); text-align: left; font-variant-numeric: tabular-nums; }
@@ -496,7 +494,6 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-dwell > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .hy-dwell .hy-in-w { padding: 0 10px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px #ffd9a0; line-height: 30px; font-variant-numeric: tabular-nums; } .hy-dwell .hy-in-w b { margin-right: 6px; font-size: 15px; }
 /* 妖術 */
-.hy-spells { display: grid; gap: 6px; margin: 10px 0 14px; font-size: 14px; line-height: 1.5; } .hy-spells div { display: grid; grid-template-columns: 6.2em 1fr; } .hy-spells small { display: block; font-size: 12px; color: #cbbfd9; } .hy-spells dt { font-weight: 700; color: #d9b8ff; }
 .hy-imp { position: absolute; left: 7%; top: 30%; z-index: 2; width: 74px; height: 74px; border-radius: 50%; border: 2px solid #d9b8ff; pointer-events: none; animation: hy-imp 2.4s ease-in-out infinite alternate; }
 .hy-imp-r { left: auto; right: 7%; animation-delay: -1.2s; }
 @keyframes hy-imp { to { translate: 0 -10px; } }
@@ -804,3 +801,68 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 @media (max-height: 700px) { .hy-reveal { height: 118px; } .hy-reveal > .hy-icon { width: 124px; height: 124px; } .hy-reveal > p { font-size: 40px; } .hy-drawn { gap: 4px; } .hy-slip-1 { font-size: 13px; }
  .hy-stage .hy-ten :is(svg, .hy-live) { width: 40px; height: 40px; } .hy-slip .hy-icon { width: 64px; height: 64px; } .hy-slip > div { grid-template-columns: 64px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .hy-enshrined, .hy-slip, .hy-rays, .hy-reveal > * { animation: none; } }
+
+/* 妖怪だけの軽い絵。月と、妖怪の色の光は背景で描く */
+.hy-token { position: relative; display: block; aspect-ratio: 1; border-radius: inherit; background: radial-gradient(circle at 50% 46%, #ffe6c4 0 24%, color-mix(in srgb, var(--c) 70%, #ffe6c4) 43%, color-mix(in srgb, var(--c) 45%, #1b0a2b) 44%, #1b0a2b 78%); overflow: hidden; }
+.hy-token > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* トップ：上に自分の様子、右に依頼の絵馬 */
+.hy-hud { align-items: flex-start; }
+.hy-hud > div { flex: 1; min-width: 0; display: grid; gap: 7px; padding: 8px 12px; border-radius: 14px; background: rgba(22, 10, 38, .72); }
+.hy-hud .hy-rank { font-size: 12px; }
+.hy-hud .hy-chips { justify-content: space-between; font-size: 14px; }
+.hy-hud .hy-chips b { display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; }
+.hy-hud .hy-chips svg { width: 20px; height: 20px; }
+.hy-ema { position: absolute; right: 18px; top: calc(90px + env(safe-area-inset-top, 0px)); z-index: 1; display: grid; justify-items: center; align-content: center; width: 62px; height: 58px; padding-top: 8px; background: linear-gradient(#f0c07a, #cf8f45); clip-path: polygon(50% 0, 100% 24%, 100% 100%, 0 100%, 0 24%); color: #3a1a10; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.hy-ema b { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hy-foot .hy-hp { height: 14px; border-radius: 7px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.hy-foot .hy-hp > i { border-radius: 0; }
+.hy-foot > .hy-big, .hy-foot .hy-go .hy-big { box-shadow: 0 4px 0 #8a1024, inset 0 2px 0 rgba(255, 255, 255, .3); }
+.hy-foot > .hy-big { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 24px; }
+.hy-foot > .hy-big :is(svg, .hy-live) { width: 46px; height: 46px; }
+.hy-foot > .hy-big small { margin-left: 2px; }
+/* 妖怪に向き合う自分。左上の妖怪を向くように、左右を逆にする */
+.hy-meet { position: relative; z-index: 1; }
+.hy-meet h1 { font-size: clamp(38px, 13.4cqw, 58px); }
+.hy-meet .hy-me { left: auto; right: -10px; bottom: -6px; height: 150px; transform: scaleX(-1); }
+/* 妖怪の行列 */
+.hy-parade { position: relative; display: grid; grid-template-columns: repeat(5, 1fr) auto; align-items: center; justify-items: center; }
+.hy-parade::before { content: ""; position: absolute; left: 24px; right: 30px; top: 50%; border-top: 3px dotted rgba(255, 217, 160, .55); }
+.hy-parade li { position: relative; width: 44px; border-radius: 50%; box-shadow: 0 0 0 2px #8d7bb0; }
+.hy-parade .hy-now { width: 56px; box-shadow: 0 0 0 3px #ffd34d, 0 0 16px 3px rgb(255 180 60 / .8); }
+.hy-parade .hy-past .hy-token { opacity: .55; }
+.hy-parade .hy-past { background: #1b0a2b; }
+/* 倒した妖怪に貼ったお札 */
+.hy-parade .hy-past::after { content: ""; position: absolute; left: 50%; top: 8px; width: 15px; height: 28px; margin-left: -7px; border-radius: 2px; background: linear-gradient(#e0263f, #e0263f) 50% 50% / 3px 18px no-repeat, #fffafa; transform: rotate(9deg); }
+.hy-parade .hy-lap { width: auto; padding: 3px 9px; border-radius: 12px; background: #ffd9a0; box-shadow: none; color: #2b1238; font-size: 12px; white-space: nowrap; }
+
+/* 図鑑：妖怪の札 */
+.hy-tabs.hy-tabs3 { grid-template-columns: repeat(3, 1fr); margin-top: 10px; } .hy-tabs3 small { margin-left: 5px; font-size: 12px; font-weight: 500; }
+.hy-foecards .hy-cell { grid-template-rows: none; padding: 0 0 10px; gap: 1px; }
+.hy-foecards .hy-token { width: 100%; margin-bottom: 4px; border-radius: 11px 11px 0 0; }
+.hy-foecards .hy-cell > small { padding: 0 6px; color: #d9c8ea; text-wrap: balance; }
+.hy-unmet > .hy-brush { color: #a596b5; }
+.hy-seal { position: absolute; right: -4px; top: -7px; padding: 0 8px; border-radius: 10px; background: #e0263f; box-shadow: 0 0 0 1.500px #fff; color: #fff; font-size: 12px; font-style: normal; font-weight: 700; line-height: 20px; font-variant-numeric: tabular-nums; }
+.hy-hint + .hy-hint { margin-top: 8px; }
+.hy-jcard.hy-jcard { --r: #a877e0; } .hy-jcard > svg { width: 52px; height: 52px; margin: 16px 0 8px; color: #e6ccff; }
+.hy-show > .hy-token { width: 150px; margin: 8px 0 14px 8px; border-radius: 50%; box-shadow: 0 0 0 3px var(--r); }
+.hy-jart { display: grid; place-items: center; height: 160px; color: #f0dcff; } .hy-jart svg { width: 96px; height: 96px; }
+.hy-weaks { padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .28); }
+.hy-weaks h3 { font-size: 15px; font-weight: 700; } .hy-weaks h3 b { margin-left: 10px; color: #ffce3a; }
+.hy-weaks ul { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; }
+.hy-weaks li { display: grid; justify-items: center; align-content: start; width: 72px; font-size: 12px; line-height: 1.35; text-align: center; }
+.hy-weaks li :is(svg, .hy-live) { width: 62px; height: 62px; } .hy-weaks li small { color: #cbbfd9; font-size: 11px; }
+.hy-trickbox { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 2px 12px; } .hy-trickbox > svg { grid-row: 1 / 3; width: 44px; height: 44px; color: #d79bff; }
+.hy-rank-now { display: flex; align-items: baseline; gap: 14px; padding: 16px 0 6px; } .hy-rank-now b { font-size: 40px; line-height: 1.2; }
+.hy-stairs { display: grid; gap: 4px; padding-top: 18px; text-align: center; font-size: 15px; font-weight: 700; line-height: 34px; }
+.hy-stairs li { border-radius: 5px; background: rgb(0 0 0 / .3); color: #a596b5; }
+.hy-stairs .hy-past { background: #6a3fa0; color: #fff; }
+.hy-stairs .hy-now { background: linear-gradient(#ffe08a, #ffb52e); color: #2b1238; box-shadow: 0 0 18px rgb(255 190 70 / .7); }
+/* 背の低い画面のトップ：妖怪の顔に名前が重ならないように詰める */
+@container (max-height: 700px) {
+  .hy-ema { right: auto; left: 18px; }
+  .hy-meet h1 { font-size: 36px; } .hy-meet .hy-me { height: 104px; }
+  .hy-parade li { width: 36px; } .hy-parade .hy-now { width: 44px; } .hy-parade .hy-past::after { top: 5px; height: 25px; }
+  .hy-nav > * { min-height: 72px; } .hy-nav > * > :is(svg, .hy-live) { width: 38px; height: 38px; }
+}
+@container (max-height: 600px) { .hy-parade, .hy-meet .hy-me { display: none; } }

@@ -62,6 +62,15 @@ export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage =
   );
 });
 
+/** 月を背にした妖怪だけの、軽い絵（図鑑の札と、トップの行列）。月と光は hyakki.css の .hy-token。dark＝まだ会っていない影 */
+export function Token({ yokai, dark }: { yokai: FoeId; dark?: boolean }) {
+  return (
+    <span className="hy-token" style={{ "--c": dark ? "#5a4a70" : HUE[yokai][3] } as React.CSSProperties} aria-hidden="true">
+      <svg viewBox="10 20 370 370" style={dark ? { filter: "brightness(0)", opacity: 0.75 } : undefined} dangerouslySetInnerHTML={html(FOE_ART[yokai])} />
+    </span>
+  );
+}
+
 /** 図鑑・設定の見本に使う、妖怪だけの小さな絵（動かさない） */
 export function Portrait({ yokai, dark, className = "" }: { yokai: FoeId; dark?: boolean; className?: string }) {
   return (

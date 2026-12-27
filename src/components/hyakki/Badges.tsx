@@ -58,7 +58,7 @@ export type Badge = {
   tone: "good" | "bad" | "off";
 };
 
-const Glyph = ({ icon }: Pick<Badge, "icon">) =>
+export const Glyph = ({ icon }: Pick<Badge, "icon">) =>
   typeof icon === "string" ? (
     <svg viewBox="0 0 24 24">
       <path d={ICON[icon]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
