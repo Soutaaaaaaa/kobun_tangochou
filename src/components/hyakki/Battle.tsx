@@ -735,7 +735,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
                 ×
               </button>
               <div className="hy-meter hy-hp" role="img" aria-label={`${y.name}の体力 ${g.hp}/${y.max}`}>
-                <i style={{ width: `${(g.hp / y.max) * 100}%` }} />
+                <i style={{ transform: `scaleX(${g.hp / y.max})` }} />
               </div>
               <b className="hy-count">{g.phase === 2 ? `残り${g.deck.length - Math.max(0, g.i)}` : `${g.i + 1}/${g.deck.length}`}</b>
             </div>

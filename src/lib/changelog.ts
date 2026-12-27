@@ -7,6 +7,13 @@ export type ChangeEntry = { date: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-27",
+    items: [
+      "百鬼夜行で、妖怪の体が消えて目だけになる不具合を修正",
+      "百鬼夜行で、めくる・答えるときの動きを軽くした",
+    ],
+  },
+  {
     date: "2026-12-26",
     items: [
       "「物語のおみくじ」が毎日入れかわるように。限定の武器は1%・60回以内に必ず出て、超大吉の回数は戻らない",

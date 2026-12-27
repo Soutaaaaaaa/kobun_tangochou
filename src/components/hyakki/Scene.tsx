@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { FoeId } from "@/lib/hyakki-data";
 import "./hyakki.css";
 import { CITY, CLOUDS_BACK, CLOUDS_FRONT, DEFS, SKY } from "./art";
-import { FOE_ART, FOE_DEFS, FOE_LAYERS } from "./foes";
+import { FOE_ART, FOE_LAYERS } from "./foes";
 
 export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
@@ -18,7 +18,6 @@ const front = html(CITY);
 const cloudsBack = html(CLOUDS_BACK);
 const cloudsFront = html(CLOUDS_FRONT);
 const still = html(DEFS + SKY + CLOUDS_BACK);
-const foeDefs = html(FOE_DEFS);
 
 const Boss = memo(function Boss({ yokai }: { yokai: FoeId }) {
   return (
@@ -42,7 +41,6 @@ export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage =
     <div className={`hy-scene ${rage ? "hy-rage" : ""} ${gold ? "hy-kin" : ""}`} aria-hidden="true">
       <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={back} />
       <svg className="hy-cloud" viewBox="0 70 390 260" style={{ "--y": 70 } as React.CSSProperties} dangerouslySetInnerHTML={cloudsBack} />
-      <svg width="0" height="0" className="absolute" dangerouslySetInnerHTML={foeDefs} />
       {/* 動きをやり直すために、奇数回と偶数回で同じ動きの別名を使う（絵を作り直さない） */}
       <div className={`hy-boss ${pose ? `hy-${pose}${pose === "gone" ? "" : poseKey % 2}` : ""}`}>
         <Boss yokai={yokai} />

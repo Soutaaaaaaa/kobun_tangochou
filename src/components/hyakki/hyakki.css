@@ -45,6 +45,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-meter > i { display: block; height: 100%; border-radius: 4px; background: #ffd9a0; transition: width .5s; }
 .hy-hp { background: rgba(14, 6, 28, .65); }
 .hy-hp > i { background: linear-gradient(90deg, #ff3d55, #ffb199); }
+.hy-fight .hy-hp > i { transform-origin: 0 50%; transition: transform .5s; }
 .hy-hpline, .hy-rank { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
 .hy-rank b { font-size: 15px; }
 .hy-big { width: 100%; min-height: 68px; border-radius: 12px; background: var(--red); color: #fff; font-size: 21px; font-weight: 700; transition: transform .1s; }
@@ -79,17 +80,21 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-combo b { font-size: 60px; font-weight: 400; }
 @keyframes hy-pop { from { transform: scale(1.7) rotate(-6deg); opacity: 0; } }
 .hy-slot { position: relative; flex: 1; min-height: 0; perspective: 1300px; }
-.hy-card { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0 auto; width: min(250px, 68%); height: min(330px, 54%); touch-action: pan-y; cursor: grab; transition: height .42s cubic-bezier(.2, .8, .2, 1), width .42s cubic-bezier(.2, .8, .2, 1), transform .25s; animation: hy-deal .3s both; }
+/* めくるときに幅や高さを動かすと、毎コマ文字を並べ直して重い。表と裏の大きさは決めておき、拡大と回転だけで動かす */
+.hy-card { position: absolute; left: 0; bottom: 14px; width: 100%; height: calc(100% - 14px); touch-action: pan-y; pointer-events: none; transition: transform .25s; animation: hy-deal .3s both; }
 @keyframes hy-deal { from { translate: 0 60px; opacity: 0; } }
-.hy-card.hy-f { width: 100%; height: calc(100% - 14px); }
+.hy-card.hy-f, .hy-front { pointer-events: auto; cursor: grab; }
 .hy-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3, .7, .2, 1); }
 .hy-f .hy-in { transform: rotateY(180deg); }
 .hy-face { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; background: #fffafa; color: #1b1226; box-shadow: 0 14px 40px rgba(10, 2, 24, .55); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.hy-front { display: grid; place-items: center; container-type: size; }
+.hy-face { transform-origin: 50% 100%; transition: transform .42s cubic-bezier(.2, .8, .2, 1); }
+.hy-front { inset: auto 0 0; margin: 0 auto; width: min(250px, 68%); height: min(330px, 54%); display: grid; place-items: center; container-type: size; }
+.hy-f .hy-front { transform: scale(1.4); }
 .hy-front::after { content: ""; position: absolute; inset: 7px; border: 1.5px solid #d3223b; opacity: .75; pointer-events: none; }
 .hy-front b { writing-mode: vertical-rl; max-height: 84%; font-weight: 900; line-height: 1.1; letter-spacing: .04em; }
 .hy-front small { position: absolute; right: 14px; bottom: 11px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.hy-rear { transform: rotateY(180deg); padding: 20px 22px; border: 7px solid #fffafa; box-shadow: inset 0 0 0 1.5px rgba(211, 34, 59, .75), 0 14px 40px rgba(10, 2, 24, .55); overflow-y: auto; overscroll-behavior: contain; font-size: 14px; line-height: 1.7; }
+.hy-f .hy-rear { transform: rotateY(180deg) scale(1); }
+.hy-rear { transform: rotateY(180deg) scale(.66); padding: 20px 22px; border: 7px solid #fffafa; box-shadow: inset 0 0 0 1.5px rgba(211, 34, 59, .75), 0 14px 40px rgba(10, 2, 24, .55); overflow-y: auto; overscroll-behavior: contain; font-size: 14px; line-height: 1.7; }
 .hy-rear h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 30px; font-weight: 900; line-height: 1.25; }
 .hy-rear h2 small { font-family: var(--f-body); font-size: 14px; font-weight: 500; color: var(--muted); }
 .hy-rear ol { margin: 10px 0 12px; font-size: 18px; font-weight: 700; line-height: 1.5; }
@@ -144,7 +149,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-kb .hy-riddle button { min-height: 44px; }
 .hy-hush { opacity: .35; pointer-events: none; }
 .hy-hush .hy-paper, .hy-hush .hy-time { visibility: hidden; }
-.hy-card.hy-exq:not(.hy-f) { width: 100%; }
+.hy-exq .hy-front { width: 100%; }
 .hy-line-q { padding: 18px 26px 30px; }
 .hy-line-q p { font-size: 21px; font-weight: 600; line-height: 1.75; }
 .hy-front .hy-line-q b { writing-mode: horizontal-tb; max-height: none; line-height: inherit; letter-spacing: 0; }

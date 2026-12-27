@@ -6,19 +6,25 @@ export function makeFx(c: HTMLCanvasElement, still: boolean) {
   let ps: P[] = [];
   let raf = 0;
   let last = 0;
+  // 画面いっぱいの絵を毎コマ送り直すので、細かさは1.5倍までにする（2倍だと1コマの手間が約1.7倍になり、弱い端末や低電力モードで重い）
+  const d = Math.min(1.5, devicePixelRatio || 1);
+  let w = 0;
+  let h = 0;
+  /** 大きさは動き始めに1回だけ測る（毎コマ測ると、そのたびに画面の並べ直しが起きる） */
+  const fit = () => {
+    w = c.clientWidth;
+    h = c.clientHeight;
+    if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) {
+      c.width = Math.round(w * d);
+      c.height = Math.round(h * d);
+    }
+  };
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const frame = (t: number) => {
     // 画面の書きかえが速い端末でも、同じ速さで動かす
     const k = last ? Math.min(3, (t - last) / 16.7) : 1;
     last = t;
-    const d = Math.min(2, devicePixelRatio || 1);
-    const w = c.clientWidth;
-    const h = c.clientHeight;
-    if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) {
-      c.width = Math.round(w * d);
-      c.height = Math.round(h * d);
-    }
     const g = c.getContext("2d");
     if (!g) return;
     g.setTransform(d, 0, 0, d, 0, 0);
@@ -64,7 +70,9 @@ export function makeFx(c: HTMLCanvasElement, still: boolean) {
     }
   };
   const go = () => {
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (raf) return;
+    fit();
+    raf = requestAnimationFrame(frame);
   };
 
   return {

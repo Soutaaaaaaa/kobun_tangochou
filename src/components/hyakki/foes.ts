@@ -4,6 +4,7 @@
  * かわいくも気味悪くもしない。左右対称の部分は左半分だけ描き、mirror で右側も出す
  */
 import type { FoeId } from "@/lib/hyakki-data";
+import { own } from "./art-parts";
 
 /** 同じ層を、左と、裏返した右に */
 const both = (l: Layer): Layer[] => [l, { ...l, flip: true }];
@@ -143,6 +144,6 @@ const LAYERS: Partial<Record<FoeId, Layer[]>> = {
   mukade: [{ art: mukadeBody }, { art: mukadeHead, move: "neck", style: { transformOrigin: at(146, 98) } }],
   dojoji: [{ art: dojojiBody }, { art: dojojiHead, move: "neck", style: { transformOrigin: at(288, 150) } }],
 };
-export const FOE_LAYERS = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, LAYERS[k as FoeId] ?? [{ art: v }]])) as Record<FoeId, Layer[]>;
-export const FOE_DEFS = DEF;
+/** 影の色は、層ごとに自分の SVG の中に持つ（own の説明を参照） */
+export const FOE_LAYERS = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, (LAYERS[k as FoeId] ?? [{ art: v }]).map((l, i) => ({ ...l, art: own(DEF + l.art, `${k}${i}`) }))])) as Record<FoeId, Layer[]>;
 export const FOE_ART = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, DEF + v])) as Record<FoeId, string>;
