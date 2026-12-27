@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, judgeAnswer, normalize, warmAnswerTables } from "@/lib/answer-match";
+import { echoes, judgeAnswer, normalize, prepareMeans, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -158,14 +158,24 @@ function Bomb({ frac, danger, exploded }: { frac: number; danger: boolean; explo
           <rect x="50" y="30" width="20" height="12" rx="3" fill="var(--ink)" />
           <circle cx="60" cy="86" r="46" fill="var(--ink)" />
           <circle cx="44" cy="70" r="11" fill="var(--surface)" opacity=".18" />
-          <circle cx="60" cy="86" r="46" fill="var(--shu)" opacity={danger ? 0.35 : 0} className={danger ? "ta-pulse" : ""} />
         </g>
-        {!exploded && f > 0 && <Spark path={path} frac={f} />}
       </svg>
+      {/* 動き続ける点滅と火花は、爆弾の絵とは別の層にする（SVG の中で動かすと、iPhone では毎コマ描き直しになる） */}
+      {danger && !exploded && (
+        <div className="ta-pulse absolute inset-0">
+          <svg viewBox="0 0 130 140" className="h-full w-full overflow-visible">
+            <circle cx="60" cy="86" r="46" fill="var(--shu)" />
+          </svg>
+        </div>
+      )}
+      {!exploded && f > 0 && <Spark path={path} frac={f} />}
     </div>
   );
 }
 
+/** 爆弾の絵の倍率と、左のあき（130×140 の絵を 118×104 の枠の中央に置いたとき） */
+const BOMB_K = 104 / 140;
+const BOMB_X = (118 - 130 * BOMB_K) / 2;
 /** 導火線の先端の火花。位置は最初に一度だけ測っておく（毎回測ると、時間が減るたびに重い） */
 const SPOTS = 60;
 function Spark({ path, frac }: { path: string; frac: number }) {
@@ -183,13 +193,19 @@ function Spark({ path, frac }: { path: string; frac: number }) {
   const pt = from && to && { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
   return (
     <>
-      <path ref={ref} d={path} fill="none" stroke="none" />
+      <svg className="absolute h-0 w-0">
+        <path ref={ref} d={path} fill="none" stroke="none" />
+      </svg>
       {pt && (
-        <g transform={`translate(${pt.x} ${pt.y})`} className="ta-spark">
+        <div className="absolute left-0 top-0" style={{ transform: `translate(${BOMB_X + pt.x * BOMB_K}px, ${pt.y * BOMB_K}px)` }}>
+          <div className="ta-spark absolute" style={{ width: 24 * BOMB_K, height: 24 * BOMB_K, left: -12 * BOMB_K, top: -12 * BOMB_K }}>
+            <svg viewBox="-12 -12 24 24" className="block h-full w-full overflow-visible">
           <circle r="7" fill="var(--flame-2)" opacity=".55" />
           <circle r="4" fill="var(--flame-4)" />
           <path d="M0 -11 L1.5 -3 M8 -7 L2.5 -1.5 M-8 -6 L-2.5 -1.5 M10 2 L3 0.5 M-9 3 L-3 0.5" stroke="var(--flame-1)" strokeWidth="1.6" strokeLinecap="round" />
-        </g>
+            </svg>
+          </div>
+        </div>
       )}
     </>
   );
@@ -246,6 +262,8 @@ function Game({
   const startedAt = useRef(Date.now());
   const [idx, setIdx] = useState(0);
   const w = queue[idx];
+  // 答えた瞬間に待たせないように、この語の意味を比べる準備を先にしておく
+  useEffect(() => prepareMeans(w.means), [w]);
   const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
 
   const [found, setFound] = useState<Set<number>>(new Set());
@@ -326,17 +344,20 @@ function Game({
 
   const remain = Math.max(0, (deadline - now) / 1000);
 
-  // 時計
+  // 時計。出すのは0.1秒きざみなので、描き直しも0.1秒ごとと、時間切れのときだけにする
   useEffect(() => {
     if (exploded) return;
     let raf = 0;
+    let shown = Date.now();
+    setNow(shown);
     const tick = () => {
-      setNow(Date.now());
+      const t = Date.now();
+      if (t - shown >= 100 || t >= deadline) setNow((shown = t));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [exploded]);
+  }, [exploded, deadline]);
 
   const explode = useCallback(() => {
     if (exploded || ended.current) return;

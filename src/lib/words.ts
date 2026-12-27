@@ -209,8 +209,15 @@ const GOHO_ROWS: GohoRow[] = GOHO_RAW.trim()
     const [no, ji, pos, yomi, imi, text, src, kudashi, yaku, memo] = line.split("|");
     return { head: Number(no), no, ji, pos, yomi, imi, memo, ex: text ? { text, src, kudashi, yaku } : undefined };
   });
+const GOHO_USES = new Map<number, GohoRow[]>();
+for (const r of GOHO_ROWS) {
+  if (Number.isInteger(r.head)) continue;
+  const at = GOHO_USES.get(Math.floor(r.head));
+  if (at) at.push(r);
+  else GOHO_USES.set(Math.floor(r.head), [r]);
+}
 export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).map((p) => {
-  const uses = GOHO_ROWS.filter((r) => Math.floor(r.head) === p.head && !Number.isInteger(r.head));
+  const uses = GOHO_USES.get(p.head) ?? [];
   const compound = p.head >= 91; // 複合語は熟語そのものを問う1枚（読みを見出しに出す）
   const exs = uses.length ? uses.map((u) => u.ex).filter((e): e is NonNullable<Word["ex"]> => !!e) : p.ex ? [p.ex] : [];
   const memos = [p.memo, ...uses.map((u) => u.memo)].filter(Boolean);
@@ -238,20 +245,25 @@ export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "tai
 
 /* ---------- 古文の例文（2冊・おまけ共通。「見出し@漢字」は同じ見出しで意味が違う語） ---------- */
 {
-  const EX = new Map<string, NonNullable<Word["ex"]>>();
-  for (const line of EXAMPLES_RAW.trim().split("\n")) {
-    if (line.startsWith("//")) continue;
-    const [key, text, src, yaku] = line.split("|");
-    EX.set(key, { text, src: src === "作例" ? "" : src, kudashi: "", yaku });
-  }
+  // アプリを開くたびに動くので、見出しだけ先に分けて、中身は使う行だけ読む
+  const EX = new Map<string, string>();
+  for (const line of EXAMPLES_RAW.trim().split("\n")) if (!line.startsWith("//")) EX.set(line.slice(0, line.indexOf("|")), line);
+  const READ = new Map<string, NonNullable<Word["ex"]>>();
+  const read = (line: string) => {
+    let ex = READ.get(line);
+    if (!ex) {
+      const [, text, src, yaku] = line.split("|");
+      READ.set(line, (ex = { text, src: src === "作例" ? "" : src, kudashi: "", yaku }));
+    }
+    return ex;
+  };
   for (const w of [...WORDS400, ...WORDS315, ...EXTRA315]) {
     // 単語帳ごとの意味に合わせた例文（#400・#315、敬語は #敬）があればそれを先に使う
     const b = w.book === "kobun400" ? "400" : "315";
-    const kg = w.pos.startsWith("敬") || w.means.some((m) => /^\[(尊|謙|丁)/.test(m)) ? ["#敬"] : [];
-    const tags = [...kg.map((t) => `#${b}${t.slice(1)}`), ...kg, `#${b}`, ""];
-    const bases = w.kanji ? [`${w.word}@${w.kanji}`, w.word] : [w.word];
-    const ex = bases.flatMap((k) => tags.map((t) => EX.get(k + t))).find(Boolean);
-    if (ex) w.ex = ex;
+    const kg = w.pos.startsWith("敬") || w.means.some((m) => /^\[(尊|謙|丁)/.test(m));
+    const find = (k: string) => (kg ? (EX.get(`${k}#${b}敬`) ?? EX.get(`${k}#敬`)) : undefined) ?? EX.get(`${k}#${b}`) ?? EX.get(k);
+    const line = (w.kanji ? find(`${w.word}@${w.kanji}`) : undefined) ?? find(w.word);
+    if (line) w.ex = read(line);
   }
 }
 
@@ -347,7 +359,13 @@ export const SECTIONS: Section[] = (() => {
 export const bookSections = (b: BookId) => SECTIONS.filter((s) => s.book === b);
 export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);
 
-export const catOf = (n: number): Category => {
+const CAT_OF = new Map<number, Category>();
+export function catOf(n: number): Category {
+  let c = CAT_OF.get(n);
+  if (!c) CAT_OF.set(n, (c = findCat(n)));
+  return c;
+}
+const findCat = (n: number): Category => {
   const w = BYNUM.get(n);
   if (w?.extra) return CATS[5];
   if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
@@ -423,7 +441,14 @@ export function shuffle<T>(a: readonly T[]): T[] {
 const keyList = (w: Word) => w.word.split("・");
 const posHead = (p: string) => p.replace(/^敬/, "").replace(/[・／].*$/, "");
 const isKeigo = (x: Word) => catOf(x.n).id === 3 || x.pos.startsWith("敬");
+const HINTS = new Map<number, string | null>();
 export function homographHint(w: Word): string | null {
+  // 描き直すたびに呼ばれるので、一度調べたら覚えておく
+  let h = HINTS.get(w.n);
+  if (h === undefined) HINTS.set(w.n, (h = findHint(w)));
+  return h;
+}
+function findHint(w: Word): string | null {
   // 漢文は品詞の代わりに分類（読み・意味・否定形など）を出すので、それで見分けられる
   if (w.book === "kanbun") return null;
   const twins = BOOK_WORDS[w.book].filter((o) => o.n !== w.n && keyList(o).some((k) => keyList(w).includes(k)));

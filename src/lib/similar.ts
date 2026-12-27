@@ -1,4 +1,4 @@
-import { OWN } from "./distractors";
+import { ownOf } from "./distractors";
 import { ALL_WORDS, BOOK_WORDS, type Word } from "./words";
 import { NEAR_RAW } from "./near-raw";
 
@@ -46,8 +46,8 @@ for (const w of ALL_WORDS) {
 }
 
 function score(a: Word, b: Word): { s: number; shared: string[]; near: string[] } {
-  const A = OWN.get(a.n)!;
-  const B = OWN.get(b.n)!;
+  const A = ownOf(a);
+  const B = ownOf(b);
   const shared = new Set<string>();
   let s = 0;
   for (const t of A) {

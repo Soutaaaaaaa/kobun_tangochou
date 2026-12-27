@@ -29,6 +29,23 @@ const Charms = dynamic(() => loadPart(loadCharms), { ssr: false, loading: () => 
 const CharmCard = dynamic(() => loadPart(loadCharms).then((m) => m.CharmCard), { ssr: false });
 const nameOf = (id: ItemId) => (isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name);
 
+/** 相手の強さを決めるのにも同じ計算が要る挑戦（自分の強さに合わせる相手） */
+const SCALED: FoeKind[] = ["kaguya", "arashi", "su"];
+/** おまかせのとき、続けて次の戦いを始めても止まらないように、装備を選ぶ計算を先に少しずつ済ませておく（結果の画面で使う） */
+export function useWarmAuto(kind: FoeKind) {
+  const { s } = useHyakki();
+  const { days } = useProgress();
+  const [{ hyakkiType, hyakkiOnce }] = useSettings();
+  const streak = days ? computeStreak(days).current : 0;
+  useEffect(() => {
+    if (!s.auto || SCALED.includes(kind)) return;
+    // 戦いの始まり（Battle.tsx の Fight）と同じ計り方。ちがうと、先に計算した答えが使われない
+    const typed = kind === "tower" || hyakkiType;
+    const st = styleOf(typed, hyakkiOnce && kind !== "soudori", streak);
+    return adviseSoon(s, foeFor(s, kind, dayKey(), st), st, ["max"], () => {});
+  }, [s, kind, streak, hyakkiType, hyakkiOnce]);
+}
+
 /** 今の持ち物・相手・戦い方で、1戦の目安とおすすめの装備を出す。計算は画面を出したあとにする */
 function useAdvice(kind: FoeKind, goals: string) {
   const { s } = useHyakki();
@@ -38,7 +55,9 @@ function useAdvice(kind: FoeKind, goals: string) {
   const streak = days ? computeStreak(days).current : 0;
   // 百物語は「タイプ」だけ
   const typed = kind === "tower" || hyakkiType;
-  const st = useMemo(() => styleOf(typed, hyakkiOnce, streak), [typed, hyakkiOnce, streak]);
+  // 意味総取りは一発勝負にしない（戦いの始まりと同じ計り方）
+  const once = hyakkiOnce && kind !== "soudori";
+  const st = useMemo(() => styleOf(typed, once, streak), [typed, once, streak]);
   const foe = useMemo(() => foeFor(s, kind, today, st), [s, kind, today, st]);
   const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);

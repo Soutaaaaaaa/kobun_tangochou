@@ -12,7 +12,8 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-brush { font-family: var(--f-brush); font-weight: 400; }
 .hy-scene, .hy-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* 都の絵。--u は絵の1目もりの長さ（390×800 の絵を、画面に収まる大きさにする） */
-.hy-scene { --u: min(100cqw / 390, 100cqh / 800); }
+/* 高さは .hy に合わせる（キーボードが出て .hy-fight が縮んでも、絵を描き直さず、妖怪と背景がずれないように） */
+.hy-scene { --u: min(100cqw / 390, 100cqh / 800); height: 100cqh; bottom: auto; }
 .hy-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hy-cloud, .hy-boss { position: absolute; left: calc(50% - 195 * var(--u)); width: calc(390 * var(--u)); }
 .hy-cloud { top: calc(var(--y) * var(--u)); height: calc(260 * var(--u)); overflow: visible; }
@@ -81,7 +82,8 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 @keyframes hy-pop { from { transform: scale(1.7) rotate(-6deg); opacity: 0; } }
 .hy-slot { position: relative; flex: 1; min-height: 0; perspective: 1300px; }
 /* めくるときに幅や高さを動かすと、毎コマ文字を並べ直して重い。表と裏の大きさは決めておき、拡大と回転だけで動かす */
-.hy-card { position: absolute; left: 0; bottom: 14px; width: 100%; height: calc(100% - 14px); touch-action: pan-y; pointer-events: none; transition: transform .25s; animation: hy-deal .3s both; }
+.hy-card { position: absolute; left: 0; bottom: 14px; width: 100%; height: calc(100% - 14px); touch-action: pan-y; pointer-events: none; transition: transform .25s; animation: hy-deal .3s; }
+/* both を付けない：終わった動きが残ると、iPhone では札を飛ばす動きが GPU に任されず、ほかの処理のたびに止まる */
 @keyframes hy-deal { from { translate: 0 60px; opacity: 0; } }
 .hy-card.hy-f, .hy-front { pointer-events: auto; cursor: grab; }
 .hy-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3, .7, .2, 1); }
@@ -169,7 +171,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-bosses { margin-top: 14px; }
 .hy-kb .hy-ui { padding-bottom: 8px; }
 .hy-type { position: relative; z-index: 5; flex: none; }
-.hy-paper { padding: 12px 16px; border-radius: 6px; background: #fffafa; color: #1b1226; box-shadow: 0 10px 30px rgba(10, 2, 24, .5), inset 0 0 0 4px #fffafa, inset 0 0 0 5.5px rgba(211, 34, 59, .7); animation: hy-deal .3s both; }
+.hy-paper { padding: 12px 16px; border-radius: 6px; background: #fffafa; color: #1b1226; box-shadow: 0 10px 30px rgba(10, 2, 24, .5), inset 0 0 0 4px #fffafa, inset 0 0 0 5.5px rgba(211, 34, 59, .7); animation: hy-deal .3s; }
 .hy-paper > div { display: flex; align-items: center; gap: 0 12px; }
 .hy-paper b { flex: none; max-width: 62%; font-size: 30px; font-weight: 900; line-height: 1.3; }
 .hy-paper small { font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -207,8 +209,8 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 
 /* 絵の動き */
 .hy-eye { fill: #ffce3a; } .hy-rage .hy-eye { fill: #ff2038; }
-.hy-moon { fill: #ffe4ca; transition: fill 1s; } .hy-rage .hy-moon { fill: #ff5a48; }
-.hy-sky2 { opacity: 0; transition: opacity 1s; } .hy-rage .hy-sky2 { opacity: 1; }
+/* 赤い空と月は、できあがった1枚の絵を重ねて、その濃さだけを変える（SVG の中の色を動かすと、毎コマ画面いっぱいの描き直しになる） */
+.hy-red { opacity: 0; transition: opacity 1s; } .hy-rage .hy-red { opacity: 1; }
 /* 動かすのは SVG の外側だけ（中を動かすと、毎コマ描き直しになる）。支点は 390×480 の枠の中の割合 */
 .hy-boss { transform-origin: 50% 48%; }
 .hy-breath { animation: hy-breath 3.8s ease-in-out infinite alternate; }

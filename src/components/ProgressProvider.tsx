@@ -87,6 +87,9 @@ const empty = (n: number): WordProgress => ({
   first_studied_at: null, last_studied_at: null, last_correct_at: null, last_wrong_at: null,
 });
 
+const sameMarks = (a: WordProgress | undefined, b: WordProgress) =>
+  !!a && a.is_weak === b.is_weak && a.last_result === b.last_result && a.correct_count === b.correct_count && a.wrong_count === b.wrong_count && a.streak === b.streak;
+
 /** サーバーの record_answer と同じ規則で、画面をすぐ更新する */
 function applyLocal(p: WordProgress, correct: boolean): WordProgress {
   const now = new Date().toISOString();
@@ -143,7 +146,8 @@ export default function ProgressProvider({
   useEffect(() => {
     const stop = outbox.start({
       // 同じ語の答えがまだ残っていれば、その分を足した画面の記録のほうが新しい
-      saved: (row, last) => last && setProgress((prev) => new Map(prev).set(row.word_no, row)),
+      // 画面で先に足した結果と同じなら（ふつうはそう）、時刻が少しちがうだけなので、そのままにして画面全体を描き直さない
+      saved: (row, last) => last && setProgress((prev) => (sameMarks(prev.get(row.word_no), row) ? prev : new Map(prev).set(row.word_no, row))),
       refused: (m) => setError(`学習記録を保存できませんでした。（詳細: ${m}）`),
       stuck: setStuck,
     });
@@ -235,8 +239,8 @@ export default function ProgressProvider({
     (async () => {
       const PAGE = 1000;
       const all: WordProgress[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await retry(() =>
+      const load = (from: number) =>
+        retry(() =>
           supabase
             .from("word_progress")
             .select(COLS)
@@ -245,6 +249,10 @@ export default function ProgressProvider({
             .range(from, from + PAGE - 1),
           () => alive && sent.current.shown,
         );
+      // 1000 語をこえる人も1往復で済むように、はじめの2回分は同時に頼む
+      const early = [load(0), load(PAGE)];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await (early.shift() ?? load(from));
         if (!alive) return;
         if (error) {
           setError(

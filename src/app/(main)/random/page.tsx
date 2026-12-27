@@ -116,21 +116,24 @@ function RandomForm() {
   );
   const actual = count === 0 ? pool.length : Math.min(count, pool.length);
 
-  const start = () => {
-    router.push(
-      studyHref({
-        mode,
-        ranges,
-        count,
-        order: "random",
-        weakOnly,
-        format,
-        title: `ランダム：${book === "kobun315" ? "315 " : book === "kanbun" ? "漢文 " : ""}${label}${weakOnly ? "（苦手）" : ""}`,
-        book,
-        includeRelated: rel,
-      }),
-    );
-  };
+  const href = studyHref({
+    mode,
+    ranges,
+    count,
+    order: "random",
+    weakOnly,
+    format,
+    title: `ランダム：${book === "kobun315" ? "315 " : book === "kanbun" ? "漢文 " : ""}${label}${weakOnly ? "（苦手）" : ""}`,
+    book,
+    includeRelated: rel,
+  });
+  // 遅い通信でも押してすぐ開くように、条件が決まったら先に読んでおく
+  useEffect(() => {
+    if (!pool.length) return;
+    const t = setTimeout(() => router.prefetch(href), 250);
+    return () => clearTimeout(t);
+  }, [href, pool.length, router]);
+  const start = () => router.push(href);
 
   return (
     <Page>

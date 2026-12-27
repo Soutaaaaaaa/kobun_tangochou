@@ -21,17 +21,25 @@ export const THRESHOLD = 0.6;
 
 const kata2hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
+/** ひらがなと漢字だけなら、そろえても変わらない（表の言葉はほとんどがこれ） */
+const PLAIN = /^[ぁ-ゖ一-鿿々]*$/;
 export const normalize = (s: string) =>
-  kata2hira(s.normalize("NFKC"))
-    // 記号・空白・「〜」と、意味の中の伏せ字プレースホルダ（○○する＝動詞の代用、○○なさる など）を無視する
-    .replace(/[\s〜~ー－―…・、。，．,.!?！？「」『』"'（）()［］\[\]《》〈〉【】:：;；○〇◯◎△▲▽▼□■◇◆]/g, "")
-    .toLowerCase();
+  PLAIN.test(s)
+    ? s
+    : kata2hira(s.normalize("NFKC"))
+        // 記号・空白・「〜」と、意味の中の伏せ字プレースホルダ（○○する＝動詞の代用、○○なさる など）を無視する
+        .replace(/[\s〜~ー－―…・、。，．,.!?！？「」『』"'（）()［］\[\]《》〈〉【】:：;；○〇◯◎△▲▽▼□■◇◆]/g, "")
+        .toLowerCase();
 
 /** 活用語尾・よくある助動詞を落とした「語幹」 */
-const ENDING =
-  /(なかった|ません|ました|ている|ていた|った|って|んだ|んで|いた|いて|した|して|ます|ない|たい|そう|だった|である|です|だ|な|に|の|た|て|る|う|く|ぐ|す|つ|ぬ|ぶ|む|い|か|け|き)$/;
+const ENDINGS = new Set("なかった ません ました ている ていた った って んだ んで いた いて した して ます ない たい そう だった である です だ な に の た て る う く ぐ す つ ぬ ぶ む い か け き".split(" "));
+/** 語尾のうち、いちばん長く当てはまるものを落とす */
+function cutEnding(s: string): string {
+  for (let l = Math.min(4, s.length); l > 0; l--) if (ENDINGS.has(s.slice(-l))) return s.slice(0, -l);
+  return s;
+}
 export function stem(s: string): string {
-  const t = s.replace(ENDING, "");
+  const t = cutEnding(s);
   // 1 文字になるときは、漢字 1 字（泣く／泣いた → 泣）だけ残す
   return t.length >= 2 || /^[一-鿿々]$/.test(t) ? t : s;
 }
@@ -41,12 +49,24 @@ export function stem(s: string): string {
 // （または warmAnswerTables で手が空いたとき）に作る。読み込みと同時に作ると、タイムアタックを開いた瞬間に画面が止まる
 const YOMI = new Map<string, string[]>();
 let yomiReady = false;
-function ensureYomi() {
-  if (yomiReady) return;
-  yomiReady = true;
+let yomiLeft: Iterator<void> | null = null;
+/** 途中まで作ったところで止まれる作り方。until（performance.now の時刻）までに終わらなければ false を返し、次に呼ぶと続きから作る */
+function drain(it: Iterator<void>, until: number): boolean {
+  while (!it.next().done) if (performance.now() > until) return false;
+  return true;
+}
+function ensureYomi(until = Infinity): boolean {
+  if (yomiReady) return true;
+  if (!drain((yomiLeft ??= buildYomi()), until)) return false;
+  yomiLeft = null;
+  return (yomiReady = true);
+}
+function* buildYomi(): Generator<void> {
+  let i = 0;
   for (const line of MEAN_YOMI_RAW.trim().split("\n")) {
     const [k, ...rs] = line.split("|");
     YOMI.set(k, rs.map(normalize));
+    if (i++ % 100 === 0) yield;
   }
 }
 /** 漢字を含む語・意味の、ひらがなの読み（なければ空） */
@@ -58,13 +78,22 @@ const KANJI_RUNS = /[一-鿿々〆]+|[^一-鿿々〆]+/g;
 /** 漢字の並び → 読み（意味の読みから、送りがなを手がかりに取り出す。例：大切に育てる＝たいせつにそだてる → 大切＝たいせつ、育＝そだ） */
 const KREAD = new Map<string, string[]>();
 let KMAX = 1;
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function learn(k: string, r: string) {
-  const runs = k.match(KANJI_RUNS);
-  if (!runs || !runs.some((x) => KANJI.test(x))) return;
-  const m = r.match(new RegExp(`^${runs.map((x) => (KANJI.test(x) ? "(.+?)" : escapeRe(x))).join("")}$`));
+/** 送りがなを手がかりに、読み r を runs に分ける（漢字の並びには、できるだけ短い読みから当てる）。返すのは、漢字の並びの読み */
+function split(runs: string[], r: string, i = 0, at = 0): string[] | null {
+  if (i === runs.length) return at === r.length ? [] : null;
+  const x = runs[i];
+  if (!KANJI.test(x)) return r.startsWith(x, at) ? split(runs, r, i + 1, at + x.length) : null;
+  if (i === runs.length - 1) return at < r.length ? [r.slice(at)] : null;
+  for (let e = at + 1; e < r.length; e++) {
+    const rest = split(runs, r, i + 1, e);
+    if (rest) return [r.slice(at, e), ...rest];
+  }
+  return null;
+}
+function learn(runs: string[], r: string) {
+  const m = split(runs, r);
   if (!m) return;
-  let g = 1;
+  let g = 0;
   for (const x of runs) {
     if (!KANJI.test(x)) continue;
     const y = m[g++];
@@ -82,7 +111,8 @@ function ensureKread(until = Infinity): boolean {
   ensureYomi();
   kreadLeft ??= YOMI.entries();
   for (let x = kreadLeft.next(); !x.done; x = kreadLeft.next()) {
-    for (const r of x.value[1]) learn(x.value[0], r);
+    const runs = KANJI.test(x.value[0]) ? x.value[0].match(KANJI_RUNS) : null;
+    if (runs) for (const r of x.value[1]) learn(runs, r);
     if (performance.now() > until) return false;
   }
   kreadLeft = null;
@@ -122,7 +152,10 @@ function toKana(s: string): string[] {
  * 「切ない」「少ない」「はかない」のように、もともと「ない」で終わる語は打ち消しとみなさない
  */
 const NEG_RE = /(くな(い|く|かった)|[かさたなはまらわがばや]な(い|く|かった)|(?<!は|必|かなら)ず|ません)(だ|です|である)?$/;
-const NEG = { test: (s: string) => NEG_RE.test(s) && (/くな(い|く|かった)|ず|ません/.test(s) || s.length >= 5) };
+const NEG = { test: (s: string) => (s.includes("な") || s.includes("ず") || s.includes("せん")) && NEG_RE.test(s) && (/くな(い|く|かった)|ず|ません/.test(s) || s.length >= 5) };
+
+/** 語尾の「だ・です・である」を落とす（かわいそう＝かわいそうだ） */
+const uncopula = (s: string) => (s.endsWith("である") ? s.slice(0, -3) : s.endsWith("です") ? s.slice(0, -2) : s.endsWith("だ") ? s.slice(0, -1) : s);
 
 const kanjiOf = (s: string) => s.replace(/[^一-鿿々]/g, "");
 /** 文字は似ていても意味が反対・別になる組（打ち間違い・文字の近さだけで当てるときに使う） */
@@ -142,9 +175,51 @@ const OPPOSITES: [RegExp, RegExp][] = [
 ];
 /** どちらか片方だけにあると意味が変わる言葉：打ち消し、不・無・非・未、受け身、使役 */
 const TURNS = [/な[いくけ]|なかった|ず$|ぬ$|ません/, /[不無非未]/, /[さらかまばわたがな]れ(る|た|て|$)/, /[さらかまばわたがな]せ(る|た|て|$)/];
-const turned = (a: string, b: string) => TURNS.some((re) => re.test(a) !== re.test(b));
-function opposite(a: string, b: string): boolean {
-  return OPPOSITES.some(([x, y]) => (x.test(a) && !y.test(a) && y.test(b) && !x.test(b)) || (y.test(a) && !x.test(a) && x.test(b) && !y.test(b)));
+
+/**
+ * 1つの言葉について、比べるときに使う形（語幹・漢字・打ち消しなど）。同じ言葉を何十回も比べるので、一度求めたら覚えておく。
+ * すぐに当たり・はずれが決まることが多いので、後半の物は初めて使うときに求める
+ */
+class Form {
+  /** 語尾の「だ・です・である」を除いた形 */
+  readonly cop: string;
+  readonly neg: boolean;
+  readonly stem: string;
+  /** 語幹のあと */
+  readonly rest: string;
+  private _bare?: string;
+  private _kanji?: string;
+  private _marks?: [number, number, number, string];
+  constructor(readonly s: string) {
+    this.cop = uncopula(s);
+    this.neg = NEG.test(s);
+    this.stem = stem(s);
+    this.rest = s.slice(this.stem.length);
+  }
+  /** 語幹から助詞を除いた形 */
+  get bare() {
+    return (this._bare ??= this.stem.replace(PARTICLE, ""));
+  }
+  get kanji() {
+    return (this._kanji ??= kanjiOf(this.s));
+  }
+  /** [OPPOSITES の左だけを含む組, 右だけを含む組, TURNS に当てはまる物, A・B・C の並び]。数は2進数の印 */
+  get marks() {
+    if (this._marks) return this._marks;
+    let left = 0;
+    let right = 0;
+    let turns = 0;
+    OPPOSITES.forEach(([x, y], i) => {
+      const l = x.test(this.s);
+      const r = y.test(this.s);
+      if (l && !r) left |= 1 << i;
+      if (r && !l) right |= 1 << i;
+    });
+    TURNS.forEach((re, i) => {
+      if (re.test(this.s)) turns |= 1 << i;
+    });
+    return (this._marks = [left, right, turns, this.s.replace(/[^a-c]/g, "")]);
+  }
 }
 
 /* ---------- 類義語 ---------- */
@@ -156,52 +231,77 @@ const SYNS: Syn[] = [];
 /** 語幹 → SYNS の何番目か。答えの中の言葉から引いて、表全体を見ずに済むようにする */
 const BY_STEM = new Map<string, number[]>();
 let synsReady = false;
+let synsLeft: Iterator<void> | null = null;
 /** 類義語の語幹。「ない」は落とさない（心配がない → 心配、はっきりしない → はっきり と取りちがえないように） */
 const synStem = (m: string) => (NEG.test(m) || m.endsWith("ない") ? m : stem(m));
 /** 語幹のあとの形が同じ種類か。名詞など（連れ・ころ・今すぐ）と、活用する語（連れる・ころす・います）は別の語 */
 const NOMINAL = /^(だ|です|である|な|に|の|)$/;
 const sameKind = (x: string, y: string) => x === y || NOMINAL.test(x) === NOMINAL.test(y);
-function ensureSyns() {
-  if (synsReady) return;
-  synsReady = true;
+function ensureSyns(until = Infinity): boolean {
+  if (synsReady) return true;
+  ensureYomi();
+  if (!drain((synsLeft ??= buildSyns()), until)) return false;
+  synsLeft = null;
+  return (synsReady = true);
+}
+function* buildSyns(): Generator<void> {
+  // 長い語から先に探すので、語幹の長さごとに分けておく
+  const byLen: Syn[][] = [];
   for (const line of SYNONYMS_RAW.trim().split("\n")) {
-    const words = [
-      ...new Set(
-        line
-          .split(/\s+/)
-          .map(normalize)
-          .flatMap((m) => [m, ...readingsOf(m)])
-          .filter(Boolean),
-      ),
-    ];
+    const set = new Set<string>();
+    for (const x of line.split(/\s+/)) {
+      const m = normalize(x);
+      if (m) set.add(m);
+      for (const y of readingsOf(m)) if (y) set.add(y);
+    }
+    const words = [...set];
     const stems = words.map(synStem);
     const members = [...new Set(stems)];
     if (members.length < 2) continue;
     const g = GROUPS.push(members) - 1;
     GROUP_WORDS.push(words);
-    words.forEach((w, i) => SYNS.push({ stem: stems[i], group: g, word: w }));
+    words.forEach((w, i) => (byLen[stems[i].length] ??= []).push({ stem: stems[i], group: g, word: w }));
+    if (g % 8 === 0) yield;
   }
-  // 長い語から先に探す
-  SYNS.sort((a, b) => b.stem.length - a.stem.length);
-  SYNS.forEach(({ stem: m }, i) => {
-    const at = BY_STEM.get(m);
-    if (at) at.push(i);
-    else BY_STEM.set(m, [i]);
-  });
+  for (let l = byLen.length - 1; l >= 0; l--)
+    for (const x of byLen[l] ?? []) {
+      const i = SYNS.push(x) - 1;
+      const at = BY_STEM.get(x.stem);
+      if (at) at.push(i);
+      else BY_STEM.set(x.stem, [i]);
+      if (i % 200 === 0) yield;
+    }
 }
 
 /** 単語帳の意味（とその読み）か類義語の表に、1つの語として載っている言葉 */
 const KNOWN = new Set<string>();
-function isKnownWord(a: string): boolean {
-  if (!KNOWN.size) {
-    ensureYomi();
-    ensureSyns();
-    for (const [k, rs] of YOMI) for (const x of [k, ...rs]) KNOWN.add(x);
-    for (const ws of GROUP_WORDS) for (const x of ws) KNOWN.add(x);
-    // 活用した形・「だ」を付けた形も同じ語とみる
-    for (const x of [...KNOWN]) KNOWN.add(x.replace(COPULA, "")).add(knownStem(x));
+let knownReady = false;
+let knownLeft: Iterator<void> | null = null;
+function ensureKnown(until = Infinity): boolean {
+  if (knownReady) return true;
+  ensureSyns();
+  if (!drain((knownLeft ??= buildKnown()), until)) return false;
+  knownLeft = null;
+  return (knownReady = true);
+}
+function* buildKnown(): Generator<void> {
+  for (const [k, rs] of YOMI) {
+    KNOWN.add(k);
+    for (const x of rs) KNOWN.add(x);
   }
-  return KNOWN.has(a) || KNOWN.has(a.replace(COPULA, "")) || KNOWN.has(knownStem(a));
+  yield;
+  for (const ws of GROUP_WORDS) for (const x of ws) KNOWN.add(x);
+  yield;
+  // 活用した形・「だ」を付けた形も同じ語とみる
+  let i = 0;
+  for (const x of [...KNOWN]) {
+    KNOWN.add(uncopula(x)).add(knownStem(x));
+    if (i++ % 200 === 0) yield;
+  }
+}
+function isKnownWord(a: string): boolean {
+  ensureKnown();
+  return KNOWN.has(a) || KNOWN.has(uncopula(a)) || KNOWN.has(knownStem(a));
 }
 /** 語幹（短い語幹は別の語と重なるので、そのまま使わない） */
 const knownStem = (x: string) => {
@@ -212,13 +312,29 @@ const knownStem = (x: string) => {
 /** 答えの判定に使う表を、画面が止まらないよう少しずつ先に作っておく（画面が出たあとに呼ぶ）。全部できたら done を呼ぶ。返すのは、やめる関数 */
 export function warmAnswerTables(done?: () => void): () => void {
   let t: ReturnType<typeof setTimeout>;
-  const steps = [() => (ensureYomi(), true), () => ensureKread(performance.now() + 6), () => (ensureSyns(), true), () => (isKnownWord(""), true)];
+  // 最後に1度だけ判定も動かしておく（はじめての答えだけ、準備で待たせないように）
+  const rehearse = () => (judgeAnswer("気の毒だ、どうして", ["[補]かわいい・いとしい", "どうして〜か（疑問）"]), true);
+  const steps = [ensureYomi, ensureKread, ensureSyns, ensureKnown, rehearse];
   const step = () => {
-    if (steps[0]()) steps.shift();
+    if (steps[0](performance.now() + 6)) steps.shift();
     if (steps.length) t = setTimeout(step, 12);
     else done?.();
   };
   t = setTimeout(step, 0);
+  return () => clearTimeout(t);
+}
+
+/**
+ * その語の意味を、すぐ比べられる形にしておく（語が出たときに呼ぶ。答えた瞬間に作ると、判定が出るまで待たせる）。
+ * 表がまだなら、できるまで待つ。返すのは、やめる関数
+ */
+export function prepareMeans(means: string[], wait = 300): () => void {
+  let k = 0;
+  const step = () => {
+    if (knownReady && k < means.length) for (const [f, lv] of altForms(means[k++])) if (lv) void (f.bare, f.kanji, f.marks);
+    if (k < means.length) t = setTimeout(step, knownReady ? 12 : wait);
+  };
+  let t = setTimeout(step, wait);
   return () => clearTimeout(t);
 }
 
@@ -282,6 +398,13 @@ function alts(mean: string): Alts {
   }
   CACHE.set(mean, res);
   return res;
+}
+/** alts を、比べる形にしたもの */
+const FORMS = new Map<string, [Form, Level][]>();
+function altForms(mean: string): [Form, Level][] {
+  let list = FORMS.get(mean);
+  if (!list) FORMS.set(mean, (list = [...alts(mean)].map(([a, lv]) => [new Form(a), lv])));
+  return list;
 }
 export const alternatives = (mean: string) => [...alts(mean).keys()];
 
@@ -350,81 +473,80 @@ const allowedTypos = (len: number) => (len >= 7 ? 2 : len >= 4 ? 1 : 0);
  * typo: 打ち間違いを許すか
  * known: 入力が、それだけで別の意味を持つ語として単語帳か類義語の表にあるか（打ち間違いや言い換えのくずれではない）
  */
-/** 語尾の「だ・です・である」（かわいそう＝かわいそうだ） */
-const COPULA = /(だ|です|である)$/;
 /** A・B・C の順が入れかわっているか（「CにBされる」のように省いただけなら、入れかわりとはみなさない） */
-function swapped(a: string, b: string): boolean {
-  if (!/[a-c]/.test(a) || !/[a-c]/.test(b)) return false;
-  const x = a.replace(/[^a-c]/g, "");
-  const y = b.replace(/[^a-c]/g, "");
-  return x !== y && x.length > 0 && y.length > 0 && lcs(x, y) < Math.min(x.length, y.length);
-}
+const swapped = (x: string, y: string) => x !== y && x.length > 0 && y.length > 0 && lcs(x, y) < Math.min(x.length, y.length);
 const PARTICLE = /[をがのはも]/g;
 const COPULA_REST = /^(だ|です|である|な|に|)$/;
-function score(a: string, alt: string, fuzzy: boolean, typo: boolean, known = false): number {
-  if (a === alt || a.replace(COPULA, "") === alt.replace(COPULA, "")) return 1;
-  if (NEG.test(a) !== NEG.test(alt)) return 0;
-  const sa = stem(a);
-  const sb = stem(alt);
+function score(a: Form, alt: Form, fuzzy: boolean, typo: boolean, known = false): number {
+  if (a.cop === alt.cop) return 1;
+  if (a.neg !== alt.neg) return 0;
+  const sa = a.stem;
+  const sb = alt.stem;
   // 語幹が同じ（おっしゃる／おっしゃった）。かな 2 文字の語幹は 3 文字めも同じときだけ（ようす／ようい は別）
   // 「心配がない」と「心配だ」、「例」と「例の（さっきの）」は別の意味
-  if (sa === sb && (a.endsWith("ない") !== alt.endsWith("ない") || (sa.length === 1 && a.endsWith("の") !== alt.endsWith("の")))) return 0;
-  if (sa === sb)
-    return (sa.length >= 3 && (KANJI.test(sa) || sameKind(a.slice(sa.length), alt.slice(sb.length)))) ||
+  if (sa === sb) {
+    if (a.s.endsWith("ない") !== alt.s.endsWith("ない") || (sa.length === 1 && a.s.endsWith("の") !== alt.s.endsWith("の"))) return 0;
+    return (sa.length >= 3 && (KANJI.test(sa) || sameKind(a.rest, alt.rest))) ||
       /[一-鿿々]/.test(sa) ||
-      a[sa.length] === alt[sa.length] ||
-      (COPULA_REST.test(a.slice(sa.length)) && COPULA_REST.test(alt.slice(sb.length)))
+      a.rest[0] === alt.rest[0] ||
+      (COPULA_REST.test(a.rest) && COPULA_REST.test(alt.rest))
       ? 0.98
       : 0;
-  // 助詞があるかないかだけのちがい（仏道修行する＝仏道修行をする）
-  const pa = sa.replace(PARTICLE, "");
-  if (pa.length >= 3 && KANJI.test(pa) && pa === sb.replace(PARTICLE, "")) return 0.95;
-  // 漢文の句形は、A・B・C の順が入れかわると別の意味
-  if (opposite(a, alt) || swapped(a, alt)) return 0;
-  // 打ち間違い（4 文字以上なら 1 文字、7 文字以上なら 2 文字まで）。漢字がちがえば別の語（説明する ≠ 説得する）
-  if (typo && !known && kanjiOf(a) === kanjiOf(alt)) {
-    const allow = allowedTypos(Math.min(a.length, alt.length));
-    if (allow && typos(a, alt, allow) <= allow) return 0.9;
   }
-  if (!fuzzy || turned(a, alt)) return 0;
+  // 助詞があるかないかだけのちがい（仏道修行する＝仏道修行をする）
+  if (a.bare.length >= 3 && a.bare === alt.bare && KANJI.test(a.bare)) return 0.95;
+  // ここから先は、文字の並びや打ち間違いで比べるときだけ
+  if (!fuzzy && (!typo || known)) return 0;
+  const [la, ra, ta, xa] = a.marks;
+  const [lb, rb, tb, xb] = alt.marks;
+  // 漢文の句形は、A・B・C の順が入れかわると別の意味
+  if ((la & rb) | (ra & lb) || swapped(xa, xb)) return 0;
+  const ka = a.kanji;
+  const kb = alt.kanji;
+  // 打ち間違い（4 文字以上なら 1 文字、7 文字以上なら 2 文字まで）。漢字がちがえば別の語（説明する ≠ 説得する）
+  if (typo && !known && ka === kb) {
+    const allow = allowedTypos(Math.min(a.s.length, alt.s.length));
+    if (allow && typos(a.s, alt.s, allow) <= allow) return 0.9;
+  }
+  if (!fuzzy || ta !== tb) return 0;
   // 語尾（「しい」「する」など）が同じなだけで似ているとみなさないよう、語幹どうしで比べる
-  const v = ratio(sa, sb);
-  // 片方がもう片方を丸ごと含む（言葉を足した・省いた）。かな 2 文字は別の語の一部のことが多い
   const [short, long] = sa.length <= sb.length ? [sa, sb] : [sb, sa];
-  if (long.includes(short) && (short.length >= 3 || KANJI.test(short))) return v;
+  // 片方がもう片方を丸ごと含む（言葉を足した・省いた）。かな 2 文字は別の語の一部のことが多い
+  if (long.includes(short) && (short.length >= 3 || KANJI.test(short))) return ratio(sa, sb);
   // 漢文の句形のような長い言い回しは、かなり近ければ認める
-  if (short.length >= 8 && v >= 0.8 && kanjiOf(a) === kanjiOf(alt)) return v;
+  const same = short.length >= 8 && ka === kb;
   // それ以外は、別の語として知っている言葉（かたい ≠ かわいい）や、漢字がちがうものは認めない
-  if (known) return 0;
-  const ka = new Set(kanjiOf(a));
-  const kb = new Set(kanjiOf(alt));
-  if (!ka.size || !kb.size) return v >= 0.8 ? v : 0;
-  return [...ka].every((c) => kb.has(c)) || [...kb].every((c) => ka.has(c)) ? v : 0;
+  if (known && !same) return 0;
+  const plain = !ka || !kb;
+  if (!same && !plain && ![...ka].every((c) => kb.includes(c)) && ![...kb].every((c) => ka.includes(c))) return 0;
+  const v = ratio(sa, sb);
+  if (same && v >= 0.8) return v;
+  return known || (plain && v < 0.8) ? 0 : v;
 }
 /** 類義語での言い換えとの近さ。文字の並びが少し似ているだけでは認めない */
-function synScore(a: string, alt: string, known: boolean): number {
+function synScore(a: Form, alt: Form, known: boolean): number {
   const v = score(a, alt, true, false, known);
   if (v >= 0.98) return v;
   // 文字の並びの近さで認めるのは、4 文字以上の語でかなり近いときだけ（まさか ≠ たまさか）
   // 打ち間違い（0.9）より下にする
-  return v >= 0.8 && Math.min(stem(a).length, stem(alt).length) >= 4 ? Math.min(v, 0.85) : 0;
+  return v >= 0.8 && Math.min(a.stem.length, alt.stem.length) >= 4 ? Math.min(v, 0.85) : 0;
 }
 
 /** 入力をそろえた形・知っている語か・ひらがなの形。同じ入力を何十もの候補と続けて比べるので、1つ前の分を覚えておく */
-let last = { input: "", a: "", known: false, kana: [] as string[] };
-function readInput(input: string) {
-  if (last.input !== input) {
+type Input = { input: string; a: Form; known: boolean; kana: Form[] };
+let last: Input | null = null;
+function readInput(input: string): Input {
+  if (last?.input !== input) {
     const a = normalize(input);
-    last = { input, a, known: !!a && isKnownWord(a), kana: a ? toKana(a) : [] };
+    last = { input, a: new Form(a), known: !!a && isKnownWord(a), kana: a ? toKana(a).map((x) => new Form(x)) : [] };
   }
   return last;
 }
 
 /** 入力と意味の候補の近さ（0〜1）。level: 候補の使い方（alts を参照） */
-export function similarity(input: string, alt: string, level: Level | boolean = 2): number {
-  const lv: Level = level === true ? 2 : level === false ? 1 : level;
-  const { a, known, kana } = readInput(input);
-  if (!a || !alt) return 0;
+export const similarity = (input: string, alt: string, level: Level | boolean = 2): number => near(readInput(input), new Form(alt), level === true ? 2 : level === false ? 1 : level);
+function near({ a, known, kana }: Input, alt: Form, lv: Level): number {
+  if (!a.s || !alt.s) return 0;
   const base = lv === 2;
   let best = lv === 1 ? synScore(a, alt, known) : score(a, alt, lv > 0, base, known);
   // 漢字まじりで答えたときは、ひらがなに直した形でも比べる（気のどく・申しあげる・変換ミスなど）。
@@ -434,14 +556,15 @@ export function similarity(input: string, alt: string, level: Level | boolean = 
 }
 
 /** 入力そのものを類義語に置き換えたもの（悲しい → つらい・切ない…）。意味の候補と完全一致・語幹一致で比べる */
-const INPUT_CACHE = new Map<string, string[]>();
-export function inputSynonyms(input: string): string[] {
+const INPUT_CACHE = new Map<string, Form[]>();
+export const inputSynonyms = (input: string): string[] => inputForms(input).map((x) => x.s);
+function inputForms(input: string): Form[] {
   const a = normalize(input);
   const hit = INPUT_CACHE.get(a);
   if (hit) return hit;
   // 「命令」だけでも「命令する」と同じにみる
   const forms = /^[一-龠]{2,3}$/.test(a) ? [a, `${a}する`] : [a];
-  const out = [...forms, ...toKana(a)].flatMap((x) => synonymsOf(x).whole);
+  const out = [...new Set([...forms, ...toKana(a)].flatMap((x) => synonymsOf(x).whole))].map((x) => new Form(x));
   if (INPUT_CACHE.size > 500) INPUT_CACHE.clear();
   INPUT_CACHE.set(a, out);
   return out;
@@ -492,7 +615,18 @@ function plainer(input: string): string[] {
 }
 
 /** 意味 1 つに対する入力の近さ。そのままで当たらなければ、書き方や語尾をそろえて比べる */
-export const meanScore = (input: string, mean: string) => {
+export const meanScore = (input: string, mean: string): number => {
+  // 1回の判定で、同じ組を何度も比べる（まちがいのときは特に）
+  const key = `${input}\n${mean}`;
+  let v = SCORES.get(key);
+  if (v === undefined) {
+    if (SCORES.size > 1000) SCORES.clear();
+    SCORES.set(key, (v = freshScore(input, mean)));
+  }
+  return v;
+};
+const SCORES = new Map<string, number>();
+const freshScore = (input: string, mean: string) => {
   let best = rawScore(input, mean);
   if (best >= THRESHOLD) return best;
   for (const x of plainer(input)) best = Math.max(best, Math.min(rawScore(x, mean), 0.9));
@@ -504,18 +638,20 @@ export const meanScore = (input: string, mean: string) => {
 /** 意味 1 つに対する入力の近さ（言い換えのうち最も近いもの） */
 const rawScore = (input: string, mean: string) => {
   let best = 0;
-  for (const [alt, lv] of alts(mean)) {
+  const said = readInput(input);
+  const list = altForms(mean);
+  for (const [alt, lv] of list) {
     // 単語帳の言い換えとの一致を、類義語での一致より上にする（同じ点なら前の意味が選ばれるため）
-    const v = similarity(input, alt, lv);
+    const v = near(said, alt, lv);
     best = Math.max(best, lv === 2 ? v : Math.min(v, 0.95));
     if (best >= 1) return best;
   }
   if (best >= THRESHOLD) return best;
   // 答えを類義語に言い換えると、意味の候補と同じになる（少し低めの点にする）
-  const mine = inputSynonyms(input);
+  const mine = inputForms(input);
   if (!mine.length) return best;
   // 単語帳の言い換えとだけ比べる（類義語どうしをさらにたどると、意味が離れていく）
-  for (const [alt, lv] of alts(mean)) if (lv === 2) for (const x of mine) best = Math.max(best, Math.min(score(x, alt, false, false), 0.85));
+  for (const [alt, lv] of list) if (lv === 2) for (const x of mine) best = Math.max(best, Math.min(score(x, alt, false, false), 0.85));
   return best;
 };
 

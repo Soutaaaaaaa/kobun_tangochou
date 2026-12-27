@@ -401,7 +401,7 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 
 /* タイムアタック（爆弾） */
 @keyframes ta-spark { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .75; } }
-.ta-spark > * { animation: ta-spark .18s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ta-spark { animation: ta-spark .18s ease-in-out infinite; }
 @keyframes ta-pulse { 0%, 100% { opacity: .1; } 50% { opacity: .55; } }
 .ta-pulse { animation: ta-pulse .5s ease-in-out infinite; }
 @keyframes ta-shake { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-2px, 1px) rotate(-2deg); } 75% { transform: translate(2px, -1px) rotate(2deg); } }
@@ -419,7 +419,7 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 .ta-screen-shake { animation: ta-screen-shake .6s ease-out; }
 .ta-insane[aria-pressed="true"] { border-color: var(--shu); background: var(--shu-soft); color: var(--shu); }
 @media (prefers-reduced-motion: reduce) {
-  .ta-spark > *, .ta-pulse, .ta-shake, .ta-screen-shake, .ta-wrong { animation: none; }
+  .ta-spark, .ta-pulse, .ta-shake, .ta-screen-shake, .ta-wrong { animation: none; }
 }
 
 /* 今日の目標達成のお祝い */

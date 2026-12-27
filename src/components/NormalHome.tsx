@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import GoalCard from "@/components/GoalCard";
 import StreakCard from "@/components/StreakCard";
 import WordSearch from "@/components/WordSearch";
-import { ago, isKnown } from "@/lib/progress";
+import { ago, isKnown, type ProgressMap } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { dueWords } from "@/lib/recall";
 import { REVIEW_SIZE, reviewPool } from "@/lib/review";
@@ -23,9 +23,13 @@ export default function NormalHome() {
   const [paused, setPaused] = useState<ReturnType<typeof listSessions>>([]);
   const [{ resumeMode, currentBook: book, hyakki, includeRelated }, setSettings] = useSettings();
   useEffect(() => {
-    setPaused(listSessions());
+    // 中断が1つもないままなら、描き直さない
+    const on = () => {
+      const now = listSessions();
+      setPaused((was) => (was.length || now.length ? now : was));
+    };
+    on();
     // ほかの端末の中断中の学習を読み込んだら（cloud-store）読み直す
-    const on = () => setPaused(listSessions());
     window.addEventListener(CLOUD_SYNCED, on);
     return () => window.removeEventListener(CLOUD_SYNCED, on);
   }, []);
@@ -221,67 +225,76 @@ export default function NormalHome() {
           </div>
         </section>
 
-        <h2 id="sections" className="scroll-mt-16 px-0.5 pt-2 font-word text-xl font-black">
-          {bookName}
-        </h2>
-        {bookCats(book).map((c) => {
-          const secs = bookSections(book).filter((s) => s.cat === c);
-          const cw = catWords(c);
-          return (
-            <section key={c.id} className="grid gap-2" style={{ ["--cc" as string]: c.color }}>
-              <div className="flex items-baseline gap-2.5 px-0.5 pt-1">
-                <h2 className="chip-dot text-[17px] font-bold">
-                  {c.extra ? "おまけ（慣用句・言い換え）" : book === "kobun315" ? "セクション" : c.name}
-                </h2>
-                <span className="text-[13px] tabular-nums text-muted">
-                  {!c.extra && `No.${c.from - (c.base ?? 0)}–${c.to - (c.base ?? 0)}　`}
-                  {cw.filter((w) => isKnown(progress.get(w.n))).length}/{cw.length}
-                </span>
-              </div>
-              <div className="panel overflow-hidden">
-                {secs.map((s) => {
-                  const ws = sectionWords(s);
-                  const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
-                  return (
-                    <Link prefetch
-                      key={s.id}
-                      href={`/section/${s.id}`}
-                      className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-surface-2"
-                    >
-                      <span className="w-[2ch] text-center font-word text-xl font-black tabular-nums" style={{ color: c.color }}>
-                        {s.num}
-                      </span>
-                      <span className="grid min-w-0 gap-1">
-                        <span className="text-sm font-bold">
-                          {s.extra ? "おまけ" : "セクション"} {s.num}
-                          <small className="ml-1.5 font-normal tabular-nums text-muted">
-                            {!s.extra && `No.${s.from - (c.base ?? 0)}–${s.to - (c.base ?? 0)}・`}
-                            {ws.length}語
-                          </small>
-                        </span>
-                        <span className="truncate text-xs text-muted">
-                          {s.extra
-                            ? sectionGroups(s).map((g) => g.title).join("／")
-                            : `${ws.slice(0, 6).map((w) => w.word).join("・")}…`}
-                        </span>
-                        <span className="meter h-[5px]">
-                          <i style={{ width: `${(k / ws.length) * 100}%` }} />
-                        </span>
-                      </span>
-                      <span className="text-right text-xs tabular-nums text-muted">
-                        <b className="text-[15px] text-ink">{k}</b>/{ws.length}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+        <Sections book={book} name={bookName} progress={progress} />
       </Page>
     </>
   );
 }
+
+/** セクションの一覧。長いので、単語帳か学習記録が変わったときだけ描き直す */
+const Sections = memo(function Sections({ book, name, progress }: { book: BookId; name: string; progress: ProgressMap }) {
+  return (
+    <>
+      <h2 id="sections" className="scroll-mt-16 px-0.5 pt-2 font-word text-xl font-black">
+        {name}
+      </h2>
+      {bookCats(book).map((c) => {
+        const secs = bookSections(book).filter((s) => s.cat === c);
+        const cw = catWords(c);
+        return (
+          <section key={c.id} className="grid gap-2" style={{ ["--cc" as string]: c.color }}>
+            <div className="flex items-baseline gap-2.5 px-0.5 pt-1">
+              <h2 className="chip-dot text-[17px] font-bold">
+                {c.extra ? "おまけ（慣用句・言い換え）" : book === "kobun315" ? "セクション" : c.name}
+              </h2>
+              <span className="text-[13px] tabular-nums text-muted">
+                {!c.extra && `No.${c.from - (c.base ?? 0)}–${c.to - (c.base ?? 0)}　`}
+                {cw.filter((w) => isKnown(progress.get(w.n))).length}/{cw.length}
+              </span>
+            </div>
+            <div className="panel overflow-hidden">
+              {secs.map((s) => {
+                const ws = sectionWords(s);
+                const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
+                return (
+                  <Link prefetch
+                    key={s.id}
+                    href={`/section/${s.id}`}
+                    className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-surface-2"
+                  >
+                    <span className="w-[2ch] text-center font-word text-xl font-black tabular-nums" style={{ color: c.color }}>
+                      {s.num}
+                    </span>
+                    <span className="grid min-w-0 gap-1">
+                      <span className="text-sm font-bold">
+                        {s.extra ? "おまけ" : "セクション"} {s.num}
+                        <small className="ml-1.5 font-normal tabular-nums text-muted">
+                          {!s.extra && `No.${s.from - (c.base ?? 0)}–${s.to - (c.base ?? 0)}・`}
+                          {ws.length}語
+                        </small>
+                      </span>
+                      <span className="truncate text-xs text-muted">
+                        {s.extra
+                          ? sectionGroups(s).map((g) => g.title).join("／")
+                          : `${ws.slice(0, 6).map((w) => w.word).join("・")}…`}
+                      </span>
+                      <span className="meter h-[5px]">
+                        <i style={{ width: `${(k / ws.length) * 100}%` }} />
+                      </span>
+                    </span>
+                    <span className="text-right text-xs tabular-nums text-muted">
+                      <b className="text-[15px] text-ink">{k}</b>/{ws.length}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </>
+  );
+});
 
 function ProgressRing({ value }: { value: number }) {
   const r = 26;

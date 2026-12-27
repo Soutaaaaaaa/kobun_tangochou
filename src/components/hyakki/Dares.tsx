@@ -7,6 +7,7 @@ import {
   ADA, BOONS, DOOR, KAGUYA, KAGUYA_GEM, KIMO, NEST, PORTS, SOUDORI, STORMS, TABI_GEM, TABI_NEED, adaOpen, adaWords, canSail, countOf, doorsOf, enterDoor, isLair, kaguyaNow, kimoPot, kimoQuiz, kimoStep, kimoTake, kimoToday,
   loseNest, nestFoe, quitNest, sail, startNest, tabiNow, takeBoon, BOON_IDS, type BoonId, type KimoQ,
 } from "@/lib/hyakki-dare";
+import { warmAnswerTables } from "@/lib/answer-match";
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import type { Word } from "@/lib/words";
@@ -389,6 +390,8 @@ export function KimoScreen({ onClose }: { onClose: () => void }) {
   const [marks, setMarks] = useState<number[]>([]);
   const [left, setLeft] = useState(0);
   const used = useRef<number[]>([]);
+  // 問題を作るのに使う表を、「はじめる」を押す前に少しずつ用意しておく
+  useEffect(() => warmAnswerTables(), []);
   // 答えを見せているあいだ（pick がある）は、前の問題のまま
   const live = !loading && pick === null && k.end === 0;
   const start = () => {

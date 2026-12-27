@@ -134,7 +134,9 @@ export function setSettingsSaver(fn: ((s: Settings) => void) | null) {
 export const settingsChangedBeforeSync = () => changedBeforeSync || settingsUnsavedMark() !== null;
 /** アカウントに保存されていた設定をこの端末に反映する（保存し直しはしない） */
 export function applyRemoteSettings(remote: unknown) {
-  write({ ...DEFAULTS, ...sanitize(remote) });
+  const next = { ...DEFAULTS, ...sanitize(remote) };
+  // 同じ内容なら何もしない（アプリに戻るたびに、設定を使う画面が全部描き直されるのを防ぐ）
+  if (JSON.stringify(next) !== JSON.stringify(read())) write(next);
 }
 
 function subscribe(fn: () => void) {

@@ -238,15 +238,25 @@ export function kimoQuiz(book: BookId, progress: ProgressMap, today: string, n: 
   const seen = all.filter((w) => progress.has(w.n));
   const hard = seen.filter((w) => progress.get(w.n)?.is_weak || (progress.get(w.n)?.wrong_count ?? 0) >= 2);
   const mild = seen.filter((w) => isKnown(progress.get(w.n)));
-  const by = (ws: Word[]) => [...ws].sort((a, b) => hash(`${today}${n}-${a.n}`) - hash(`${today}${n}-${b.n}`));
+  const by = (ws: Word[]) => ws.map((w) => [hash(`${today}${n}-${w.n}`), w] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  // 意味を調べるのは重いので、先に並べて、いる数だけ調べる。足りたら次の束は見ない
+  const take = (ws: Word[], ok: (w: Word) => boolean, max: number) => {
+    const out: Word[] = [];
+    for (const w of by(ws)) {
+      if (out.length === max) break;
+      if (ok(w)) out.push(w);
+    }
+    return out;
+  };
   const step = KIMO_STEPS[Math.min(n, KIMO_STEPS.length - 1)];
   // 意味の少ない語ばかりの単語帳では、ふつうの問いにもどす
   for (const kind of new Set<KimoKind>([step.kind, "mean"])) {
-    const fits = (ws: Word[]) => by(ws.filter((w) => askMeans(w).length >= { mean: 1, word: 1, all: 2, not: 3 }[kind]));
-    for (const word of [...fits(n < 1 ? mild : hard).slice(0, 10), ...fits(seen).slice(0, 10), ...fits(all).slice(0, 12)]) {
-      const q = kimoAsk(word, { ...step, kind });
-      if (q) return q;
-    }
+    const fits = (w: Word) => askMeans(w).length >= { mean: 1, word: 1, all: 2, not: 3 }[kind];
+    for (const [ws, max] of [[n < 1 ? mild : hard, 10], [seen, 10], [all, 12]] as const)
+      for (const word of take(ws, fits, max)) {
+        const q = kimoAsk(word, { ...step, kind });
+        if (q) return q;
+      }
   }
   return null;
 }

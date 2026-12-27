@@ -31,7 +31,8 @@ type Props = {
   resume?: QuizSave;
 };
 
-type Question = { item: QuizItem; dir: QuizDir; choices: Word[] };
+/** choices は、使うときに1回だけ作る（始めるときに全問ぶん作ると、押してから長く待たせる）。{...q} で写すと作られてしまうので注意 */
+type Question = { item: QuizItem; dir: QuizDir; readonly choices: Word[] };
 
 /** 正解したとき自動で次へ進むまでの時間 */
 const AUTO_MS = 900;
@@ -41,7 +42,14 @@ const makeQuestions = (items: QuizItem[], format: QuizFormat, dirs?: QuizDir[]):
     // 漢文は白文（漢字）から読み・意味を答える形だけ
     const dir: QuizDir =
       isKanbunLike(item.word.book) ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
-    return { item, dir, choices: shuffle([item.word, ...distractors(item.word, dir)]) };
+    let made: Word[] | undefined;
+    return {
+      item,
+      dir,
+      get choices() {
+        return (made ??= shuffle([item.word, ...distractors(item.word, dir)]));
+      },
+    };
   });
 
 const fromSave = (r: QuizSave): QuizItem[] =>
@@ -90,6 +98,12 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
   // 答えたあとに出す「意味が近い単語」を、問題を読んでいるあいだに用意しておく（答えた瞬間に計算すると待たせる）
   const curWord = questions[i]?.item.word;
   useEffect(() => prewarmSimilar(curWord), [curWord]);
+  // 次の問題の選択肢も、この問題を読んでいるあいだに作っておく
+  const nextQ = questions[i + 1];
+  useEffect(() => {
+    const t = setTimeout(() => void nextQ?.choices, 300);
+    return () => clearTimeout(t);
+  }, [nextQ]);
   useEffect(() => {
     clearTimeout(autoRef.current);
     if (!autoNext || paused || picked === null || picked !== curN) return;

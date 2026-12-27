@@ -26,7 +26,8 @@ async function fill(files: Iterable<string>) {
   for (const f of files) {
     if (await cache.match(f)) continue;
     // ふだんの読み込みのじゃまをしないように、あとまわしで取る
-    const r = await fetch(f, { priority: "low" });
+    // x-kg-fill：sw.js は手を出さない（通すと、sw.js とここで同じ物を2回保存する）
+    const r = await fetch(f, { priority: "low", headers: { "x-kg-fill": "1" } });
     if (!r.ok) throw new Error(f);
     await cache.put(f, r);
   }

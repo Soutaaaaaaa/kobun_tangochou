@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, judgeAnswer, normalize } from "@/lib/answer-match";
+import { echoes, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { WIND } from "@/lib/hyakki-data";
 import { useSettings } from "@/lib/settings";
@@ -57,6 +57,8 @@ export default function TypePanel({
   const fresh = (): Turn => ({ turn, found: new Set(), left: limitOf(w, rush), full: limitOf(w, rush), missed: false });
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
+  // 答えた瞬間に待たせないように、この語の意味を比べる準備を先にしておく
+  useEffect(() => (w ? prepareMeans(w.means) : undefined), [w]);
   const [{ showForms }] = useSettings();
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
   const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));

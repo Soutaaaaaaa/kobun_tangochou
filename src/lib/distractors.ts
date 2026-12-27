@@ -1,4 +1,4 @@
-import { BOOK_WORDS, BYNUM, catOf, shuffle, type Word } from "./words";
+import { BOOK_WORDS, catOf, shuffle, type Category, type Word } from "./words";
 
 /* 意味の重なり判定（重なる語は選択肢にしない＝正解が2つにならない） */
 const plainMean = (m: string) => m.replace(/^\[[^\]]+\]/, "").replace(/《[^》]+》/g, "");
@@ -19,18 +19,28 @@ function meanTokens(w: Word): Set<string> {
  * 意味をまとめて扱う。きこゆ（聞こえる）の問題に きこえさす（申し上げる）が
  * 誤答として出ると、どちらも正しく見えてしまうため。
  */
-const EVERY = [...BYNUM.values()];
-export const OWN = new Map(EVERY.map((w) => [w.n, meanTokens(w)]));
+const OWN = new Map<number, Set<string>>();
+/** 語の訳語。使うときに語ごとに作る（読み込みのときに全語ぶん作ると、画面が開くのが遅れる） */
+export function ownOf(w: Word): Set<string> {
+  let set = OWN.get(w.n);
+  if (!set) OWN.set(w.n, (set = meanTokens(w)));
+  return set;
+}
 /** 単語帳ごとに、読み → その読みを持つ語。同じ読みの語を探すたびに単語帳全体を見直さずに済むようにする */
-const BY_READING = new Map<string, Word[]>();
-for (const [book, list] of Object.entries(BOOK_WORDS))
-  for (const o of list)
-    for (const k of new Set(o.word.split("・"))) {
-      const key = book + "\u0000" + k;
-      const arr = BY_READING.get(key);
-      if (arr) arr.push(o);
-      else BY_READING.set(key, [o]);
-    }
+const BY_READING = new Map<string, Map<string, Word[]>>();
+function sameReading(w: Word, k: string): Word[] {
+  let map = BY_READING.get(w.book);
+  if (!map) {
+    BY_READING.set(w.book, (map = new Map()));
+    for (const o of BOOK_WORDS[w.book])
+      for (const r of new Set(o.word.split("・"))) {
+        const arr = map.get(r);
+        if (arr) arr.push(o);
+        else map.set(r, [o]);
+      }
+  }
+  return map.get(k) ?? [];
+}
 /** 同じ読みの語の意味をまとめたもの。使うときに語ごとに作って覚えておく（画面を開いたときに全語ぶん作ると重い） */
 const TOK = new Map<number, Set<string>>();
 function tokOf(w: Word): Set<string> {
@@ -38,7 +48,7 @@ function tokOf(w: Word): Set<string> {
   if (set) return set;
   set = new Set<string>();
   for (const k of new Set(w.word.split("・")))
-    for (const o of BY_READING.get(w.book + "\u0000" + k) ?? []) OWN.get(o.n)!.forEach((t) => set!.add(t));
+    for (const o of sameReading(w, k)) ownOf(o).forEach((t) => set!.add(t));
   TOK.set(w.n, set);
   return set;
 }
@@ -73,20 +83,39 @@ GROUPS.forEach((g, i) =>
     GROUPMAP.get(k)!.add(i);
   }),
 );
-const groupsOf = (w: Word) => {
-  const s = new Set<number>();
-  keysOf(w).forEach((k) => GROUPMAP.get(k)?.forEach((i) => s.add(i)));
-  return s;
-};
 const posBase = (p: string) => p.replace(/[・／].*$/, "").replace(/^(動|形動|形|副|名|連語|連体|接|代名).*$/, "$1");
 
+/** 語の見た目（読み・まぎらわしい語のまとまり・品詞・分類）。選択肢を作るたびに全語と比べるので、一度求めたら覚えておく */
+type Look = { keys: string[]; key: string; end: string; groups: Set<number>; pos: string; cat: Category };
+const LOOKS = new Map<number, Look>();
+function lookOf(w: Word): Look {
+  let l = LOOKS.get(w.n);
+  if (!l) {
+    const keys = keysOf(w);
+    const groups = new Set<number>();
+    keys.forEach((k) => GROUPMAP.get(k)?.forEach((i) => groups.add(i)));
+    LOOKS.set(w.n, (l = { keys, key: keys[0], end: keys[0].slice(-2), groups, pos: posBase(w.pos), cat: catOf(w.n) }));
+  }
+  return l;
+}
+
+const ROW: number[] = [];
+/** 2つの読みのちがいの数。4つ以上ちがうものは、どれも4とする */
 function lev(a: string, b: string): number {
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
+  if (Math.abs(a.length - b.length) > 3) return 4;
+  for (let j = 0; j <= b.length; j++) ROW[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let prev = ROW[0];
+    let low = (ROW[0] = i);
+    for (let j = 1; j <= b.length; j++) {
+      const up = ROW[j];
+      ROW[j] = Math.min(up + 1, ROW[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (ROW[j] < low) low = ROW[j];
+      prev = up;
+    }
+    if (low > 3) return 4;
+  }
+  return ROW[b.length];
 }
 
 /**
@@ -146,21 +175,22 @@ function kanbunDistractors(t: Word, n: number): Word[] {
 /** 正解 t に対する紛らわしい誤答を選ぶ（ふつうは3つ） */
 export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
   if (t.book === "kanbun") return kanbunDistractors(t, n);
-  const tg = groupsOf(t);
-  const tk = keysOf(t)[0];
+  const T = lookOf(t);
+  const tk = T.key;
   const scored: [number, Word][] = [];
   for (const c of BOOK_WORDS[t.book]) {
     // おまけ（慣用句など）は、おまけの中だけで選択肢を作る
     if (!!c.extra !== !!t.extra) continue;
-    if (c.n === t.n || conflicts(t, c)) continue;
+    if (c.n === t.n) continue;
+    const C = lookOf(c);
+    // 同じ読みの別の語（おほす＝命じる／おっしゃる など）は、どちらの形式でも選択肢に出さない
+    if (C.keys.some((k) => T.keys.includes(k)) || conflicts(t, c)) continue;
     // 同じ番号の見出し語と関連語は意味が近いので選択肢にしない（反対語は除く）
     if (sameFamily(t, c)) continue;
-    // 同じ読みの別の語（おほす＝命じる／おっしゃる など）は、どちらの形式でも選択肢に出さない
-    if (keysOf(c).some((k) => keysOf(t).includes(k))) continue;
-    const ck = keysOf(c)[0];
+    const ck = C.key;
     let s = Math.random() * 2;
-    for (const g of groupsOf(c)) if (tg.has(g)) s += 7;
-    if (posBase(c.pos) === posBase(t.pos)) s += 2;
+    for (const g of C.groups) if (T.groups.has(g)) s += 7;
+    if (C.pos === T.pos) s += 2;
     const L = lev(tk, ck);
     if (L <= 1) s += 5;
     else if (L <= 2) s += 3;
@@ -168,8 +198,8 @@ export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
     let p = 0;
     while (p < tk.length && p < ck.length && tk[p] === ck[p]) p++;
     if (p >= 2) s += 2 + (p - 2);
-    if (tk.slice(-2) === ck.slice(-2)) s += 1;
-    if (catOf(c.n) === catOf(t.n)) s += 0.5;
+    if (T.end === C.end) s += 1;
+    if (C.cat === T.cat) s += 0.5;
     scored.push([s, c]);
   }
   scored.sort((a, b) => b[0] - a[0]);

@@ -1278,11 +1278,14 @@ export const putOn = (g: Gear, auto = 0) => updateHyakki(() => ({ ...gearOf(g), 
 const KEY = "kobun-game:hyakki";
 const EMPTY = cleanHyakki({});
 let cache: HyakkiSave | null = null;
+/** cache を作った、または書いたときの文字列。同じなら読み直さない */
+let raw: string | null = null;
 const listeners = new Set<() => void>();
 function read(): HyakkiSave {
   if (cache) return cache;
   try {
-    cache = cleanHyakki(JSON.parse(localStorage.getItem(KEY) || "{}"));
+    raw = localStorage.getItem(KEY);
+    cache = cleanHyakki(JSON.parse(raw || "{}"));
   } catch {
     cache = EMPTY;
   }
@@ -1290,7 +1293,11 @@ function read(): HyakkiSave {
 }
 function subscribe(fn: () => void) {
   listeners.add(fn);
+  // 使っている部品の数だけ呼ばれるので、中身が変わったときだけ読み直す
   const reload = () => {
+    try {
+      if (cache && localStorage.getItem(KEY) === raw) return fn();
+    } catch {}
     cache = null;
     fn();
   };
@@ -1307,7 +1314,9 @@ export function updateHyakki(fn: (s: HyakkiSave) => Partial<HyakkiSave>) {
   const s = read();
   cache = cleanHyakki({ ...s, ...fn(s) });
   try {
-    localStorage.setItem(KEY, JSON.stringify(cache));
+    const text = JSON.stringify(cache);
+    localStorage.setItem(KEY, text);
+    raw = text;
   } catch {}
   cloudMirror(KEY, cache);
   listeners.forEach((l) => l());

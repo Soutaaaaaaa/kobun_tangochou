@@ -1,5 +1,6 @@
 /** 百鬼夜行モードの、都の背景（390×800）と武器の絵（SVG の中身）。妖怪は foes.ts */
 import type { WeaponId } from "@/lib/hyakki-save";
+import { own } from "./art-parts";
 
 export const DEFS = `<defs>
 <linearGradient id="hy-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="800"><stop offset="0" stop-color="#1b0f3d"/><stop offset=".3" stop-color="#5a1f63"/><stop offset=".52" stop-color="#c4365a"/><stop offset=".68" stop-color="#ff8455"/><stop offset="1" stop-color="#ffb46b"/></linearGradient>
@@ -13,7 +14,10 @@ const roof = (x: number, y: number, k: number) =>
 const cloud = (y: number, o: number, f: string) =>
   `<path d="M-20 ${y}C40 ${y - 14} 70 ${y + 2} 110 ${y - 8} 150 ${y - 26} 190 ${y - 20} 214 ${y - 4} 262 ${y - 18} 300 ${y} 350 ${y - 6} 400 ${y - 16} 450 ${y + 2} 510 ${y - 6}V${y + 9}C420 ${y + 18} 380 ${y + 4} 320 ${y + 14} 250 ${y + 22} 220 ${y + 6} 150 ${y + 14} 90 ${y + 20} 40 ${y + 6} -20 ${y + 12}Z" fill="${f}" opacity="${o}"/>`;
 /** 後ろ（空・月）と手前（都の屋根）。あいだに妖怪を置く */
-export const SKY = `<rect x="-1200" width="2790" height="1700" fill="url(#hy-sky)"/><rect class="hy-sky2" x="-1200" width="2790" height="1700" fill="url(#hy-sky2)"/><circle cx="195" cy="178" r="230" fill="url(#hy-glow)"/><circle class="hy-moon" cx="195" cy="178" r="146"/><g fill="#f3bd9c" opacity=".5"><circle cx="112" cy="140" r="20"/><circle cx="262" cy="90" r="13"/><circle cx="285" cy="232" r="24"/></g>`;
+const sky = (fill: string, moon: string) => `<rect x="-1200" width="2790" height="1700" fill="url(#${fill})"/><circle cx="195" cy="178" r="230" fill="url(#hy-glow)"/><circle cx="195" cy="178" r="146" fill="${moon}"/><g fill="#f3bd9c" opacity=".5"><circle cx="112" cy="140" r="20"/><circle cx="262" cy="90" r="13"/><circle cx="285" cy="232" r="24"/></g>`;
+export const SKY = sky("hy-sky", "#ffe4ca");
+/** 取り返す番・本気のときの赤い空。いつもの空の上に重ねる */
+export const SKY_RED = own(DEFS + sky("hy-sky2", "#ff5a48"), "red");
 /** 雲。横に流れるので、空・屋根とは別の層にする */
 export const CLOUDS_BACK = cloud(300, 0.55, "#7b2a63") + cloud(92, 0.5, "#3a1a58");
 export const CLOUDS_FRONT = cloud(470, 0.35, "#ffb08a") + cloud(600, 0.4, "#8a2c5c");

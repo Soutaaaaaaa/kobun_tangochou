@@ -86,6 +86,7 @@ self.addEventListener("fetch", (event) => {
     if (req.mode === "navigate") return page(event, url);
     if (req.headers.get("RSC") === "1" && url.searchParams.has("_rsc")) return part(event);
   }
+  if (req.headers.get("x-kg-fill")) return; // offline.ts が自分で保存する
   if (!isCacheableStatic(url)) return; // API・認証・外部はそのままネットワークへ
 
   // /_next/static と /fonts はファイル名に中身のハッシュが入るのでキャッシュ優先でよい。

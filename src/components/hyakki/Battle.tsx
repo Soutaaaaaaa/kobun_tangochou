@@ -21,6 +21,7 @@ import { FormHints, MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Portrait, Scene, sceneScale, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
+import { useWarmAuto } from "./Arms";
 import TypePanel from "./TypePanel";
 import { ItemIcon, Keep, RankBar, calm } from "./parts";
 
@@ -335,26 +336,34 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     const c = ref.current;
     const q = spare.current ?? makeRiddle(currentBook, progress, c.deck, c.deck.slice(0, c.i));
     spare.current = null;
-    later(() => (spare.current = makeRiddle(currentBook, progress, ref.current.deck, [])), 700);
+    later(() => {
+      if (asksOf(start, ref.current)) spare.current ??= makeRiddle(currentBook, progress, ref.current.deck, []);
+    }, 700);
     return q;
-  }, [currentBook, later, progress]);
+  }, [currentBook, later, progress, start]);
+  // 問うてくる相手（九尾の狐・なりすまし）でなければ、カードの戦いでは何も作らない
+  const asks = asksOf(start, g);
   useEffect(() => {
+    if (!typed && !asks) return;
     let stop = () => {};
     const t = setTimeout(() => {
-      stop = warmAnswerTables(() => (spare.current ??= makeRiddle(currentBook, progress, ref.current.deck, [])));
+      stop = warmAnswerTables(() => {
+        if (asks) spare.current ??= makeRiddle(currentBook, progress, ref.current.deck, []);
+      });
     }, 600);
     return () => {
       clearTimeout(t);
       stop();
     };
-    // 始めたときに1回だけ
+    // 始めたときと、問うてくる相手が出てきたときだけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [asks, typed]);
 
   const place = () => {
     const w = root.current?.clientWidth ?? 390;
     const h = root.current?.clientHeight ?? 800;
-    const k = sceneScale(w, h);
+    // 絵の大きさは、キーボードで縮まない外側（.hy）に合わせてある
+    const k = sceneScale(w, root.current?.closest(".hy")?.clientHeight ?? h);
     return { w, h, k, x: w / 2, y: BOSS_Y * k };
   };
 
@@ -713,8 +722,8 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
             Array.from({ length: g.sp.imps }, (_, k) => (
               <Portrait key={k} yokai={y.id === "oni" ? "nekomata" : "oni"} className={`hy-imp ${k ? "hy-imp-r" : ""}`} />
             ))}
-          {g.sp.ward > 0 && !g.coming && <i aria-hidden="true" className="hy-kekkai" style={{ top: `calc(${BOSS_Y} * min(100vw / 390, 100% / 800))` }} />}
-          <div aria-hidden="true" className="hy-souls" style={{ top: `calc(${BOSS_Y} * min(100vw / 390, 100% / 800))` }}>
+          {g.sp.ward > 0 && !g.coming && <i aria-hidden="true" className="hy-kekkai" style={{ top: AT_BOSS }} />}
+          <div aria-hidden="true" className="hy-souls" style={{ top: AT_BOSS }}>
             {souls.map((x, n) => (
               <span key={x.n} className="hy-soul" style={{ animationDelay: `${(-n * 9) / souls.length}s` }}>
                 <i className="font-word">{x.word}</i>
@@ -835,6 +844,7 @@ function Result({
 }: {
   g: G; kind: BattleKind; tower: number; free: boolean; equipped: WeaponId; auto: boolean; equip: (id: WeaponId) => void; rank0: number; onAgain: () => void; onClose: () => void;
 }) {
+  useWarmAuto(foeKind(kind));
   const { progress, recall } = useProgress();
   const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
   const more = kind === "recall" ? recallIn(currentBook, includeRelated, progress, recall, dayKey(), hyakkiType).length : 0;
@@ -954,8 +964,13 @@ function resumed(k: Keep0, foe: Foe, js: JutsuId[]): Partial<G> {
   return { ...rest, deck: wordsOf(deck), got: wordsOf(got), lost: wordsOf(lost), freed: wordsOf(freed), foe, hp: foe.hp, sp: { ...spellOf(js), ...(foe.then ? { bite: GOLD.turns } : {}), ...(same ? rest.sp : {}) }, ...(same ? {} : { broke: false, asked: false, hits: 0 }) };
 }
 
+/** 妖怪の顔のあたりの高さ（都の絵と同じ計り方） */
+const AT_BOSS = `calc(${BOSS_Y} * min(100cqw / 390, 100cqh / 800))`;
 /** 例文の戦いの攻撃の倍率 */
 const EX_BOOST = 1.2;
+/** 今の相手か次の相手が、狐の問い・なりすましをしてくるか */
+const asksOf = (kit: Parameters<typeof jutsuOn>[0], { foe, coming }: Pick<G, "foe" | "coming">) =>
+  [coming ?? foe, foe].some((f) => (f.id === "kitsune" && !f.then && !f.unit) || jutsuOn(kit, f.js).includes("narisumashi"));
 /** つむじ風がふく札か（天狗のとき、3語に1語） */
 const windy = (c: G) => c.foe.id === "tengu" && !c.foe.unit && c.phase === 1 && c.i % 3 === 2;
 /** 装備をえらぶときの、相手の種類（苦手・怨霊・例文の戦いは、いつもの妖怪） */
