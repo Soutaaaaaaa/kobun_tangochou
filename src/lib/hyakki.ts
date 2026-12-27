@@ -994,6 +994,8 @@ export const OTAKE = { from: 10, hp: 10000, grow: 1.25, cap: 10, gem: 200, cuts:
 export const otakeMax = (n: number) => Math.round((OTAKE.hp * OTAKE.grow ** Math.min(n, OTAKE.cap)) / 100) * 100;
 /** 剣の守り：1回の攻撃で減らせる体力の上限。残っている剣が多いほど固い（とどめには効かない） */
 export const swordCap = (max: number, broken: number) => Math.round(max * [0.05, 0.08, 0.12, 0.12][broken]);
+/** とどめを言霊（タイプ）で放つときの倍率。言えた語の数（0〜3）で決まる。輪に合わせるとどめは、ぴったりで1.5倍 */
+export const KOTODAMA = [0.7, 1.3, 1.9, 2.5];
 /** 剣が届くまでの秒。倒すほど、また体力が半分を切ると速くなる */
 export const swordSec = (k: number, n: number, angry: boolean) => Math.max(3, (SWORDS[k].sec - 0.25 * Math.min(n, OTAKE.cap)) * (angry ? 0.85 : 1));
 /** n 回倒したあと、次に倒すともらえる角の数 */

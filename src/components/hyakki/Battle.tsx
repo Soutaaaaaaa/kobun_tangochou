@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LAMPS, LATE, PERIL, bossCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
   ASK, GOLD, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
@@ -27,6 +27,7 @@ import { ItemIcon, Keep, RankBar, calm, rarity } from "./parts";
 import { Badges, edgeBadge, type Badge } from "./Badges";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { useFuse } from "./useFuse";
+import { useKeyFit } from "./useKeyFit";
 import { GemCount, NextFoe, Ofuda } from "./Spoils";
 
 /** 戦い方：ふつう・苦手・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
@@ -304,44 +305,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     };
   }, []);
 
-  // タイプのときは、キーボードを除いた見えている部分に画面を合わせる
-  useLayoutEffect(() => {
-    const vv = window.visualViewport;
-    const e = root.current;
-    if (!typed || !vv || !e) return;
-    const fit = () => {
-      // 文字の大きさの設定は画面全体の拡大（zoom）なので、その分を割りもどす
-      const z = Number(getComputedStyle(document.body).zoom) || 1;
-      // キーボードが出ていないときは何も指定しない（閉じたあとに、古い高さが残らないように）
-      const kb = vv.height < window.innerHeight - 120 && document.activeElement instanceof HTMLInputElement;
-      e.style.height = kb ? `${vv.height / z}px` : "";
-      e.style.transform = kb ? `translateY(${vv.offsetTop / z}px)` : "";
-      e.classList.toggle("hy-kb", kb);
-    };
-    // 閉じたときの知らせが届かないことがあるので、フォーカスが外れたあとにも合わせ直す
-    const ts = new Set<ReturnType<typeof setTimeout>>();
-    const refit = () => {
-      for (const ms of [0, 120, 450])
-        ts.add(
-          setTimeout(() => {
-            if (!(document.activeElement instanceof HTMLInputElement)) window.scrollTo(0, 0);
-            fit();
-          }, ms),
-        );
-    };
-    e.addEventListener("focusout", refit);
-    e.addEventListener("focusin", refit);
-    fit();
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
-    return () => {
-      vv.removeEventListener("resize", fit);
-      vv.removeEventListener("scroll", fit);
-      e.removeEventListener("focusout", refit);
-      e.removeEventListener("focusin", refit);
-      ts.forEach(clearTimeout);
-    };
-  }, [typed]);
+  useKeyFit(root, typed);
   // 答えの判定に使う表を、はじめる前に作っておく
   // 狐の問い・なりすましは、作るのに時間がかかる。めくった瞬間に止まらないよう、手の空いたときに1つ先に作っておく
   const spare = useRef<Riddle | null>(null);

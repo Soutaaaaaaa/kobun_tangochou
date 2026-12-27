@@ -26,7 +26,7 @@ type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: numb
  * iPhone がタップを文字の入力として横取りして、ボタンが反応しなくなる
  */
 export default function TypePanel({
-  w, turn, live, shown, once, rush, hush, started, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
+  w, turn, live, shown, once, rush, hush, started, intro, paperRef, nextRef, onStart, onSolve, onFail, onNext, more,
 }: {
   w?: Word;
   /** 札が変わるたびに変わる名前 */
@@ -42,6 +42,8 @@ export default function TypePanel({
   /** 狐に問われているあいだ。欄は残したまま、使えなくする */
   hush: boolean;
   started: boolean;
+  /** はじめる前は語を見せず、ボタンをこの言葉にする（大嶽丸のとどめ） */
+  intro?: React.ReactNode;
   paperRef: React.RefObject<HTMLDivElement | null>;
   /** 札を払ったときなど、外から次へ進めるため */
   nextRef: React.Ref<(ok: boolean) => void>;
@@ -195,7 +197,7 @@ export default function TypePanel({
 
   return (
     <div className={`hy-type ${shown ? "hy-shown" : ""} ${hush ? "hy-hush" : ""}`}>
-      {!shown && w && (
+      {!shown && w && (started || !intro) && (
         <>
           <div key={turn} ref={paperRef} className="hy-paper">
             <div>
@@ -247,7 +249,7 @@ export default function TypePanel({
             className="hy-big hy-start"
             onClick={() => show(onStart)}
           >
-            はじめる<small>意味をタイプして攻撃</small>
+            {intro ?? <>はじめる<small>意味をタイプして攻撃</small></>}
           </button>
         )}
       </div>

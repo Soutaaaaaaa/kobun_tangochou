@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AWAKE, DUO_GEM, GEM, KI, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, updateHyakki, useHyakki,
+  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
   type EdgeAt, type Ougi, type QuestId,
 } from "@/lib/hyakki";
 import { judgeAnswer } from "@/lib/answer-match";
@@ -19,12 +19,14 @@ import { Onmyoji, type Act } from "./Onmyoji";
 import { HornMark, RankBar, calm } from "./parts";
 import { BOSS_Y, Scene, sceneScale, type Pose } from "./Scene";
 import { GemCount, NextFoe, Ofuda } from "./Spoils";
+import TypePanel from "./TypePanel";
 import { useFuse } from "./useFuse";
+import { useKeyFit } from "./useKeyFit";
 
 /**
  * 大嶽丸との戦い。ほかの戦いとちがって、札はめくらない。
  * 三本の宝剣が順に斬りかかってくるので、剣が届く前に答えて受け返す。間に合わないと、身代わりが1枚斬られる。
- * 三本をしのぐと、折った剣の数だけ強くなる「とどめ」を、間合いを見て打ちこめる。傷は倒すまで残る
+ * 三本をしのぐと、折った剣の数だけ強くなる「とどめ」を放てる。輪に合わせて押すか、言霊（語の意味をタイプ）で放つ。傷は倒すまで残る
  */
 const TURNS = SWORDS.length * OTAKE.cuts;
 type Q = { sword: number; w: Word; head: string; font: boolean; opts: string[]; ok: number; truth: string };
@@ -51,13 +53,15 @@ function ask(sword: number, w: Word): Q | null {
   return { sword, w, head: `${w.word}＝「${f.mean}」`, font: false, opts: ["本物", "幻"], ok: f.ok, truth: f.truth };
 }
 
-/** call＝次の剣の名乗り、ask＝答えるとき、res＝結果、last＝とどめ、end＝終わりの画面 */
-type Step = "call" | "ask" | "res" | "last" | "end";
+/** call＝次の剣の名乗り、ask＝答えるとき、res＝結果、last＝とどめをえらぶ、type＝言霊のとどめ、end＝終わりの画面 */
+type Step = "call" | "ask" | "res" | "last" | "type" | "end";
 type G = {
   i: number; step: Step; q: Q | null; pick: number;
   hp: number; lives: number; parry: number[];
   combo: number; best: number; saved: number; guard: number; right: number; crits: number; lastCrit: boolean; ki: number; art: Ougi | null; duo: boolean;
   gems: number; won: boolean; got: number; miss: { w: Word; mean: string }[]; notes: string[]; quests: string[];
+  /** 言霊：出す語・言えた数・言えなかった語 */
+  spell: Word[]; said: number; slip: Word | null;
   pose: Pose; k: number; say: string; dmg: { n: number; big: boolean } | null;
 };
 
@@ -99,7 +103,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
   const [g, setG] = useState<G>(() => ({
     i: 0, step: "call", q: null, pick: -1, hp: foe.hp, lives: OTAKE.lives, parry: SWORDS.map(() => 0),
     combo: 0, best: 0, saved: 0, guard: weapon.guard, right: 0, crits: 0, lastCrit: false, ki: kiFrom(start.up), art: null, duo: false,
-    gems: 0, won: false, got: 0, miss: [], notes: [], quests: [], pose: "", k: 0, say: "", dmg: null,
+    gems: 0, won: false, got: 0, miss: [], notes: [], quests: [], spell: [], said: 0, slip: null, pose: "", k: 0, say: "", dmg: null,
   }));
   const ref = useRef(g);
   const put = useCallback((p: Partial<G>) => {
@@ -176,7 +180,13 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
     (i: number) => {
       const c = ref.current;
       if (c.won || c.lives <= 0) return finish();
-      if (i >= TURNS) return put({ i, step: "last", say: "", dmg: null });
+      if (i >= TURNS) {
+        // 言霊の語は、この戦いでまだ出ていない語から先に。意味が多すぎる語は出さない
+        const used = new Set(qs.current.map((q) => q.w.n));
+        const can = hand.filter((w) => typable(w) && w.means.length <= 3);
+        const spell = [...can.filter((w) => !used.has(w.n)), ...can.filter((w) => used.has(w.n))].slice(0, KOTODAMA.length - 1);
+        return put({ i, step: "last", spell, say: "", dmg: null });
+      }
       const open = () => {
         if (!qs.current[i]) make();
         const q = qs.current[i];
@@ -187,7 +197,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       put({ i, step: "call", q: null, say: "", dmg: null });
       later(open, i ? 1700 : 2300);
     },
-    [finish, later, make, put],
+    [finish, hand, later, make, put],
   );
   useEffect(() => {
     // 開発中に2回呼ばれても、名乗りは1回だけにする
@@ -197,7 +207,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
 
   /** 1回の攻撃を計算して、記録する。w がなければ、とどめ（mul＝とどめの倍率） */
   const attack = useCallback(
-    (w: Word | null, quick: boolean, more: number) => {
+    (w: Word | null, quick: boolean, more: number, typed = false) => {
       const c = ref.current;
       const p = w ? progress.get(w.n) : undefined;
       let { ki, art, guard, combo } = c;
@@ -212,7 +222,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       }
       combo = comboFrom(start, combo, c.saved) + 1;
       const at: EdgeAt = {
-        combo, fast: quick, typed: false, streak, host: (w && start.em.get(w.n)) ?? 0, duo: c.duo, right: c.right + 1, hits: c.right + 1, hp: c.hp / foe.max, back: false, large: true, weak: isWeak(p), known: isKnown(p),
+        combo, fast: quick, typed, streak, host: (w && start.em.get(w.n)) ?? 0, duo: c.duo, right: c.right + 1, hits: c.right + 1, hp: c.hp / foe.max, back: false, large: true, weak: isWeak(p), known: isKnown(p),
         slain: 0, crits: c.crits, lastCrit: c.lastCrit, clean: c.miss.length === 0, means: w?.means.length ?? 1, missed: (p?.wrong_count ?? 0) > 0, idx: w ? c.i : 99, rest: Math.max(0, TURNS - 1 - c.i), spells: 0, vital: false, full: ki >= KI && !art,
       };
       const duo = duoNow(start, at);
@@ -316,6 +326,50 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
     later(finish, 1700);
   }, [attack, finish, later, put]);
 
+  /** 言霊を放つ：言えた語の数だけ強い */
+  const cast = useCallback(
+    (said: number) => {
+      const power = KOTODAMA[said];
+      put({ step: "res", q: null, slip: null });
+      const won = attack(null, false, (1 + ref.current.parry.filter((n) => n >= OTAKE.need).length) * power, true);
+      if (!won) put({ say: said ? `言霊${["", "一", "二", "三"][said]}連` : "浅い" });
+      later(finish, 1700);
+    },
+    [attack, finish, later, put],
+  );
+  const spoke = useCallback(() => {
+    const c = ref.current;
+    const w = c.spell[c.said];
+    if (c.step !== "type" || c.slip || !w) return;
+    record(w.n, true, "quiz");
+    buzz([15, 30, 25]);
+    const said = c.said + 1;
+    const q = place();
+    fx.current?.burst(q.x, q.y, 26, ["#fff", weapon.color, "#ffd63a"]);
+    put({ said, pose: "hit", k: c.k + 1 });
+    // 最後の語のあとは、キーボードが閉じてから放つ
+    if (said >= c.spell.length) {
+      put({ step: "res", q: null });
+      later(() => cast(said), 420);
+    }
+  }, [cast, later, put, record, weapon.color]);
+  /** 言えなかった：答えを見せてから、そこまでの分を放つ。時間切れは、学習の記録に残さない */
+  const stuck = useCallback(
+    (late?: boolean) => {
+      const c = ref.current;
+      const w = c.spell[c.said];
+      if (c.step !== "type" || c.slip || !w) return;
+      if (!late) record(w.n, false, "quiz");
+      put({ slip: w, miss: [...c.miss, { w, mean: askMeans(w).join("／") }] });
+      later(() => cast(c.said), 2400);
+    },
+    [cast, later, put, record],
+  );
+  const paper = useRef<HTMLDivElement>(null);
+  const typing = g.step === "type" && !g.slip;
+  // 閉じたあとの合わせ直しまで届くように、とどめに入ってから終わりまで見ておく
+  useKeyFit(root, g.i >= TURNS);
+
   // キーボードでも答えられるように（1〜4、とどめは Enter かスペース）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -407,7 +461,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
                   <small>{g.i === 0 ? "剣が届く前に答えて、受け返せ" : `折った剣 ${broken}本`}　守り：1回に{swordCap(foe.max, broken)}まで</small>
                 </div>
               )}
-              {q && g.step !== "call" && g.step !== "last" && (
+              {q && (g.step === "ask" || over) && (
                 <div className="hy-riddle od-ask" role="group" aria-label={SWORDS[sword].ask}>
                   <div className="hy-time od-time">{!over && (calm() ? <b>{Math.round(sec)}秒</b> : <i key={`${g.i}-${fuse}`} style={{ animationDuration: `${sec}s` }} />)}</div>
                   <p>{!over ? SWORDS[sword].ask : g.pick === q.ok ? "受け返した" : q.sword === 2 ? `${q.ok ? "幻だった" : "本物だった"}。「${q.w.word}」は「${q.truth}」` : `「${q.w.word}」は「${q.truth}」`}</p>
@@ -432,7 +486,43 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
                   <small>輪が重なったときに押すと、さらに1.5倍</small>
                 </button>
               )}
+              {g.slip && (
+                <div className="od-call" role="status">
+                  <small>答えは</small>
+                  <h2 className="font-word">{g.slip.word}</h2>
+                  <p>{askMeans(g.slip).join("／")}</p>
+                </div>
+              )}
+              {g.step === "type" && !g.slip && (
+                <span className="od-said" role="status" aria-label={`言えた語 ${g.said}`}>
+                  {g.spell.map((w, k) => (
+                    <i key={w.n} className={`hy-brush ${k < g.said ? "od-lit" : ""}`}>
+                      {["一", "二", "三"][k]}
+                    </i>
+                  ))}
+                </span>
+              )}
             </div>
+            {(g.step === "last" || typing) && g.spell.length > 0 && (
+              <TypePanel
+                w={g.spell[g.said]}
+                turn={`${g.said}`}
+                live={typing}
+                shown={false}
+                once={false}
+                rush={0.6}
+                hush={false}
+                started={g.step === "type"}
+                intro={<>言霊で討つ<small>{g.spell.length}語をタイプ　最大{KOTODAMA[g.spell.length]}倍</small></>}
+                paperRef={paper}
+                nextRef={null}
+                more={() => ref.current.said + 1 < g.spell.length}
+                onStart={() => put({ step: "type" })}
+                onSolve={spoke}
+                onFail={stuck}
+                onNext={() => false}
+              />
+            )}
           </div>
         </>
       )}
