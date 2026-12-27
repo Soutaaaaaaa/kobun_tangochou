@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /** 押した物の中身が、下からせり上がる札。後ろの画面か×を押すと閉じる */
-export function Panel({ title, sub, art, off, onShut, children }: { title: string; sub?: React.ReactNode; art?: React.ReactNode; off?: boolean; onShut: () => void; children: React.ReactNode }) {
+export function Panel({ title, sub, art, off, rare, onShut, children }: { title: string; sub?: React.ReactNode; art?: React.ReactNode; off?: boolean; /** 運の番号（rarity）。その色の光の中に、絵を大きく飾る */ rare?: number; onShut: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
@@ -20,7 +20,7 @@ export function Panel({ title, sub, art, off, onShut, children }: { title: strin
   return (
     <div className="hy-veil" onClick={(e) => e.target === e.currentTarget && onShut()}>
       <div ref={box} className="hy-scroll" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        <div className={`hy-scroll-top ${art ? "" : "hy-no-art"} ${off ? "hy-spot-off" : ""}`}>
+        <div className={`hy-scroll-top ${art ? "" : "hy-no-art"} ${off ? "hy-spot-off" : ""} ${rare ? `hy-show hy-r${rare}` : ""}`}>
           {art}
           <h2 className="hy-brush">
             {title}

@@ -12,7 +12,7 @@ import { makeFx, type Fx } from "./fx";
 import { gistOf } from "@/lib/hyakki-gist";
 import { Panel } from "./Panel";
 import { Hero } from "./Shelf";
-import { calm, ItemIcon, VBadge } from "./parts";
+import { calm, Gems, ItemIcon, rarity, VBadge } from "./parts";
 
 const cedar = (x: number, y: number, k: number) => `<path d="M${x} ${y - 200 * k}L${x + 34 * k} ${y - 120 * k}H${x + 18 * k}L${x + 48 * k} ${y - 50 * k}H${x + 10 * k}V${y}H${x - 10 * k}V${y - 50 * k}H${x - 48 * k}L${x - 18 * k} ${y - 120 * k}H${x - 34 * k}Z"/>`;
 const lantern = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="46" fill="#ffbe6e" opacity=".2"/><path d="M${x - 17} ${y - 18}L${x} ${y - 34}L${x + 17} ${y - 18}ZM${x - 5} ${y + 16}H${x + 5}V${y + 74}H${x - 5}ZM${x - 16} ${y + 74}H${x + 16}V${y + 84}H${x - 16}ZM${x - 14} ${y + 12}H${x + 14}V${y + 18}H${x - 14}Z" fill="#1b0a2b"/><path d="M${x - 11} ${y - 18}H${x + 11}V${y + 12}H${x - 11}Z" fill="#ffd27d"/>`;
@@ -36,6 +36,10 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
   /** 今回引いた物（1つか10）と、そのうちくわしく見せている物 */
   const [got, setGot] = useState<Drawn[]>([]);
   const [pick, setPick] = useState(0);
+  /** 箱からもれる光の色（引いた中でいちばん良い物の運） */
+  const [omen, setOmen] = useState(0);
+  /** 10連のお札を、めくり終えたか */
+  const [seen, setSeen] = useState(true);
   const res: Drawn | undefined = got[pick];
   const ten = got.length > 1;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,6 +54,23 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
     };
   }, []);
 
+  /** 良い物ほど、花火を派手にする */
+  const cheer = (d: Drawn) => {
+    const c = canvas.current;
+    if (!c) return;
+    const n = d.lim ? 14 : Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
+    if (n > 1) buzz([40, 60, 160]);
+    const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : d.lim ? [WEAPONS[tale.lim].color, "#fff", "#ffd34d", "#ff5d8f"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
+    for (let i = 0; i < n; i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, n > 1 ? 60 : 26, cols, n > 1 ? 9 : 5), i * 200);
+  };
+  /** めくっている途中で押したら、残りをすぐに全部めくる */
+  const hurry = () => {
+    if (seen || !res) return;
+    clearTimeout(timer.current);
+    setSeen(true);
+    cheer(res);
+  };
+
   const free = freeDraw(s, today);
   const ok = canDraw(s, today);
   const okTen = canTen(s, today);
@@ -59,26 +80,28 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
     const from = story ? tale : null;
     const ds = many ? drawTen(today, from) : [drawOmikuji(today, from)].filter((x) => x !== null);
     if (!ds.length) return;
+    // 前の10連をめくっている途中なら、そこで止める
+    clearTimeout(timer.current);
     // 10連では、いちばん良い物を先に見せる
     const top = ds.reduce((a, x, k) => (worth(x) > worth(ds[a]) ? k : a), 0);
     const d = ds[top];
     setGot([]);
     setPick(top);
+    setOmen(rareOf(d));
+    setSeen(!many || calm());
     setShake(true);
     buzz([20, 80, 20, 80, 20]);
     timer.current = setTimeout(
       () => {
         setShake(false);
         setGot(ds);
-        const c = canvas.current;
-        if (!c) return;
-        // 超大吉・ダイヤほど派手にする
-        const n = d.lim ? 14 : Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
-        if (n > 1) buzz([40, 60, 160]);
-        const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : d.lim ? [WEAPONS[tale.lim].color, "#fff", "#ffd34d", "#ff5d8f"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
-        for (let i = 0; i < n; i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, n > 1 ? 60 : 26, cols, n > 1 ? 9 : 5), i * 200);
+        if (!many || calm()) return cheer(d);
+        timer.current = setTimeout(() => {
+          setSeen(true);
+          cheer(d);
+        }, ds.length * FLIP + 450);
       },
-      calm() ? 0 : 1150,
+      calm() ? 0 : 1400,
     );
   };
   const t = res && itemOf(res.id);
@@ -108,9 +131,10 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           </button>
           <h1 className="hy-brush">おみくじ</h1>
           <span className="hy-right">
-            <b>霊玉 {gemsOf(s)}</b>
+            <Gems n={gemsOf(s)} />
           </span>
         </header>
+        <i className={`hy-dusk ${shake || got.length ? "hy-dusk-on" : ""}`} aria-hidden="true" />
         <div className="hy-tabs hy-tale-tabs">
           {([[true, tale.name, "今日だけ"], [false, "いつもの", ""]] as const).map(([k, name, sub]) => (
             <button
@@ -127,27 +151,36 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
             </button>
           ))}
         </div>
-        <div className="hy-stage" role="status">
+        <div className="hy-stage" role="status" onClick={hurry}>
           {res && t ? (
-            <div className="hy-drawn">
+            <div className={`hy-drawn ${ten ? "hy-drawn-10" : ""}`}>
               {ten && (
                 <ul key={s.draws} className="hy-ten">
                   {got.map((d, k) => (
-                    <li key={k} style={{ animationDelay: `${k * 60}ms` }}>
-                      <button className={`hy-ten-${d.lim ? 5 : luckNo(d.luck)}`} aria-pressed={k === pick} onClick={() => setPick(k)}>
+                    <li key={k} className={`hy-r${rareOf(d)}`}>
+                      <button aria-pressed={seen && k === pick} onClick={() => seen && setPick(k)}>
                         <ItemIcon id={d.id} v={d.v} />
                         <b>{d.lim ? "限定" : d.luck}</b>
                         <small>{d.fresh ? "新しい" : d.refund ? `霊玉${REFUND}` : `${d.lv}段`}</small>
                         <span className="sr-only">{itemOf(d.id).name}</span>
                       </button>
+                      {!seen && <i className="hy-ura" style={{ animationDelay: `${k * FLIP + 200}ms` }} aria-hidden="true" />}
                     </li>
                   ))}
                 </ul>
               )}
-              <div key={`${s.draws}-${pick}`} className={`hy-slip hy-slip-${res.lim ? 5 : luckNo(res.luck)}`}>
-                <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
-                <div>
+              {!ten && (
+                <div key={s.draws} className={`hy-reveal hy-r${rareOf(res)}`}>
+                  <i className="hy-rays" aria-hidden="true" />
                   <ItemIcon id={res.id} v={res.v} />
+                  <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>
+                </div>
+              )}
+              {seen && (
+              <div key={`${s.draws}-${pick}`} className={`hy-slip ${ten ? "" : "hy-slip-1"} hy-r${rareOf(res)}`}>
+                {ten && <p className="hy-brush">{res.lim ? "限定" : res.luck}</p>}
+                <div>
+                  {ten && <ItemIcon id={res.id} v={res.v} />}
                   <h2 className="hy-brush">{t.name}</h2>
                   <p className="hy-slip-new">
                     {isWeapon(res.id) ? `武器　攻撃${weaponAtk(s, res.id)}` : "宝物"}
@@ -167,9 +200,10 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   )
                 )}
               </div>
+              )}
             </div>
           ) : (
-            <>
+            <div className={`hy-yard ${shake ? "hy-yard-on" : ""} ${omen ? `hy-r${omen}` : ""}`}>
               {story && (
                 <button className="hy-enshrined" disabled={shake} onClick={() => open("omikuji&at=lim")}>
                   <ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />
@@ -178,14 +212,15 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   <Eff id={tale.lim} />
                 </button>
               )}
+              {shake && <i className="hy-omen" aria-hidden="true" />}
               <svg className={`hy-box ${shake ? "hy-shake" : ""}`} viewBox="20 -60 160 280" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BOX_ART }} />
-            </>
+            </div>
           )}
         </div>
         <div className="hy-offer">
           <ul className={`hy-odds ${story ? "" : "hy-odds-2"}`}>
             {meters.map(([name, n, all]) => (
-              <li key={name}>
+              <li key={name} className={`hy-r${{ 限定: 5, 大吉以上: 3, 超大吉: 4 }[name]}`}>
                 <span>{name}まで</span>
                 <b>{n === 1 ? "次で必ず" : `あと${n}回`}</b>
                 <i aria-hidden="true">
@@ -213,7 +248,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
         </div>
       </div>
       {at === "lim" && (
-        <Panel title={WEAPONS[tale.lim].name} sub={`${WEAPONS[tale.lim].yomi}　「${tale.name}」の限定`} art={<ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} />} onShut={onClose}>
+        <Panel title={WEAPONS[tale.lim].name} sub={`${WEAPONS[tale.lim].yomi}　「${tale.name}」の限定`} rare={5} art={<div className="hy-fitting"><ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} /></div>} onShut={onClose}>
           <Hero e={gistOf(s, tale.lim)} />
           <p>
             <b>{WEAPONS[tale.lim].power}</b>
@@ -236,7 +271,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
               {tale.ids.map((id) => {
                 const own = ownItem(s, id);
                 return (
-                  <li key={id}>
+                  <li key={id} className={`hy-r${rarity(id)}`}>
                     <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
                     <span>{itemOf(id).name}</span>
                     <i>{itemOf(id).luck}</i>
@@ -256,7 +291,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
         <p className="hy-hint">
           どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />（攻撃+{VARIANTS[1].atk}）、{VARIANTS[2].rate}%で<VBadge v={2} />（攻撃+{VARIANTS[2].atk}）の特別な版になります。
         </p>
-        <section className="hy-tier">
+        <section className="hy-tier hy-r5">
           <h3>
             限定
             <small>物語のおみくじだけ・{LIMIT_RATE}%で出る</small>
@@ -279,7 +314,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
         <Later>
           {() =>
             LUCKS.map((k) => (
-              <section key={k} className="hy-tier">
+              <section key={k} className={`hy-tier hy-r${luckNo(k)}`}>
                 <h3>
                   {k}
                   <small>{LUCK[k]}%で出る</small>
@@ -322,6 +357,9 @@ function Later({ children }: { children: () => React.ReactNode }) {
   }, []);
   return on ? children() : null;
 }
+/** 10連のお札を、次の1枚をめくるまでの間（ミリ秒） */
+const FLIP = 130;
+const rareOf = (d: Drawn) => (d.lim ? 5 : luckNo(d.luck));
 /** 10連の中で、どれを先に見せるか */
 const worth = (d: Drawn) => (d.lim ? 50 : luckNo(d.luck) * 10) + d.v * 2 + (d.fresh ? 1 : 0);
 const luckNo = (l: Luck) => ({ 超大吉: 4, 大吉: 3, 吉: 2, 小吉: 1 })[l];

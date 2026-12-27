@@ -1,13 +1,27 @@
 "use client";
 
 import { memo, useCallback, useRef } from "react";
-import { ONCE_BOOST, TYPE_BOOST, VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
+import { ONCE_BOOST, TYPE_BOOST, VARIANTS, isLimited, itemOf, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { ITEM_ART, STARS, variantArt } from "./art3";
 
 /** 動きを減らす設定か */
 export const calm = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** 運ごとの番号（小吉1・吉2・大吉3・超大吉4・限定5）。色は hyakki.css の .hy-r1〜.hy-r5 */
+export const rarity = (id: ItemId) => (isLimited(id) ? 5 : { 小吉: 1, 吉: 2, 大吉: 3, 超大吉: 4 }[itemOf(id).luck]);
+/** 持っている霊玉 */
+export const Gems = ({ n }: { n: number }) => (
+  <b className="hy-gems" role="img" aria-label={`霊玉 ${n}`}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 1C14 4 21 8 21 14.500A9 8.500 0 0 1 3 14.500C3 8 10 4 12 1Z" fill="#7a4dff" />
+      <path d="M12 6C13 8.500 17.500 11 17.500 15A5.500 5.500 0 0 1 6.500 15C6.500 11 11 8.500 12 6Z" fill="#c9a6ff" />
+      <circle cx="10" cy="13.500" r="1.800" fill="#fff" />
+    </svg>
+    {n}
+  </b>
+);
 
 /** 官位と、次の位までの長さ */
 export function RankBar({ progress }: { progress: ProgressMap }) {

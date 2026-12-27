@@ -23,7 +23,7 @@ import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
 import { Badges, type Badge } from "./Badges";
 import { Cell, Gain, Hero, Pips } from "./Shelf";
-import { calm, ItemIcon, Sheet, VBadge } from "./parts";
+import { calm, Gems, ItemIcon, rarity, Sheet, VBadge } from "./parts";
 
 // ドリルの問題を読み込むので、開いたときだけ
 const Charms = dynamic(() => loadPart(loadCharms), { ssr: false, loading: () => <p className="hy-none">読み込み中</p> });
@@ -70,6 +70,19 @@ function useAdvice(kind: FoeKind, goals: string) {
 
 const times = (a: number, b: number) => (Math.round((a / Math.max(1, b)) * 10) / 10).toFixed(1);
 
+/** 戦う相手の弱点・しかけ・妖術の印 */
+function marksOf(s: ReturnType<typeof useHyakki>["s"], gear: Gear, foe: ReturnType<typeof foeFor>, trick?: YokaiId): Badge[] {
+  const on = isWeakTo(gear, foe.id);
+  const kit = loadout({ ...s, ...gear });
+  const hit = WEAK[foe.id].ids.filter((id) => id === gear.eq || id === gear.eq2);
+  return [
+    // 弱点は、武器の絵で見せる（持っている物を先に、2つまで）
+    ...(on ? hit : [...WEAK[foe.id].ids].sort((a, b) => Number(s.lv[b] > 0) - Number(s.lv[a] > 0))).slice(0, 2).map((id): Badge => ({ icon: { item: id }, name: "弱点", big: on ? `×${WEAK_MUL}` : undefined, text: `${WEAK[foe.id].name}が弱点。${on ? `今の装備で、攻撃が${WEAK_MUL}倍` : `装備すると、攻撃が${WEAK_MUL}倍`}`, tone: on ? "good" : "off" })),
+    ...(trick ? [{ icon: trick, name: TRICK[trick].name, text: TRICK[trick].text, tone: "bad" } as Badge] : []),
+    ...foe.js.map((j): Badge => (readyFor(kit, foe.js, j) ? { icon: j, name: JUTSU[j].name, big: "防ぐ", text: `今の装備で防げる（${JUTSU[j].text}）`, tone: "good" } : { icon: j, name: JUTSU[j].name, text: JUTSU[j].text, tone: "bad" })),
+  ];
+}
+
 /** 弱点と、1戦で与えるダメージの目安。もっと合う装備があれば、その場で変えられる */
 export function GearTip(p: { kind?: FoeKind; /** しかけを見せる、いつもの妖怪 */ trick?: YokaiId }) {
   const { s } = useHyakki();
@@ -88,19 +101,10 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
   useEffect(() => (list && !kind ? warmPower(s, st, dayKey()) : undefined), [list, kind, s, st]);
   const better = !!best && (best.dmg > now.dmg * 1.05 || (!!kind && best.slain > 0 && !now.slain));
   const gear = s.auto && best ? best.gear : s;
-  const on = isWeakTo(gear, foe.id);
-  const kit = loadout({ ...s, ...gear });
   const dmg = s.auto && best ? best.dmg : now.dmg;
-  const hit = WEAK[foe.id].ids.filter((id) => id === gear.eq || id === gear.eq2);
-  const marks: Badge[] = [
-    // 弱点は、武器の絵で見せる（持っている物を先に、2つまで）
-    ...(on ? hit : [...WEAK[foe.id].ids].sort((a, b) => Number(s.lv[b] > 0) - Number(s.lv[a] > 0))).slice(0, 2).map((id): Badge => ({ icon: { item: id }, name: "弱点", big: on ? `×${WEAK_MUL}` : undefined, text: `${WEAK[foe.id].name}が弱点。${on ? `今の装備で、攻撃が${WEAK_MUL}倍` : `装備すると、攻撃が${WEAK_MUL}倍`}`, tone: on ? "good" : "off" })),
-    ...(trick ? [{ icon: trick, name: TRICK[trick].name, text: TRICK[trick].text, tone: "bad" } as Badge] : []),
-    ...foe.js.map((j): Badge => (readyFor(kit, foe.js, j) ? { icon: j, name: JUTSU[j].name, big: "防ぐ", text: `今の装備で防げる（${JUTSU[j].text}）`, tone: "good" } : { icon: j, name: JUTSU[j].name, text: JUTSU[j].text, tone: "bad" })),
-  ];
   return (
     <div className="hy-foenote">
-      <Badges list={marks} up />
+      <Badges list={marksOf(s, gear, foe, trick)} up />
       <span>1戦で約{dmg}</span>
       {s.auto ? (
         <span className="hy-sharp">おまかせ中</span>
@@ -157,24 +161,24 @@ function Four({ gear, s }: { gear: Gear; s: ReturnType<typeof useHyakki>["s"] })
 
 const TABS = [["w", "武器"], ["t", "宝物"], ["f", "護符"], ["s", "組と技"]] as const;
 type Tab = (typeof TABS)[number][0];
-/** 蔵の中の飾る場所（390×330 の絵の中の位置） */
-const PLACES = [["1本目", 94, 66, 122], ["2本目", 296, 66, 122], ["宝物", 72, 232, 74], ["宝物", 318, 232, 74]] as const;
-const stand = (x: number) => `<path d="M${x - 58} 124H${x + 58}V133H${x - 58}ZM${x - 44} 133H${x - 34}V150H${x - 44}ZM${x + 34} 133H${x + 44}V150H${x + 34}Z" fill="#8f1f3c"/><path d="M${x - 58} 124H${x + 58}" stroke="#d9a75c" stroke-width="2"/>`;
-/** 蔵の中：丸窓から月が見え、上に刀掛け、下に棚 */
-const KURA = `<defs><linearGradient id="hy-k-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241040"/><stop offset="1" stop-color="#45204f"/></linearGradient><radialGradient id="hy-k-lamp"><stop offset="0" stop-color="#ffbe6e" stop-opacity=".5"/><stop offset="1" stop-color="#ffbe6e" stop-opacity="0"/></radialGradient></defs>
-<rect width="390" height="330" fill="url(#hy-k-wall)"/>
-<path d="M65 0V330M130 0V330M260 0V330M325 0V330" stroke="#1b0a2b" stroke-width="1.5" opacity=".5"/>
-<circle cx="94" cy="66" r="104" fill="url(#hy-k-lamp)"/><circle cx="296" cy="66" r="104" fill="url(#hy-k-lamp)"/>
-<circle cx="195" cy="60" r="36" fill="#1b0f3d" stroke="#12061f" stroke-width="7"/><circle cx="203" cy="53" r="15" fill="#ffe6c4"/><path d="M195 27V93M162 60H228" stroke="#12061f" stroke-width="3.5"/>
-<path d="M0 0H390V10H0Z" fill="#12061f"/><path d="M186 100H204V330H186Z" fill="#1b0a2b"/>
-${stand(94)}${stand(296)}
-<path d="M0 268H150V277H0ZM240 268H390V277H240Z" fill="#6b3a2a"/><path d="M0 268H150M240 268H390" stroke="#d9a75c" stroke-width="2"/>`;
+/** 仕度の間：丸窓の向こうに戦う相手が見え、手前の刀掛けに1本目を飾る */
+const KURA = `<defs><linearGradient id="hy-k-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f0e3a"/><stop offset="1" stop-color="#4a2154"/></linearGradient><radialGradient id="hy-k-lamp"><stop offset="0" stop-color="#ffbe6e" stop-opacity=".5"/><stop offset="1" stop-color="#ffbe6e" stop-opacity="0"/></radialGradient></defs>
+<rect width="390" height="372" fill="url(#hy-k-wall)"/><path d="M97 0V310M293 0V310" stroke="#12061f" stroke-width="7"/><path d="M48 0V310M342 0V310" stroke="#1b0a2b" stroke-width="1.500" opacity=".5"/>
+<circle cx="195" cy="106" r="150" fill="url(#hy-k-lamp)"/><path d="M0 0H390V10H0Z" fill="#12061f"/>
+<path d="M0 306H390V372H0Z" fill="#5b5a3c"/><path d="M0 306H390V313H0Z" fill="#12061f"/><path d="M130 313L96 372M260 313L294 372" stroke="#2b1238" stroke-width="6"/>
+<circle cx="195" cy="106" r="92" fill="#12061f"/><ellipse cx="195" cy="356" rx="92" ry="10" fill="#1b0a2b" opacity=".5"/><path d="M112 322H278V333H112ZM126 333H140V354H126ZM250 333H264V354H250Z" fill="#8f1f3c"/><path d="M112 322H278" stroke="#d9a75c" stroke-width="2.500"/>`;
 
 /** 武器蔵：今の装備を飾った蔵と、その下の棚。押すと、性能が下から出てくる */
 export default function Arms({ at, open, onClose }: { at: string; open: (v: string) => void; onClose: () => void }) {
   const [kind, setKind] = useState<FoeKind>("");
   const [tab, setTab] = useState<Tab>("w");
   const shelf = useRef<HTMLDivElement>(null);
+  // 棚は画面の下にあるので、上の部屋を出したあとに作る。窓の中の絵と印も、一瞬あとに足す（いっしょに作ると、開くのが遅れる）
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setBelow(true)), 60);
+    return () => clearTimeout(t);
+  }, []);
   // 「おすすめ」の残り2つは、落ち着いてから計算する（鍛えた・替えた直後の操作と取り合わないように）
   const [rest, setRest] = useState(false);
   const { s, foe, st, now, list } = useAdvice(kind, rest || at === "best" ? "max,safe,gem" : "max");
@@ -200,9 +204,19 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   const treasure = TREASURE_IDS.find((id) => id === at && s.tr[id] > 0);
   const charm = charmOf(s.fu);
   const ctx = { s, foe, st, now };
+  const seats: [string, Tab, ItemId | ""][] = [["1本目", "w", s.eq], ["2本目", "w", s.eq2], ["宝物", "t", s.tq], ["宝物", "t", s.tq2]];
+  // 武器を替えて札を閉じたら、飾った武器が窓の外の相手に飛びかかる
+  const [swing, setSwing] = useState(0);
+  const arms = `${s.eq},${s.eq2}`;
+  const last = useRef(arms);
+  useEffect(() => {
+    if (at || last.current === arms) return;
+    last.current = arms;
+    setSwing((k) => k + 1);
+  }, [at, arms]);
   return (
     <>
-      <Sheet title="武器蔵" right={<b>霊玉 {gems}</b>} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-"))}>
+      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-"))}>
         <div className="hy-foes" role="group" aria-label="戦う相手">
           {kinds.map((k) => {
             const f = foeFor(s, k, today, st);
@@ -215,56 +229,63 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
           })}
         </div>
         <div className="hy-kura">
-          <svg viewBox="0 0 390 330" aria-hidden="true" dangerouslySetInnerHTML={{ __html: KURA }} />
-          {PLACES.map(([label, x, y, w], k) => {
-            const id = [s.eq, s.eq2, s.tq, s.tq2][k];
+          <svg viewBox="0 0 390 372" aria-hidden="true" dangerouslySetInnerHTML={{ __html: KURA }} />
+          <div className={`hy-window ${swing ? `hy-hit${swing % 2}` : ""}`}>
+            {below && <Portrait yokai={foe.id} />}
+          </div>
+          <button className={`hy-main hy-r${rarity(s.eq)} ${swing ? `hy-lunge${swing % 2}` : ""}`} aria-label={`1本目　${nameOf(s.eq)}`} onClick={() => pick(s.eq)}>
+            <ItemIcon id={s.eq} v={vrOf(s, s.eq)} up={awake(s, s.eq)} />
+          </button>
+          {seats.map(([label, t, id], k) => {
             const e = id ? gistOf(s, id) : null;
             return (
-              <button key={k} className={`hy-place ${k < 2 ? "" : "hy-place-t"}`} style={{ left: `${(x / 390) * 100}%`, top: `${((y - w / 2) / 330) * 100}%` }} onClick={() => (id ? pick(id) : go(k < 2 ? "w" : "t"))}>
-                <span style={{ width: `${(w / 390) * 100}cqw`, height: `${(w / 390) * 100}cqw` }}>{id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) && awake(s, id)} /> : <i aria-hidden="true">＋</i>}</span>
-                <b className="hy-brush">{id ? nameOf(id) : `${label}を選ぶ`}</b>
-                {e && (
-                  <small>
-                    {e.when} <em>{e.v}</em>
-                  </small>
-                )}
+              <button key={k} className={`hy-seat ${id ? `hy-r${rarity(id)}` : "hy-seat-no"}`} style={{ gridArea: `${(k % 2) + 1} / ${k < 2 ? 1 : 3}` }} onClick={() => (id ? pick(id) : go(t))}>
+                <span>
+                  {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) && awake(s, id)} /> : <i aria-hidden="true">＋</i>}
+                  {e && <em>{e.v}</em>}
+                </span>
+                <b>{id ? nameOf(id) : `${label}を選ぶ`}</b>
               </button>
             );
           })}
-          <button className="hy-place hy-place-f" onClick={() => (charm ? pick(`fu-${charm.id}`) : go("f"))}>
-            {charm ? <CharmIcon c={charm} /> : <i aria-hidden="true" />}
-            <small>{charm ? <em>{charm.v}</em> : "護符"}</small>
+          <button className={`hy-seat ${charm ? "hy-r2" : "hy-seat-no"}`} style={{ gridArea: "3 / 1" }} onClick={() => (charm ? pick(`fu-${charm.id}`) : go("f"))}>
+            <span>
+              {charm ? <CharmIcon c={charm} /> : <i aria-hidden="true">＋</i>}
+              {charm && <em>{charm.v}</em>}
+            </span>
+            <b>{charm ? `「${charm.name}」の護符` : "護符を選ぶ"}</b>
+          </button>
+          <button className={`hy-seat ${sets ? "hy-r3" : "hy-seat-no"}`} style={{ gridArea: "3 / 3" }} onClick={() => go("s")}>
+            <span>
+              <strong>{sets}</strong>
+              <em>/{SETS.length}</em>
+            </span>
+            <b>そろえた組</b>
           </button>
         </div>
         <div className="hy-power">
           <p>
             <span>
-              {foe.name}　体力{foe.hp}
+              <b>{foe.name}</b>　体力{foe.hp}
             </span>
-            <b className="hy-sharp">{WEAK[foe.id].ids.some((id) => id === s.eq || id === s.eq2) ? `弱点を突いて${WEAK_MUL}倍` : `弱点は${WEAK[foe.id].name}`}</b>
+            {!foe.kind && now.slain > 0 && (
+              <span className="hy-fudas" aria-hidden="true">
+                {Array.from({ length: Math.min(8, now.slain) }, (_, k) => (
+                  <i key={k} />
+                ))}
+              </span>
+            )}
           </p>
           <div className="hy-hp" aria-hidden="true">
-            <i style={{ width: `${Math.min(100, (now.dmg / Math.max(1, foe.hp)) * 100)}%` }} />
+            <i style={{ transform: `scaleX(${Math.min(1, now.dmg / Math.max(1, foe.hp))})` }} />
           </div>
           <p>
             <span>
-              1戦で約<strong>{now.dmg}</strong>
+              1戦で約<strong key={now.dmg} className="hy-up">{now.dmg}</strong>
             </span>
             <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : now.slain ? "倒しきれそう" : foe.kind === "raid" ? "傷は1週間残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
           </p>
-          {foe.js.length > 0 && (
-            <p className="hy-foils">
-              {foe.js.map((j) => {
-                const ok = readyFor(kit, foe.js, j);
-                return (
-                  <span key={j} className={ok ? "hy-ready" : ""}>
-                    {JUTSU[j].name}
-                    {ok && <small>防げる</small>}
-                  </span>
-                );
-              })}
-            </p>
-          )}
+          <div className="hy-marks">{below && <Badges list={marksOf(s, s, foe, kind ? undefined : (foe.id as YokaiId))} />}</div>
           {kit.met && kit.duo && (
             <p>
               <b className="hy-sharp">
@@ -273,9 +294,9 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             </p>
           )}
           <div className="hy-two">
-            <button disabled={!list} onClick={() => pick("best")}>
+            <button className={better > 0 ? "hy-better" : ""} disabled={!list} onClick={() => pick("best")}>
               おすすめ
-              {better > 0 && <small className="hy-sharp">▲ {better}%</small>}
+              {better > 0 && <small>▲ {better >= 100 ? `${(better / 100 + 1).toFixed(1)}倍` : `${better}%`}</small>}
             </button>
             <button onClick={() => pick("look")}>1枚ごとのダメージ</button>
           </div>
@@ -293,9 +314,9 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             </button>
           ))}
         </div>
-        {tab === "w" && <Weapons key={kind} {...ctx} onPick={pick} />}
-        {tab === "t" && <Treasures key={kind} {...ctx} onPick={pick} />}
-        {tab === "f" && <Charms key={kind} {...ctx} onPick={pick} />}
+        {below && tab === "w" && <Weapons key={kind} {...ctx} onPick={pick} />}
+        {below && tab === "t" && <Treasures key={kind} {...ctx} onPick={pick} />}
+        {below && tab === "f" && <Charms key={kind} {...ctx} onPick={pick} />}
         {tab === "s" && <Sets s={s} />}
       </Sheet>
       {weapon && <WeaponCard key={weapon} id={weapon} gems={gems} {...ctx} onShut={onClose} />}
@@ -447,7 +468,7 @@ const Weapons = memo(function Weapons({ now, s, foe, st, onPick }: Ctx & { onPic
       <p className="hy-src">{only === "weak" ? `${foe.name}に攻撃${WEAK_MUL}倍` : only ? STYLES[only].text : "▲▼は、今の装備と替えたときの1戦のダメージの増減"}</p>
       <ul className="hy-shelf" style={n > FIRST ? undefined : { minHeight: tall(show.length + (only ? 0 : yet.length)) }}>
         {show.slice(0, n).map((id) => (
-          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />} name={WEAPONS[id].name} e={gistOf(s, id)} tag={s.eq === id ? "1本目" : s.eq2 === id ? "2本目" : ""} weak={good(id)} foil={foils(foe, id)} gain={!onNow(id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
+          <Cell key={id} rare={rarity(id)} luck={luckName(id)} lv={lvOf(s, id)} icon={<ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />} name={WEAPONS[id].name} e={gistOf(s, id)} tag={s.eq === id ? "1本目" : s.eq2 === id ? "2本目" : ""} weak={good(id)} foil={foils(foe, id)} gain={!onNow(id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
         {!only &&
           n > FIRST &&
@@ -472,6 +493,8 @@ const Weapons = memo(function Weapons({ now, s, foe, st, onPick }: Ctx & { onPic
 function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId; gems: number; onShut: () => void }) {
   const { equip, second, forge, awaken } = useHyakki();
   const [done, setDone] = useState(0);
+  const [worn, setWorn] = useState(0);
+  const swing = () => setWorn((k) => k + 1);
   const w = WEAPONS[id];
   const [lv, up, cost, atk, bent] = [lvOf(s, id), awake(s, id), upCost(s.lv[id]), weaponAtk(s, id), bentOf(id)];
   const o = ougiOf(id, up);
@@ -489,7 +512,20 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
           <VBadge v={vrOf(s, id)} />
         </>
       }
-      art={<ItemIcon id={id} v={vrOf(s, id)} up={up} />}
+      rare={rarity(id)}
+      art={
+        <div className="hy-fitting">
+          <span className={worn ? `hy-swing${worn % 2}` : ""}>
+            <ItemIcon id={id} v={vrOf(s, id)} up={up} />
+          </span>
+          {done > 0 && (
+            <span key={done} className="hy-forged" aria-hidden="true">
+              <i />
+              <b>攻撃{atk}</b>
+            </span>
+          )}
+        </div>
+      }
       onShut={onShut}
     >
       <Hero e={gistOf(s, id)} />
@@ -539,11 +575,11 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
       </dl>
       <Dwell id={id} s={s} />
       <div className="hy-puts">
-        <button aria-pressed={on} disabled={on} onClick={() => equip(id)}>
+        <button aria-pressed={on} disabled={on} onClick={() => (equip(id), swing())}>
           {on ? "1本目に装備中" : "1本目に装備"}
           {!on && !on2 && <Gain now={now.dmg} then={a1} />}
         </button>
-        <button aria-pressed={on2} disabled={on} onClick={() => second(id)}>
+        <button aria-pressed={on2} disabled={on} onClick={() => (second(id), !on2 && swing())}>
           {on ? "2本目は別の武器" : on2 ? "2本目から外す" : "2本目に装備"}
           {!on && !on2 && <Gain now={now.dmg} then={a2} />}
         </button>
@@ -609,7 +645,7 @@ const Treasures = memo(function Treasures({ now, s, foe, st, onPick }: Ctx & { o
       <p className="hy-src">2つまで身につけられます。▲▼は、今の装備と替えたときの1戦のダメージの増減</p>
       <ul className="hy-shelf" style={n > FIRST ? undefined : { minHeight: tall(ts.length) }}>
         {ts.slice(0, n).map((id) => (
-          <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} />} name={nameOf(id)} e={gistOf(s, id)} tag={worn(s, id) ? "装備中" : ""} foil={foils(foe, id)} gain={!worn(s, id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
+          <Cell key={id} rare={rarity(id)} luck={luckName(id)} lv={trLv(s, id)} icon={<ItemIcon id={id} v={vrOf(s, id)} />} name={nameOf(id)} e={gistOf(s, id)} tag={worn(s, id) ? "装備中" : ""} foil={foils(foe, id)} gain={!worn(s, id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
       </ul>
       {ts.length === 0 && <p className="hy-none">宝物は、おみくじで手に入ります。2つまで身につけられます。</p>}
@@ -632,7 +668,12 @@ function TreasureCard({ id, now, s, foe, st, onShut }: Ctx & { id: TreasureId; o
           <VBadge v={vrOf(s, id)} />
         </>
       }
-      art={<ItemIcon id={id} v={vrOf(s, id)} />}
+      rare={rarity(id)}
+      art={
+        <div className="hy-fitting">
+          <ItemIcon id={id} v={vrOf(s, id)} />
+        </div>
+      }
       onShut={onShut}
     >
       <Hero e={gistOf(s, id)} />

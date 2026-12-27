@@ -58,7 +58,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-big small { margin-left: 10px; font-size: 14px; font-weight: 500; }
 .hy-big:disabled { opacity: .6; }
 /* 次の画面が出る前でも、押したことがすぐわかるように */
-.hy button:active:not(:disabled, .hy-big, .hy-place, .hy-spot, .hy-cell, .hy-judge *, .hy-doors *), .hy-nav > a:active { opacity: .7; }
+.hy button:active:not(:disabled, .hy-big, .hy-seat, .hy-spot, .hy-cell, .hy-judge *, .hy-doors *), .hy-nav > a:active { opacity: .7; }
 .hy-big:active:not(:disabled), .hy-judge button:active { transform: scale(.97); }
 /* とちゅうでやめた戦いがあるとき：「続きから」と「新しく」を横に並べる */
 .hy-go { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
@@ -330,6 +330,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-tier h3 { margin: 18px 0 8px; font-size: 17px; font-weight: 700; }
 .hy-tier h3 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: #cbbfd9; }
 .hy-tier ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 12px 8px; }
+.hy-tier li { padding: 6px 3px 8px; border: 2px solid var(--r); border-radius: 12px; background: linear-gradient(color-mix(in srgb, var(--r) 40%, #1b0a2b), #22102f 60%); } .hy-tier li.hy-locked { border-color: #5a4a70; background: rgb(18 6 31 / .5); }
 .hy-tier li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 12px; line-height: 1.3; text-align: center; }
 .hy-tier :is(svg, .hy-live) { width: 64px; height: 64px; }
 .hy-tier i { font-style: normal; white-space: nowrap; }
@@ -510,12 +511,13 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-pulls .hy-big { display: grid; align-content: center; justify-items: center; line-height: 1.25; } .hy-pulls small { margin: 0; }
 .hy-pull-ten { background: #ffd9a0; color: #2b1238; }
 .hy-ten { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; padding-top: 8px; }
-.hy-ten li { animation: hy-pop .35s both; }
+.hy-ten li { position: relative; }
+/* 10連：裏返しのお札。運の色のふちで、めくる前から期待させる */
+.hy-ura { position: absolute; inset: 0; border: 3px solid var(--r); border-radius: 10px; background: radial-gradient(circle, #e0263f 0 20%, transparent 21%), linear-gradient(#e0263f, #e0263f) 50% 50% / 3px 74% no-repeat, #fffafa; box-shadow: 0 0 14px var(--r); animation: hy-ura .28s ease-in forwards; }
+@keyframes hy-ura { 40% { transform: scale(1.12); } 100% { transform: scaleX(0); } }
 .hy-ten button { display: grid; justify-items: center; width: 100%; padding: 4px 0 6px; border-radius: 10px; background: rgb(255 255 255 / .07); font-size: 13px; line-height: 1.3; }
 .hy-ten :is(svg, .hy-live) { width: 54px; height: 54px; } .hy-ten b { font-weight: 700; } .hy-ten small { font-size: 12px; color: #cbbfd9; }
 .hy-ten button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #fff; }
-.hy-ten-2 b { color: #ff9a6b; } .hy-ten-3 b { color: #ffd34d; }
-.hy-ten button.hy-ten-3 { background: rgb(255 211 77 / .16); } .hy-ten button:is(.hy-ten-4, .hy-ten-5) { background: linear-gradient(140deg, rgb(255 211 77 / .5), rgb(255 93 143 / .5)); }
 .hy-tier li span { text-wrap: balance; }
 
 
@@ -613,6 +615,24 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-choices .hy-wrong-one { background: #d8d0dc; text-decoration: line-through; }
 .hy-take { min-height: 56px; border-radius: 12px; background: #ffd9a0; color: #2b1238; font-size: 18px; font-weight: 700; }
 
+/* 運の色。小吉・吉・大吉・超大吉・限定（parts.tsx の rarity） */
+.hy-r1.hy-r1 { --r: #a99bc4; } .hy-r2.hy-r2 { --r: #ff935a; } .hy-r3.hy-r3 { --r: #ffcb3d; } .hy-r4.hy-r4 { --r: #ff5d8f; } .hy-r5.hy-r5 { --r: #5fe0ff; }
+.hy-gems { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-variant-numeric: tabular-nums; }
+.hy-gems svg { width: 22px; height: 22px; }
+
+/* 武器と宝物の札：運の色の光の中に、大きく飾る。装備すると、ひと振りする */
+.hy-scroll-top.hy-show { grid-template-columns: 160px 1fr 44px; margin-inline: -18px; padding: 10px 18px 0 6px; background: radial-gradient(circle at 92px 105px, color-mix(in srgb, var(--r) 70%, transparent), transparent 190px); }
+.hy-show h2 small { width: fit-content; }
+.hy-fitting { position: relative; display: grid; place-items: center; height: 176px; }
+.hy-fitting .hy-icon { width: 148px; height: 148px; }
+.hy-swing0 { animation: hy-swing0 .5s; } .hy-swing1 { animation: hy-swing1 .5s; }
+@keyframes hy-swing0 { 25% { transform: rotate(-38deg) scale(.95); } 55% { transform: rotate(48deg) scale(1.12); } }
+@keyframes hy-swing1 { 25% { transform: rotate(-38deg) scale(.95); } 55% { transform: rotate(48deg) scale(1.12); } }
+.hy-forged { position: absolute; inset: 0; pointer-events: none; }
+.hy-forged i { position: absolute; left: -10px; top: -2px; width: 180px; height: 180px; border-radius: 50%; background: repeating-conic-gradient(#fff 0 6deg, transparent 6deg 30deg); -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent); opacity: 0; animation: hy-forged .7s; }
+.hy-forged b { position: absolute; left: 164px; top: 14px; color: #ffe08a; font-size: 26px; font-weight: 900; white-space: nowrap; text-shadow: 0 0 8px #2a0b3a, 0 2px 0 #2a0b3a; opacity: 0; animation: hy-dmg .9s; }
+@keyframes hy-forged { 0% { opacity: 1; transform: scale(.2); } 50% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4) rotate(30deg); } }
+
 /* 札の見出しと、いちばん大事な効果 */
 .hy-scroll-top h2 small { display: block; }
 .hy-sheet h2.hy-brush, .hy-scroll-top h2 { min-width: 0; }
@@ -625,7 +645,6 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-hero b { font-size: 36px; line-height: 1.2; color: #ffce3a; font-variant-numeric: tabular-nums; }
 .hy-badges { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 700; }
 .hy-foil.hy-foil { background: #6a3fc0; }
-.hy-power > .hy-foils { justify-content: flex-start; gap: 6px 8px; } .hy-foils > span { padding: 1px 10px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px rgba(217, 184, 255, .5); color: #d9b8ff; font-size: 13px; } .hy-foils > .hy-ready { background: #6a3fc0; box-shadow: none; color: #fff; } .hy-foils small { margin-left: 6px; color: #ffe08a; }
 .hy-badges em { padding: 0 9px; border-radius: 5px; background: #d92b48; font-style: normal; }
 .hy-spec { display: grid; gap: 8px; }
 .hy-spec > div { display: grid; grid-template-columns: 3em 1fr; align-items: baseline; gap: 8px; }
@@ -659,48 +678,64 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-foes svg { width: 46px; height: 46px; border-radius: 50%; opacity: .6; }
 .hy-foes button[aria-pressed="true"] { color: #fff; }
 .hy-foes button[aria-pressed="true"] svg { opacity: 1; box-shadow: 0 0 0 3px #d9a75c; }
-.hy-kura { position: relative; margin-inline: -18px; aspect-ratio: 390 / 330; container-type: inline-size; border-block: 2px solid #d9a75c; }
+.hy-kura { position: relative; display: grid; grid-template: repeat(3, 1fr) / 23cqw 1fr 23cqw; margin-inline: -18px; padding: 10px 6px 4px; aspect-ratio: 390 / 372; container-type: inline-size; border-block: 2px solid #d9a75c; overflow: hidden; }
 .hy-kura > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hy-place { position: absolute; display: grid; justify-items: center; width: 44cqw; transform: translateX(-50%); line-height: 1.3; transition: transform .12s; }
-.hy-place-t { width: 37cqw; }
-.hy-place:active { transform: translateX(-50%) scale(.95); }
-.hy-place > span { display: grid; place-items: center; }
-.hy-place .hy-icon { width: 100%; height: 100%; }
-.hy-place :is(svg.hy-icon, .hy-art) { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5)); }
-.hy-place > span > i { font-style: normal; font-size: 30px; color: #cbbfd9; }
-.hy-place > b { margin-top: 5.5cqw; padding: 0 8px; background: #1b0a2b; font-size: max(15px, 4.4cqw); font-weight: 400; white-space: nowrap; }
-.hy-place-t > b { margin-top: 3cqw; font-size: max(13px, 3.8cqw); }
-.hy-place > small { padding: 0 6px; background: #1b0a2b; font-size: max(11px, 3cqw); line-height: 1.45; text-wrap: balance; }
-.hy-place em { font-style: normal; font-weight: 700; font-size: 1.25em; color: #ffce3a; white-space: nowrap; }
-.hy-place-f { left: 50%; top: 40%; width: 20cqw; min-height: 90px; align-content: start; gap: 3px; }
-.hy-place-f > i { width: 34px; height: 60px; border: 1.5px dashed #a596b5; background: #1b0a2b; }
+/* 丸窓。向こうに、選んだ相手が見える */
+.hy-window { position: absolute; left: 28.500%; top: 5.900%; width: 43%; aspect-ratio: 1; }
+.hy-window svg { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 1cqw #6b3a2a, 0 0 0 1.600cqw #d9a75c; }
+/* 刀掛けに飾った1本目 */
+.hy-main { position: absolute; left: 50%; bottom: 10cqw; width: 42cqw; height: 42cqw; margin-left: -21cqw; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--r) 75%, transparent), transparent); }
+.hy-main .hy-icon { width: 100%; height: 100%; }
+.hy-lunge0 { animation: hy-lunge0 .6s; } .hy-lunge1 { animation: hy-lunge1 .6s; }
+@keyframes hy-lunge0 { 20% { transform: translateY(6%) rotate(-24deg) scale(.94); } 45% { transform: translateY(-72%) rotate(30deg) scale(1.1); } }
+@keyframes hy-lunge1 { 20% { transform: translateY(6%) rotate(-24deg) scale(.94); } 45% { transform: translateY(-72%) rotate(30deg) scale(1.1); } }
+.hy-seat { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.25; transition: transform .12s; }
+.hy-seat:active { transform: scale(.94); }
+.hy-seat > span { position: relative; display: grid; place-items: center; width: 19.500cqw; height: 19.500cqw; border: 2.500px solid var(--r); border-radius: 14px; background: radial-gradient(closest-side, color-mix(in srgb, var(--r) 55%, #1b0a2b), #1b0a2b 130%); box-shadow: 0 3px 0 #0d0418; }
+.hy-seat .hy-icon { width: 17cqw; height: 17cqw; }
+.hy-seat .hy-fu { height: 15cqw; width: auto; }
+.hy-seat em { position: absolute; right: -5px; bottom: -6px; padding: 0 6px; border-radius: 8px; background: #1b0a2b; box-shadow: 0 0 0 1.500px var(--r); color: #ffce3a; font-size: 13px; font-style: normal; font-weight: 900; line-height: 19px; white-space: nowrap; }
+.hy-seat strong { font-size: 30px; line-height: 1; color: #ffce3a; font-variant-numeric: tabular-nums; }
+.hy-seat > b { padding: 0 3px; font-weight: 700; text-shadow: 0 0 4px #12061f, 0 1px 3px #12061f, 0 0 8px #12061f; text-wrap: balance; }
+.hy-seat i { font-style: normal; font-size: 30px; font-weight: 400; color: #d9c8ea; }
+.hy-seat-no { --r: #8d7bb0; } .hy-seat-no > span { border-style: dashed; background: rgb(18 6 31 / .8); }
 .hy-power { display: grid; gap: 6px; padding: 14px 0 6px; font-size: 14px; }
 .hy-power > p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
 .hy-power strong { margin-left: 6px; font-size: 26px; line-height: 1.2; color: #ffce3a; font-variant-numeric: tabular-nums; }
 .hy-power .hy-sharp { color: #ffce3a; }
-.hy-power .hy-hp { height: 10px; background: rgba(0, 0, 0, .45); }
-.hy-power .hy-hp i { display: block; height: 100%; background: linear-gradient(90deg, #d92b48, #ffb46b); transition: width .3s; }
+.hy-power .hy-hp { height: 14px; border-radius: 7px; overflow: hidden; background: rgba(0, 0, 0, .45); box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.hy-power .hy-hp i { display: block; height: 100%; background: linear-gradient(90deg, #d92b48, #ffb46b); transform-origin: 0 50%; transition: transform .4s; }
+.hy-power strong.hy-up { display: inline-block; font-size: 38px; font-weight: 900; }
+.hy-marks { min-height: 50px; }
+.hy-window svg { animation: hy-veil-in .25s; }
+.hy-fudas { display: flex; gap: 3px; }
+.hy-fudas i { width: 12px; height: 20px; border-radius: 2px; background: linear-gradient(#e0263f, #e0263f) 50% 50% / 2px 12px no-repeat, #fffafa; box-shadow: inset 0 0 0 1.500px #ffc2c9; }
+.hy-power .hy-better { border-radius: 10px; background: linear-gradient(#ffe08a, #ffb52e); box-shadow: 0 3px 0 #a8651a; color: #2b1238; }
 .hy-power .hy-two { margin-top: 6px; }
 .hy-tabs.hy-tabs4 { grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 10px; scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px)); }
 .hy-tabs4 button { min-width: 0; padding: 0; font-size: 15px; }
 .hy-tabs4 small { margin-left: 4px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 /* 棚：3つずつ並べ、下に棚板を通す */
-.hy-shelf { display: grid; align-content: start; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px -10px 0; }
-.hy-shelf > li { display: grid; border-bottom: 7px solid #6b3a2a; box-shadow: inset 0 -1.5px #d9a75c; }
-.hy-cell { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 14px 4px 10px; font-size: 12px; line-height: 1.35; text-align: center; transition: transform .12s; }
-button.hy-cell:active { transform: scale(.96); }
-.hy-cell-on { background: linear-gradient(rgba(255, 190, 110, .28), rgba(255, 190, 110, .05)); }
+.hy-shelf { display: grid; align-content: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin: 10px -8px 0; }
+.hy-shelf > li { display: grid; }
+/* 札の色は運の色（--r） */
+.hy-cell { --r: #8d7bb0; position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 8px 4px 9px; border: 2px solid var(--r); border-radius: 14px; background: linear-gradient(color-mix(in srgb, var(--r) 48%, #1b0a2b), #22102f 58%); box-shadow: 0 4px 0 #0d0418; font-size: 12px; line-height: 1.35; text-align: center; transition: transform .12s; }
+button.hy-cell:active { transform: translateY(3px) scale(.98); }
+.hy-cell.hy-cell-on { box-shadow: 0 0 0 3px #fff, 0 4px 0 3px #0d0418; }
 .hy-cell-off { opacity: .6; }
-.hy-cell-top { position: relative; display: grid; place-items: center; width: 100%; min-height: 76px; }
-.hy-cell-top .hy-icon { width: 76px; height: 76px; }
-.hy-cell-top > b { position: absolute; left: 0; top: -8px; padding: 0 6px; border-radius: 4px; background: #ffd9a0; color: #2b1238; font-size: 11px; line-height: 18px; }
-.hy-cell-top > em { position: absolute; right: 0; top: -8px; padding: 0 6px; border-radius: 4px; background: #d92b48; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; }
+.hy-cell-top { position: relative; display: grid; place-items: center; width: 100%; min-height: 80px; }
+.hy-cell-top .hy-icon { width: 80px; height: 80px; }
+.hy-cell-top > b { position: absolute; left: -6px; top: -14px; padding: 0 7px; border-radius: 9px; background: #fff; color: #2b1238; font-size: 11px; line-height: 18px; }
+.hy-cell-top > em { position: absolute; right: -6px; top: -14px; padding: 0 7px; border-radius: 9px; background: #d92b48; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; }
+.hy-cell-luck { display: flex; justify-content: center; gap: 5px; font-size: 11px; font-weight: 700; line-height: 16px; }
+.hy-cell-luck b { padding: 0 6px; border-radius: 8px; background: var(--r); color: #1b0a2b; }
 .hy-cell > .hy-brush { font-size: 17px; line-height: 1.3; }
 .hy-cell-eff { display: grid; align-content: start; justify-items: center; }
 .hy-cell-eff > b { font-size: 22px; line-height: 1.2; color: #ffce3a; font-variant-numeric: tabular-nums; }
 .hy-cell-eff > small { font-size: 12px; text-wrap: balance; }
 .hy-cell-eff > small:first-child { font-weight: 700; }
-.hy-gain { padding: 0 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: 12px; font-style: normal; font-weight: 700; line-height: 20px; color: #cbbfd9; font-variant-numeric: tabular-nums; }
+.hy-gain { padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, .35); font-size: 12px; font-style: normal; font-weight: 700; line-height: 20px; color: #cbbfd9; font-variant-numeric: tabular-nums; }
+.hy-cell .hy-gain-up { background: #1f8f62; color: #fff; }
 .hy-gain-up { color: #6fe0b0; } .hy-gain-down { color: #ff9aa8; }
 
 /* おみくじ：夜の社 */
@@ -711,7 +746,6 @@ button.hy-cell:active { transform: scale(.96); }
 .hy-tabs.hy-tale-tabs { flex: none; grid-template-columns: 1.5fr 1fr; width: calc(100% - 36px); max-width: 524px; margin: 0 auto; background: rgba(27, 10, 43, .82); }
 .hy-tale-tabs small { margin-left: 8px; font-size: 12px; }
 .hy-stage { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 10px 18px; overflow-y: auto; }
-.hy-stage > .hy-box { flex: none; width: auto; height: min(262px, 100%); aspect-ratio: 160 / 280; }
 .hy-enshrined { flex: 0 1 190px; align-self: center; display: grid; justify-items: center; line-height: 1.4; animation: hy-float 3.6s ease-in-out infinite alternate; }
 @keyframes hy-float { to { transform: translateY(-8px); } }
 .hy-enshrined > .hy-icon { width: min(150px, 24vh); height: min(150px, 24vh); }
@@ -727,16 +761,17 @@ button.hy-cell:active { transform: scale(.96); }
 .hy-odds-2 { grid-template-columns: 1fr 1fr; }
 .hy-odds b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
 .hy-odds span { color: #cbbfd9; }
-.hy-odds i { display: block; height: 5px; background: rgba(255, 255, 255, .18); } .hy-odds i > i { background: #ffd27d; }
+.hy-odds i { display: block; height: 9px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, .18); } .hy-odds i > i { background: var(--r); }
 .hy-offer .hy-link { display: block; width: 100%; min-height: 44px; font-size: 14px; }
+.hy-drawn.hy-drawn-10 { margin: 0 auto auto; }
 .hy-drawn { display: grid; gap: 10px; width: 100%; max-width: 420px; margin: auto; }
 /* 引いたくじ：白い紙に、朱で運を書く */
 .hy-slip { display: grid; grid-template-columns: 58px 1fr; gap: 6px 14px; padding: 12px 14px 14px 0; border-top: 6px solid #c9304a; background: #fffafa; color: #1b1226; font-size: 14px; line-height: 1.5; box-shadow: 0 10px 26px rgba(13, 4, 24, .5); transform-origin: 50% 0; animation: hy-unroll .45s cubic-bezier(.2, .8, .3, 1); }
 @keyframes hy-unroll { from { transform: scaleY(.1); opacity: .4; } }
 .hy-slip > * { grid-column: 2; }
 .hy-slip > .hy-brush { grid-column: 1; grid-row: 1 / 5; justify-self: center; align-self: start; writing-mode: vertical-rl; padding-left: 8px; font-size: 44px; line-height: 1.1; letter-spacing: 0; color: #5d4b6b; }
-.hy-slip-2 > .hy-brush { color: #b3461c; } .hy-slip-3 > .hy-brush { color: #c9304a; } .hy-slip:is(.hy-slip-4, .hy-slip-5) > .hy-brush { color: #a8201f; font-size: 50px; }
-.hy-slip:is(.hy-slip-4, .hy-slip-5) { background: linear-gradient(160deg, #fff3cf, #ffd98a); }
+.hy-slip.hy-r2 > .hy-brush { color: #b3461c; } .hy-slip.hy-r3 > .hy-brush { color: #c9304a; } .hy-slip:is(.hy-r4, .hy-r5) > .hy-brush { color: #a8201f; font-size: 50px; }
+.hy-slip:is(.hy-r4, .hy-r5) { background: linear-gradient(160deg, #fff3cf, #ffd98a); }
 .hy-slip > div { display: grid; grid-template-columns: 84px 1fr; align-items: center; column-gap: 10px; }
 .hy-slip .hy-icon { grid-row: 1 / 3; width: 84px; height: 84px; }
 .hy-slip h2 { align-self: end; font-size: 25px; line-height: 1.25; }
@@ -744,7 +779,28 @@ button.hy-cell:active { transform: scale(.96); }
 .hy-slip .hy-hero { padding: 4px 8px; background: #2b1238; color: #fff; font-size: 14px; } .hy-slip .hy-hero b { font-size: 28px; }
 .hy-slip-note { color: #5d4b6b; font-size: 13px; }
 .hy-slip .hy-line { margin: 0; background: #2b1238; color: #fff; }
-.hy-stage .hy-ten { padding: 0; } .hy-stage .hy-ten button { background: rgba(27, 10, 43, .86); }
-.hy-stage .hy-ten button.hy-ten-3 { background: #6a4a2a; } .hy-stage .hy-ten button:is(.hy-ten-4, .hy-ten-5) { background: linear-gradient(140deg, #b98524, #b8406a); }
-@media (max-height: 700px) { .hy-stage .hy-ten :is(svg, .hy-live) { width: 40px; height: 40px; } .hy-slip .hy-icon { width: 64px; height: 64px; } .hy-slip > div { grid-template-columns: 64px 1fr; } }
-@media (prefers-reduced-motion: reduce) { .hy-enshrined, .hy-slip { animation: none; } }
+.hy-stage .hy-ten { padding: 0; }
+.hy-stage .hy-ten button { border: 2px solid var(--r); background: linear-gradient(color-mix(in srgb, var(--r) 55%, #1b0a2b), #22102f 70%); }
+.hy-ten button > b { padding: 0 6px; border-radius: 8px; background: var(--r); color: #1b0a2b; font-size: 11px; line-height: 16px; }
+/* 1回引いたとき：光の中から、大きく出てくる */
+.hy-reveal { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; height: min(230px, 27vh); }
+.hy-reveal > .hy-icon { grid-column: 2; width: min(190px, 24vh); height: min(190px, 24vh); animation: hy-born .5s cubic-bezier(.2, .8, .3, 1.35); }
+.hy-reveal > p { grid-column: 3; justify-self: start; writing-mode: vertical-rl; font-size: 52px; line-height: 1.1; color: #fff; text-shadow: 0 0 14px var(--r), 0 0 6px var(--r), 0 2px 3px #1b0a2b; animation: hy-stamp .35s .25s backwards; }
+.hy-rays { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: repeating-conic-gradient(var(--r) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(closest-side, #000, transparent); mask: radial-gradient(closest-side, #000, transparent); opacity: .75; animation: hy-rays 24s linear infinite; }
+.hy-r1 > .hy-rays { opacity: .3; animation: none; }
+@keyframes hy-rays { to { transform: rotate(360deg); } }
+@keyframes hy-born { from { opacity: 0; transform: scale(.1) rotate(-60deg); } }
+@keyframes hy-stamp { from { opacity: 0; transform: scale(2.4); } }
+.hy-slip.hy-slip-1 { grid-template-columns: 1fr; padding-left: 14px; } .hy-slip-1.hy-slip-1 > * { grid-column: 1; } .hy-slip-1.hy-slip-1 > div { grid-template-columns: 1fr; text-align: center; }
+/* 振る前：正面の月に今日の限定、手前に箱 */
+.hy-yard { position: relative; align-self: stretch; flex: 1; max-width: 420px; }
+.hy-yard > .hy-enshrined { position: absolute; left: 50%; top: 0; z-index: 1; width: 220px; margin-left: -110px; transition: opacity .3s; }
+.hy-yard-on > .hy-enshrined { opacity: .25; }
+.hy-yard > .hy-box { position: absolute; inset: auto 0 0; width: auto; height: min(270px, 52%); aspect-ratio: 160 / 280; margin: 0 auto; }
+.hy-omen { position: absolute; inset: auto 0 14%; margin: 0 auto; width: min(154px, 40%); height: 110%; transform-origin: 50% 100%; background: linear-gradient(to top, transparent, var(--r) 14%, transparent); -webkit-mask: linear-gradient(90deg, transparent, #000 35% 65%, transparent); mask: linear-gradient(90deg, transparent, #000 35% 65%, transparent); opacity: 0; animation: hy-omen .75s .7s forwards; }
+@keyframes hy-omen { 0% { opacity: 0; transform: scale(.2, .1); } 60% { opacity: .9; transform: scale(.7, 1); } 100% { opacity: 1; transform: scale(2.2, 1.1); } }
+.hy-yashiro > .hy-dusk { position: absolute; inset: 0; background: #12061f; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.hy-yashiro > .hy-dusk-on { opacity: .72; }
+@media (max-height: 700px) { .hy-reveal { height: 118px; } .hy-reveal > .hy-icon { width: 124px; height: 124px; } .hy-reveal > p { font-size: 40px; } .hy-drawn { gap: 4px; } .hy-slip-1 { font-size: 13px; }
+ .hy-stage .hy-ten :is(svg, .hy-live) { width: 40px; height: 40px; } .hy-slip .hy-icon { width: 64px; height: 64px; } .hy-slip > div { grid-template-columns: 64px 1fr; } }
+@media (prefers-reduced-motion: reduce) { .hy-enshrined, .hy-slip, .hy-rays, .hy-reveal > * { animation: none; } }
