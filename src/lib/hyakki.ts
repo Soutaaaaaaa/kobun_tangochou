@@ -7,11 +7,11 @@ import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
-import { isKnown, type ProgressMap, type WordProgress } from "./progress";
+import { daysSince, isKnown, type ProgressMap, type WordProgress } from "./progress";
 import { dueWords, type RecallMap } from "./recall";
 import { reviewPool } from "./review";
 import { addDays, dayKey, parseDayKey } from "./streak";
-import { weightedByProgress } from "./weight";
+import { agedByProgress } from "./weight";
 import { headwords, shuffle, splitMean, type BookId, type Word } from "./words";
 
 export * from "./hyakki-data";
@@ -711,31 +711,36 @@ export function recallIn(book: BookId, rel: boolean, progress: ProgressMap, reca
   return recall ? dueWords(reviewPool(book, book === "kobun315" && rel, progress), recall, today).filter((w) => (typed ? typable(w) : w.means.length > 0)) : [];
 }
 /**
- * 1戦の語（ふつうは10語、強敵は15語）。苦手3割・番号順でまだの語5割・しばらく見ていない覚えた語2割 を目安に、足りない分はまだの語から先に補う。
- * 苦手の中に怨霊がいれば、2語まで先に出す（souls＝今日まだ正解していない怨霊）。覚えた語は、忘れかけの語（due）から先に出し、宿した語（hosts＝今日まだ出ていないもの）があれば1語まぜる。typed は、意味をタイプできる語だけにする
+ * 1戦の語（ふつうは10語、強敵は15語）。苦手3割・番号順でまだの語3割・覚えた語2割 を目安に、残りは3日以上見ていない語、まだの語の順に補う。
+ * 苦手も覚えた語も、最後に学習した日が昔の語ほど、ずっと出やすい（`agedWeight`）。
+ * 苦手の中に怨霊がいれば、2語まで先に出す（souls＝今日まだ正解していない怨霊）。宿した語（hosts＝今日まだ出ていないもの）があれば1語まぜる。due は「忘れかけ」で戦うときの語。typed は、意味をタイプできる語だけにする
  */
 export function pickHand(book: BookId, progress: ProgressMap, { kind = "", size = HAND, typed = false, souls = [], due = [], hosts = [] }: { kind?: HandKind; size?: number; typed?: boolean; souls?: Word[]; due?: Word[]; hosts?: Word[] } = {}): Word[] {
   const ok = (w: Word) => (kind === "ex" ? hasEx(w) : typed ? typable(w) : w.means.length > 0);
-  const gs = shuffle(souls.filter(ok));
+  const gs = agedByProgress(souls.filter(ok), progress);
   if (kind === "ghost") return gs.slice(0, size);
   if (kind === "recall") return shuffle(due.slice(0, size));
   const all = headwords(book).filter(ok);
-  const weak = weightedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
+  const weak = agedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
   if (kind === "weak") return weak.slice(0, size);
   const top = gs.slice(0, 2);
   const rest = weak.filter((w) => !top.includes(w));
   const fresh = all.filter((w) => !isKnown(progress.get(w.n)) && !progress.get(w.n)?.is_weak);
-  const old = new Set(due);
-  const learned = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !top.includes(w)), progress);
+  const learned = agedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !top.includes(w)), progress);
   const host = learned.find((w) => hosts.includes(w));
   const others = learned.filter((w) => w !== host);
-  const known = [...(host ? [host] : []), ...others.filter((w) => old.has(w)), ...others.filter((w) => !old.has(w))];
+  const known = [...(host ? [host] : []), ...others];
   const a = Math.round(size * 0.3) - top.length;
-  const b = Math.round(size * 0.5);
-  const c = size - a - b - top.length;
-  const out = [...top, ...rest.slice(0, a), ...fresh.slice(0, b), ...known.slice(0, c)];
-  for (const w of [...fresh.slice(b), ...rest.slice(a), ...known.slice(c)]) {
+  const b = Math.round(size * 0.3);
+  const c = Math.round(size * 0.2);
+  const gone = (w: Word) => daysSince(progress.get(w.n)?.last_studied_at) ?? 0;
+  // 今日もう出た語は、ほかに語がないときだけ出す
+  const out = [...top, ...rest.filter((w) => gone(w) >= 1).slice(0, a), ...fresh.slice(0, b), ...known.filter((w) => w === host || gone(w) >= 1).slice(0, c)];
+  const left = agedByProgress([...rest, ...known], progress);
+  const long = left.filter((w) => gone(w) >= 3);
+  for (const w of [...long, ...fresh, ...left]) {
     if (out.length >= size) break;
+    if (out.includes(w)) continue;
     out.push(w);
   }
   return shuffle(out);

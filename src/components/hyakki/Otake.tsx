@@ -10,7 +10,7 @@ import { distractors } from "@/lib/distractors";
 import { isKnown, isWeak, type ProgressMap } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
-import { weightedByProgress } from "@/lib/weight";
+import { agedByProgress } from "@/lib/weight";
 import { headwords, shuffle, type BookId, type Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { useWarmAuto } from "./Arms";
@@ -31,7 +31,7 @@ type Q = { sword: number; w: Word; head: string; font: boolean; opts: string[]; 
 /** 出す語：もう答えたことのある語（まちがえた語が出やすい）から。足りない分だけ、はじめての語 */
 function handFor(book: BookId, progress: ProgressMap): Word[] {
   const all = headwords(book).filter((w) => w.means.length > 0);
-  const seen = weightedByProgress(all.filter((w) => progress.has(w.n)), progress).slice(0, TURNS + 5);
+  const seen = agedByProgress(all.filter((w) => progress.has(w.n)), progress).slice(0, TURNS + 5);
   return [...shuffle(seen), ...shuffle(all.filter((w) => !progress.has(w.n))).slice(0, Math.max(0, TURNS + 5 - seen.length))];
 }
 /** 剣ごとの問い。作れない語なら null */

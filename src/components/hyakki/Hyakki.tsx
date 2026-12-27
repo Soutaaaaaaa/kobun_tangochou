@@ -609,7 +609,7 @@ function RangePick({ onClose }: { onClose: () => void }) {
           );
         })}
       </ul>
-      <p className="hy-hint">1戦の10語は、苦手な語・まだの語・しばらく見ていない語から選びます。</p>
+      <p className="hy-hint">1戦の10語は、苦手な語・まだの語・しばらく見ていない語から選びます。最後に学習した日が昔の語ほど出やすくなります。</p>
     </Sheet>
   );
 }

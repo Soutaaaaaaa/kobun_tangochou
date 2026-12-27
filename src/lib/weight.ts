@@ -18,10 +18,18 @@ export function difficultyWeight(p: WordProgress | undefined, now = Date.now()):
 /** 重み付きシャッフル（重い語ほど前に来やすい）。Efraimidis–Spirakis 法 */
 export function weightedShuffle<T>(items: readonly T[], weight: (x: T) => number): T[] {
   return items
-    .map((x) => ({ x, k: Math.pow(Math.random(), 1 / Math.max(weight(x), 1e-6)) }))
+    .map((x) => ({ x, k: Math.log(1 - Math.random()) / Math.max(weight(x), 1e-6) }))
     .sort((a, b) => b.k - a.k)
     .map((e) => e.x);
 }
 
 export const weightedByProgress = <T extends { n: number }>(items: readonly T[], progress: ProgressMap, now = Date.now()) =>
   weightedShuffle(items, (w) => difficultyWeight(progress.get(w.n), now));
+
+/**
+ * 討伐の出やすさ：最後に学習した日が昔の語ほど、ずっと出やすくする（日数+1 の3乗。60日で頭打ち）。
+ * 今日の語を1とすると、3日前は64、1週間前は約500、3週間前は約1万。まちがえやすさの重みは、同じころの語どうしの差にだけ効く
+ */
+export const agedWeight = (p: WordProgress | undefined, now = Date.now()) => difficultyWeight(p, now) * (1 + Math.min(daysSince(p?.last_studied_at, now) ?? 30, 60)) ** 3;
+export const agedByProgress = <T extends { n: number }>(items: readonly T[], progress: ProgressMap, now = Date.now()) =>
+  weightedShuffle(items, (w) => agedWeight(progress.get(w.n), now));

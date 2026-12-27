@@ -7,7 +7,7 @@ import { judgeAnswer } from "./answer-match";
 import { distractors } from "./distractors";
 import { isKnown, type ProgressMap } from "./progress";
 import { dayKey, parseDayKey } from "./streak";
-import { weightedByProgress } from "./weight";
+import { agedByProgress } from "./weight";
 import { BYNUM, headwords, shuffle, type BookId, type Word } from "./words";
 
 /** いろいろな挑戦（肝試し・五つの難題・土佐日記の旅・妖怪の巣・敵討ち・意味総取り）の決まりと計算 */
@@ -221,8 +221,8 @@ export const SOUDORI = { hand: 5, clean: 150, any: 60 };
 /** 意味が3つ以上ある語を5つ（苦手2・まだ2・覚えた1が目安） */
 export function soudoriHand(book: BookId, progress: ProgressMap): Word[] {
   const all = headwords(book).filter((w) => typable(w) && w.means.length >= 3);
-  const weak = weightedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
-  const known = weightedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !weak.includes(w)), progress);
+  const weak = agedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
+  const known = agedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !weak.includes(w)), progress);
   const fresh = shuffle(all.filter((w) => !weak.includes(w) && !known.includes(w)));
   const first = [...weak.slice(0, 2), ...fresh.slice(0, 2), ...known.slice(0, 1)];
   return shuffle([...first, ...[...weak, ...known, ...fresh].filter((w) => !first.includes(w))].slice(0, SOUDORI.hand));
