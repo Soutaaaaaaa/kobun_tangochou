@@ -822,14 +822,17 @@ function askScore(piece: string, mean: string, q: Said, pair: boolean): number {
 /* ---------- 同じ言葉の意味 ---------- */
 /** [尊・本][謙・補] のように、本動詞か補助動詞かの印が付いた意味 */
 const VERB_TAG = /^\[[^\]]*[本補]\]/;
+/** 補助動詞の意味か */
+const isAid = (m: string) => /^\[[^\]]*・補\]/.test(m);
 /** 補助動詞の「〜て」は付いていてもいなくても同じ言葉とみる（いらっしゃる・〜ていらっしゃる） */
 const plain = (a: string) => a.replace(/^て(?=.{3})/, "");
 /**
  * 意味 a を言い当てた答えが、b も同じ言葉で言い当てているか
- * （本動詞と補助動詞の「申し上げる」など。打つ言葉では区別できないので、1回でまとめて正解にする）
+ * （「あり」の尊敬語と「行く」の尊敬語の「いらっしゃる」など。打つ言葉では区別できないので、1回でまとめて正解にする）。
+ * 本動詞と補助動詞は別の意味なので、まとめない
  */
 function sameWord(input: string, a: string, b: string): boolean {
-  if (!VERB_TAG.test(a) || !VERB_TAG.test(b)) return false;
+  if (!VERB_TAG.test(a) || !VERB_TAG.test(b) || isAid(a) !== isAid(b)) return false;
   const la = literalAlternatives(a);
   const lb = new Set(literalAlternatives(b).map(plain));
   const hit = la.filter((x) => Math.max(similarity(input, x), ...readingsOf(x).map((r) => similarity(input, r))) >= 0.9);
@@ -885,9 +888,24 @@ const ONLY: Record<string, Record<string, string>> = {
   "早く|いつの間にか": { 早く: "早く〜したい" },
 };
 
+/** 「いらっしゃる」「おいでになる」（打ち間違いの「いらしゃる」も） */
+const IRASSHARU = /いらっ?しゃ|いらして|おいで/;
+/** 答えの頭が「〜て」「して」か「〜」で、補助動詞のほうを答えているとわかるもの */
+const AS_AID = /^[おご御]?[\s（(]*[〜~～…○〇]|^[\s（(]*し?[てで][）)]?(い|お)/;
+/**
+ * 本動詞と補助動詞の両方がある語で、その意味のほうの形で答えているか。
+ * 「いらっしゃる」は本動詞、「〜ていらっしゃる」は補助動詞。「〜申し上げる」のように「〜」しかちがわないものは、
+ * 「〜」を付ければ補助動詞、付けなければ先に本動詞、もう一度打てば補助動詞とする
+ */
+function aidFor(input: string, mean: string, means: string[]): boolean {
+  if (!VERB_TAG.test(mean)) return true;
+  if (!isAid(mean)) return !(AS_AID.test(input) && means.some(isAid));
+  return !IRASSHARU.test(input) || AS_AID.test(input) || /[てで](いら|おいで)/.test(normalize(input));
+}
+
 /** 惜しい答えの種類（judgeAnswer の half）と、そのとき画面に出す文 */
-export type Half = "" | "反語" | "敬語";
-export const HALF_NOTE: Record<Exclude<Half, "">, string> = { 反語: "反語なら「〜ない」まで答える", 敬語: "敬語の形で答える" };
+export type Half = "" | "反語" | "敬語" | "補助";
+export const HALF_NOTE: Record<Exclude<Half, "">, string> = { 反語: "反語なら「〜ない」まで答える", 敬語: "敬語の形で答える", 補助: "「〜て」まで付けて答える" };
 
 /**
  * 答えを判定する。answered: もう答えた意味の番号（よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
@@ -898,6 +916,7 @@ export const HALF_NOTE: Record<Exclude<Half, "">, string> = { 反語: "反語な
  * - half: 惜しい答え（まちがいには数えない）。画面では HALF_NOTE の文を出す
  *   - 反語：反語の意味と疑問の言葉は合っているが、打ち消し（〜ない）まで答えていない
  *   - 敬語：敬語の意味に、敬語でない形で答えた（お仕えする に「仕える」）
+ *   - 補助：補助動詞の意味に、本動詞の形で答えた（〜ていらっしゃる に「いらっしゃる」）
  *
  * 疑問と反語の両方がある語では、「どうして」は疑問。反語は、打ち消しまで答えたら当てる
  * （「どうして〜か、いや〜ない」「どうして〜ない」「いや〜ない」「〜ない」「〜はずがない」。「反語」と書いてもよい）。
@@ -927,10 +946,10 @@ export function judgeAnswer(
   const some = kinds.some((k) => k);
   const pair = kinds.includes("反語") && kinds.includes("疑問");
 
-  /** loose：敬語の意味に、敬語でない形で答えたものも当たりとする */
-  const pick = (s: string, taken: ReadonlySet<number>, loose = false): number => {
+  /** loose：その種類の惜しい答えも当たりとする */
+  const pick = (s: string, taken: ReadonlySet<number>, loose: Half = ""): number => {
     const q = readSaid(s);
-    const sc = (m: string) => (loose || politeFor(s, m) ? Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0) : 0);
+    const sc = (m: string) => ((loose === "敬語" || politeFor(s, m)) && ((loose === "補助" && isAid(m)) || aidFor(s, m, means)) ? Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0) : 0);
     let i = best(sc, (k) => !taken.has(k));
     // 「〜ない」「〜はずがない」だけでも、打ち消しの気持ちがわかっているので、反語とする
     if (i < 0 && pair && !q.asks.length && JUST_NO.test(q.full)) i = kinds.findIndex((x, k) => x === "反語" && !taken.has(k) && meanAsk(means[k]).named);
@@ -984,7 +1003,8 @@ export function judgeAnswer(
       // 同じ答えの中で同じ意味を言い換えただけ（かわいい、いとしい）なら何もしない
       const j = pick(p, new Set());
       if (nearly(p) && (j < 0 || answered.has(j))) half = "反語";
-      else if (j < 0 && pick(p, got, true) >= 0) half = "敬語";
+      else if (pick(p, got, "補助") >= 0) half = "補助";
+      else if (j < 0 && pick(p, got, "敬語") >= 0) half = "敬語";
       else if (j < 0) wrong.push(p.trim());
       else if (answered.has(j)) already = true;
     }
@@ -992,10 +1012,10 @@ export function judgeAnswer(
   return { fresh, already, wrong, half };
 }
 
-/** 答えとしてではなく、選択肢を選ぶときに使う：2つの意味が似ているか（敬語かどうかだけのちがいも、似ているとみなす） */
+/** 答えとしてではなく、選択肢を選ぶときに使う：2つの意味が似ているか（敬語か・補助動詞かだけのちがいも、似ているとみなす） */
 export function alike(mean: string, means: string[]): boolean {
   const { fresh, half } = judgeAnswer(mean, means);
-  return fresh.length > 0 || half === "敬語";
+  return fresh.length > 0 || half === "敬語" || half === "補助";
 }
 
 /** 今は使わないか、今とは意味のちがう見出し（形や品詞からわからないもの） */

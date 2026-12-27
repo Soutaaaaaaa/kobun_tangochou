@@ -239,6 +239,8 @@ export const PERIL: Record<BossId, { name: string; text: string; sec: number; st
 };
 /** 強敵の守り：1枚で減らせる体力は6分の1まで。奥義なら3分の1まで */
 export const bossCap = (max: number, art: boolean) => Math.ceil(max / (art ? 3 : 6));
+/** 巣・難題・嵐の守り：1枚で減らせる体力の上限。1語や2語で倒して終わらないように、5語の巣は3語、10語の難題と嵐は4語より前には倒せない */
+export const dareCap = (max: number, kind: DareKind) => Math.ceil(max * (kind === "su" ? 0.4 : 0.3));
 /** i 枚目（0から）の持ち時間。倒すほど少し短くなる */
 export const perilSec = (id: BossId, beaten: number, i: number) => Math.max(4, PERIL[id].sec - PERIL[id].step * i - 0.25 * Math.min(beaten, 6));
 

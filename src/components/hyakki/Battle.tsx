@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  LAMPS, LATE, PERIL, bossCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
+  LAMPS, LATE, PERIL, bossCap, dareCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
   ASK, GOLD, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
   isWeakTo, kiAfter, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
@@ -514,7 +514,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const blocked = (y.rule === "fast" && !quick) || (y.rule === "combo" && combo < 3);
       // 結界・手下・見切り・変身を通った分だけが入る。金色の狐は、強さに関係なく1回（会心は2回分）
       const past = raw ? through(js, c.sp, raw, { hp: c.hp, max: y.max }, !!art, w.n) : null;
-      const hit = raw && past ? { ...raw, dmg: y.unit ? 1 : y.then ? (raw.big ? 2 : 1) : blocked ? 0 : y.boss ? Math.min(past.dmg, bossCap(y.max, !!art)) : past.dmg } : null;
+      const hit = raw && past ? { ...raw, dmg: y.unit ? 1 : y.then ? (raw.big ? 2 : 1) : blocked ? 0 : y.boss ? Math.min(past.dmg, bossCap(y.max, !!art)) : y.dare ? Math.min(past.dmg, dareCap(y.max, y.dare)) : past.dmg } : null;
       // 敵の動き（鬼の一口・大技）を1枚ぶん進める
       const om = omen(js, past ? past.sp : slipped(js, c.sp), !!hit && (hit.big || !!art));
       const sp = om.sp;

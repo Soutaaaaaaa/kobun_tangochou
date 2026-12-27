@@ -12,7 +12,7 @@ import {
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
-import { foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
+import { aimFor, foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
@@ -60,7 +60,7 @@ function useAdvice(kind: FoeKind, goals: string) {
   const { loading } = useProgress();
   const today = dayKey();
   const st = useStyle(kind);
-  const foe = useMemo(() => foeFor(s, kind, today, st), [s, kind, today, st]);
+  const foe = useMemo(() => aimFor(s, kind, today, st), [s, kind, today, st]);
   const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);
   // 持ち物が多くても画面が止まらないように、少しずつ計算する

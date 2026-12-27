@@ -2,7 +2,7 @@ import {
   HAND, MAX_TR, TREASURES, YOKAI, advise, advised, adviseSoon, askMean, askMeans, foeInfo, gearOf, jutsuPick, kitFor, targetOf, trial, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type Gear, type JutsuId, type Style, type Target,
 } from "./hyakki";
 import { DARES, JUTSU, type DareKind, type Rule } from "./hyakki-data";
-import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
+import { WEAPON_IDS, type HyakkiSave, type Nest, type TreasureId } from "./hyakki-save";
 import { alike } from "./answer-match";
 import { distractors } from "./distractors";
 import { isKnown, type ProgressMap } from "./progress";
@@ -21,30 +21,62 @@ function hash(text: string): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
-/* ---------- 相手の強さ：持ち物の中でいちばん強い装備が、1戦で与えるダメージに合わせる ---------- */
+/* ---------- 相手の強さ：今の装備が、1戦で与えるダメージに合わせる ---------- */
+/** 弱点もしかけもない、倒れない相手 */
 const wallOf = (size: number, rule?: Rule): Target => ({ kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 });
-/** 弱点もしかけもない相手に、size 語で与えるダメージの目安 */
-const power = (s: HyakkiSave, st: Style, size: number, rule?: Rule) => Math.max(20, advise(s, wallOf(size, rule), st, ["max"])[0].dmg);
 /** 巣の5語のうち、2語が「まだ」になる10通り */
 const NEST_SLIPS = [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].filter((b) => b > a).map((b) => [a, b]));
-/** 合わない装備のとき、巣の相手がどこまで手ごわくなるか */
-const NEST_EDGE = 1.2;
+/** 10語のうち、3語が「まだ」になる20通り（どの札も同じ回数だけ「まだ」になる） */
+const HAND_SLIPS = [[0, 3, 6], [0, 1, 5]].flatMap((at) => Array.from({ length: HAND }, (_, k) => at.map((x) => (x + k) % HAND)));
+/** 「まだ」が3回で負ける難題では、2語までにする */
+const slipsOf = (size: number, rule?: Rule) => (size === NEST.hand ? NEST_SLIPS : rule === "three" ? HAND_SLIPS.map((at) => at.slice(1)) : HAND_SLIPS);
+/** 持ち物の中で、いちばん強い装備。今つけている物で答えが変わらないように、いつも同じ装備から探し始める */
+const strongest = (s: HyakkiSave, wall: Target, st: Style): Gear =>
+  advise({ ...s, eq: WEAPON_IDS.find((id) => s.lv[id] > 0) ?? s.eq, eq2: "", tq: "", tq2: "" }, wall, st, ["max"])[0].gear;
+/** 合わない装備のとき、相手がどこまで手ごわくなるか */
+const EDGE = 1.2;
 /**
- * 巣の相手の体力の元：今の装備で、5語のうち2語が「まだ」のときに与えるダメージの平均（おまかせなら、いちばん強い装備で計算する）。
- * いちばん強い装備に合わせると、10語の戦い向きの装備（気がたまると強い武器など）では、5語とも正解しても倒せなかった。
- * もっと強い装備を持っていれば NEST_EDGE 倍まで増やし、5語とも正解したときのダメージはこえないようにする。
+ * 相手の体力の元：今の装備で、何語かが「まだ」のときに与えるダメージの平均（おまかせなら、いちばん強い装備で計算する）。
+ * いちばん強い装備に合わせると、ほかの装備では全問正解しても倒せないことがあった。
+ * もっと強い装備を持っていれば EDGE 倍まで増やし、全問正解したときのダメージはこえないようにする。
  * 宿した語はいつも出るとは限らないので、数えない
  */
-function nestPower(s: HyakkiSave, st: Style): number {
-  const wall = wallOf(NEST.hand);
+function power(s: HyakkiSave, st: Style, size: number, rule?: Rule): number {
+  const wall = wallOf(size, rule);
+  const slips = slipsOf(size, rule);
   const reach = (gear: Gear) => {
     const kit = { ...kitFor(s, gear, wall), em: new Map<number, number>() };
-    const dmg = (slips: readonly number[]) => trial(kit, gear, wall, st, slips).dmg;
-    return { mean: NEST_SLIPS.reduce((sum, at) => sum + dmg(at), 0) / NEST_SLIPS.length, full: dmg([]) };
+    const dmg = (at: readonly number[]) => trial(kit, gear, wall, st, at).dmg;
+    return { mean: slips.reduce((sum, at) => sum + dmg(at), 0) / slips.length, full: dmg([]) };
   };
-  const best = reach(advise(s, wall, st, ["max"])[0].gear);
+  const best = reach(strongest(s, wall, st));
   const now = s.auto ? best : reach(gearOf(s));
-  return Math.max(20, Math.min(now.full, now.mean * Math.min(NEST_EDGE, Math.max(1, best.mean / Math.max(1, now.mean)))));
+  return Math.max(20, Math.min(now.full, now.mean * Math.min(EDGE, Math.max(1, best.mean / Math.max(1, now.mean)))));
+}
+/** 難題と嵐：「まだ」が slipsOf の並びのとき、このくらいの割合で勝てる強さにする */
+const FAIR = 0.6;
+const fair = new WeakMap<HyakkiSave, Map<string, number>>();
+/**
+ * 難題と嵐の相手の体力。power に割合をかけたあと、妖術・しかけ・難題の条件も入れて戦わせてみて、
+ * 全問正解なら必ず勝て、少しまちがえても FAIR の割合で勝てるまで下げる。同じ持ち物なら、前の答えを使う
+ */
+function fairHp(s: HyakkiSave, st: Style, foe: Target, ratio: number): number {
+  const key = JSON.stringify([foe.kind, st]);
+  const old = fair.get(s) ?? new Map<string, number>();
+  fair.set(s, old);
+  const made = old.get(key);
+  if (made) return made;
+  const gear = s.auto ? strongest(s, wallOf(foe.size, foe.rule), st) : gearOf(s);
+  const kit = { ...kitFor(s, gear, foe), em: new Map<number, number>() };
+  const slips = slipsOf(foe.size, foe.rule);
+  const ok = (hp: number) => {
+    const won = (at: readonly number[]) => trial(kit, gear, { ...foe, hp, max: hp }, st, at).slain > 0;
+    return won([]) && slips.filter(won).length >= slips.length * FAIR;
+  };
+  let hp = round(power(s, st, foe.size, foe.rule) * ratio);
+  while (hp > 20 && !ok(hp)) hp = round(hp * 0.92);
+  old.set(key, hp);
+  return hp;
 }
 /** 相手の強さを自分の強さに合わせる挑戦（power を使う）で、計算に使う壁。ほかの相手は null */
 function wallFor(s: HyakkiSave, kind: FoeKind): Target | null {
@@ -194,7 +226,7 @@ export function nestFoe(run: Nest): { id: FoeId; js: JutsuId[]; ratio: number } 
   const n = (run.floor < 3 ? 0 : run.floor < 7 ? 1 : 2) + (run.room === "elite" ? 1 : 0);
   // 5枚の短い戦いなので、倒すまでの枚数が増える妖術（JUTSU の hard）と、3連するまで武器が効かない「武器封じ」は使わない
   const js = jutsuPick(h % 97, Math.min(3, n)).filter((j) => !JUTSU[j].hard && j !== "fuin");
-  return { id: YOKAI[h % YOKAI.length].id, js: js.slice(Math.min(js.length, countOf(run.boons, "kiyome"))), ratio: (0.45 + 0.2 * (run.floor - 1)) * (run.room === "elite" ? 1.35 : run.room === "boss" ? 1.2 : 1) };
+  return { id: YOKAI[h % YOKAI.length].id, js: js.slice(Math.min(js.length, countOf(run.boons, "kiyome"))), ratio: (0.45 + 0.17 * (run.floor - 1)) * (run.room === "elite" ? 1.35 : run.room === "boss" ? 1.2 : 1) };
 }
 const setNest = (fn: (run: Nest, s: HyakkiSave) => { run: Nest; gain?: number } | null) =>
   updateHyakki((s) => {
@@ -339,20 +371,27 @@ export function foeFor(s: HyakkiSave, kind: FoeKind, today: string, st: Style): 
   const usual = targetOf(s, isDare(kind) ? "" : kind, today);
   if (kind === "kaguya") {
     const { k, lap, task } = kaguyaNow(s);
-    const hp = round(power(s, st, HAND, task.rule) * task.hard * Math.min(1.4, 1 + 0.1 * lap));
-    return { ...usual, kind, id: task.foe, name: foeInfo(task.foe).name, hp, max: hp, js: jutsuPick(k + lap * 5, Math.min(2, lap)), rule: task.rule };
+    const foe: Target = { ...usual, kind, id: task.foe, name: foeInfo(task.foe).name, js: jutsuPick(k + lap * 5, Math.min(2, lap)), rule: task.rule };
+    const hp = fairHp(s, st, foe, task.hard * Math.min(1.4, 1 + 0.1 * lap));
+    return { ...foe, hp, max: hp };
   }
   if (kind === "arashi") {
-    const hp = round(power(s, st, HAND) * 0.8);
-    return { ...usual, kind, id: "ushioni", name: "嵐の海の牛鬼", hp, max: hp, js: ["oowaza"] };
+    const foe: Target = { ...usual, kind, id: "ushioni", name: "嵐の海の牛鬼", js: ["oowaza"] };
+    const hp = fairHp(s, st, foe, 0.8);
+    return { ...foe, hp, max: hp };
   }
   if (kind === "su" && s.su.run?.room) {
     const f = nestFoe(s.su.run);
-    const hp = round(nestPower(s, st) * f.ratio);
+    const hp = round(power(s, st, NEST.hand) * f.ratio);
     return { ...usual, kind, id: f.id, name: `${s.su.run.room === "boss" ? "巣の主・" : ""}${foeInfo(f.id).name}`, hp, max: hp, js: f.js, size: NEST.hand };
   }
   return usual;
 }
+/**
+ * おすすめの装備を選ぶときの相手。foeFor の体力は今の装備で変わるので、そのまま使うと、
+ * おすすめに変えるたびに相手もおすすめも変わって終わらない。いちばん強い装備のときの体力に決めておく
+ */
+export const aimFor = (s: HyakkiSave, kind: FoeKind, today: string, st: Style): Target => foeFor(s.auto ? s : { ...s, auto: 1 }, kind, today, st);
 const itemName = (id: TreasureId) => TREASURES[id].name;
 /** 今の回の番号。続きの戦いが、もう終わった回のものでないかを確かめる */
 export function dareTag(s: HyakkiSave, kind: DareKind, today: string): string {
