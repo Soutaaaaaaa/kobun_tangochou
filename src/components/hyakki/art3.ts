@@ -41,11 +41,11 @@ export const ITEM_ART = { ...WEAPON_ART, ...WEAPON_ART2, ...WEAPONS3, ...WEAPONS
 
 const LUM = `<feColorMatrix type="matrix" values=".34 .5 .16 0 0 .34 .5 .16 0 0 .34 .5 .16 0 0 0 0 0 1 0"/>`;
 const ramp = (r: string, g: string, b: string) => `<feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer>`;
-const star = (x: number, y: number, r: number, k: number) =>
-  `<path class="hy-twinkle" style="animation-delay:${-k * 0.7}s" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="#fff"/>`;
+/** 金（1）・ダイヤ（2）の絵の上でまたたく星 [中心x, 中心y, 半径]。絵の中では動かさず、ItemIcon が1つずつ別の層で重ねる */
+export const STARS: Record<1 | 2, [number, number, number][]> = { 1: [[98, 26, 13], [24, 90, 9]], 2: [[98, 24, 17], [22, 88, 12], [82, 96, 9], [26, 26, 8]] };
 const box = 'x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"';
 /** 金（1）・ダイヤ（2）の版 */
 export const variantArt = (art: string, v: 1 | 2) =>
   v === 1
-    ? `<defs><filter id="hy-gold" ${box}>${LUM}${ramp(".36 .72 .96 1 1", ".16 .42 .72 .88 .98", ".02 .06 .16 .45 .82")}</filter></defs><g filter="url(#hy-gold)">${art}</g>${star(98, 26, 13, 0)}${star(24, 90, 9, 1)}`
-    : `<defs><filter id="hy-dia" ${box}>${LUM}${ramp(".10 .22 .45 .80 1", ".22 .58 .88 .98 1", ".58 .92 1 1 1")}</filter></defs><g filter="url(#hy-dia)">${art}</g>${star(98, 24, 17, 0)}${star(22, 88, 12, 1)}${star(82, 96, 9, 2)}${star(26, 26, 8, 3)}`;
+    ? `<defs><filter id="hy-gold" ${box}>${LUM}${ramp(".36 .72 .96 1 1", ".16 .42 .72 .88 .98", ".02 .06 .16 .45 .82")}</filter></defs><g filter="url(#hy-gold)">${art}</g>`
+    : `<defs><filter id="hy-dia" ${box}>${LUM}${ramp(".10 .22 .45 .80 1", ".22 .58 .88 .98 1", ".58 .92 1 1 1")}</filter></defs><g filter="url(#hy-dia)">${art}</g>`;

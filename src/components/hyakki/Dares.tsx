@@ -12,7 +12,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import type { Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
-import { GearTip } from "./Arms";
+import { GearTip, useWarmPower } from "./Arms";
 import { Loot, Rules } from "./ChallengeMap";
 import { ItemIcon, Keep, ModeSwitch, Sheet } from "./parts";
 import { Portrait } from "./Scene";
@@ -225,6 +225,7 @@ export function NestBox({ open }: { open: Open }) {
 
 /** 妖怪の巣の画面。分かれ道を選び、勝ったら札を1枚もらう */
 export function NestScreen({ onClose, open }: { onClose: () => void; open: Open }) {
+  useWarmPower();
   const { s } = useHyakki();
   const { loading } = useProgress();
   const fight = useFight();

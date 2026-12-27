@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { loadCharms } from "@/lib/lazy";
 import { loadPart } from "@/lib/load-part";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
   adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
@@ -12,7 +12,7 @@ import {
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
-import { foeFor, warmPower } from "@/lib/hyakki-dare";
+import { foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
@@ -29,35 +29,36 @@ const Charms = dynamic(() => loadPart(loadCharms), { ssr: false, loading: () => 
 const CharmCard = dynamic(() => loadPart(loadCharms).then((m) => m.CharmCard), { ssr: false });
 const nameOf = (id: ItemId) => (isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name);
 
-/** 相手の強さを決めるのにも同じ計算が要る挑戦（自分の強さに合わせる相手） */
-const SCALED: FoeKind[] = ["kaguya", "arashi", "su"];
-/** おまかせのとき、続けて次の戦いを始めても止まらないように、装備を選ぶ計算を先に少しずつ済ませておく（結果の画面で使う） */
-export function useWarmAuto(kind: FoeKind) {
-  const { s } = useHyakki();
+/** 今の設定での戦い方。戦いの始まり（Battle.tsx の Fight）と同じ計り方にする。ちがうと、先に計算した答えが使われない */
+function useStyle(kind: FoeKind) {
   const { days } = useProgress();
   const [{ hyakkiType, hyakkiOnce }] = useSettings();
   const streak = days ? computeStreak(days).current : 0;
-  useEffect(() => {
-    if (!s.auto || SCALED.includes(kind)) return;
-    // 戦いの始まり（Battle.tsx の Fight）と同じ計り方。ちがうと、先に計算した答えが使われない
-    const typed = kind === "tower" || hyakkiType;
-    const st = styleOf(typed, hyakkiOnce && kind !== "soudori", streak);
-    return adviseSoon(s, foeFor(s, kind, dayKey(), st), st, ["max"], () => {});
-  }, [s, kind, streak, hyakkiType, hyakkiOnce]);
+  // 百物語は「タイプ」だけ。意味総取りは一発勝負にしない
+  const typed = kind === "tower" || hyakkiType;
+  const once = hyakkiOnce && kind !== "soudori";
+  return useMemo(() => styleOf(typed, once, streak), [typed, once, streak]);
+}
+/** おまかせのとき、続けて次の戦いを始めても止まらないように、装備を選ぶ計算を先に少しずつ済ませておく（結果の画面で使う） */
+export function useWarmAuto(kind: FoeKind) {
+  const { s } = useHyakki();
+  const st = useStyle(kind);
+  useEffect(() => (s.auto && foeReady(s, kind, st) ? adviseSoon(s, foeFor(s, kind, dayKey(), st), st, ["max"], () => {}) : undefined), [s, kind, st]);
+}
+/** 挑戦の相手の強さを、開く前に少しずつ計算しておく（挑戦・妖怪の巣の画面で使う） */
+export function useWarmPower() {
+  const { s } = useHyakki();
+  const { loading } = useProgress();
+  const st = useStyle("");
+  useEffect(() => (loading ? undefined : warmPower(s, st, dayKey())), [loading, s, st]);
 }
 
 /** 今の持ち物・相手・戦い方で、1戦の目安とおすすめの装備を出す。計算は画面を出したあとにする */
 function useAdvice(kind: FoeKind, goals: string) {
   const { s } = useHyakki();
-  const { days, loading } = useProgress();
-  const [{ hyakkiType, hyakkiOnce }] = useSettings();
+  const { loading } = useProgress();
   const today = dayKey();
-  const streak = days ? computeStreak(days).current : 0;
-  // 百物語は「タイプ」だけ
-  const typed = kind === "tower" || hyakkiType;
-  // 意味総取りは一発勝負にしない（戦いの始まりと同じ計り方）
-  const once = hyakkiOnce && kind !== "soudori";
-  const st = useMemo(() => styleOf(typed, once, streak), [typed, once, streak]);
+  const st = useStyle(kind);
   const foe = useMemo(() => foeFor(s, kind, today, st), [s, kind, today, st]);
   const now = useMemo(() => lookAt(s, foe, st), [s, foe, st]);
   const [list, setList] = useState<Advice[] | null>(null);
@@ -69,7 +70,16 @@ function useAdvice(kind: FoeKind, goals: string) {
 const times = (a: number, b: number) => (Math.round((a / Math.max(1, b)) * 10) / 10).toFixed(1);
 
 /** 弱点と、1戦で与えるダメージの目安。もっと合う装備があれば、その場で変えられる */
-export function GearTip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
+export function GearTip(p: { kind?: FoeKind; trick?: string }) {
+  const { s } = useHyakki();
+  const st = useStyle(p.kind ?? "");
+  const [, redraw] = useState(0);
+  // 自分の強さに合わせる相手は、強さが決まるまで計算が要る。そのあいだ画面を止めない
+  const ready = foeReady(s, p.kind ?? "", st);
+  useEffect(() => (ready ? undefined : readyFoe(s, p.kind ?? "", st, () => redraw((n) => n + 1))), [ready, s, st, p.kind]);
+  return ready ? <Tip {...p} /> : <p className="hy-foenote"><span>相手の強さを計算中</span></p>;
+}
+function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
   const { s, foe, st, now, list } = useAdvice(kind, "max");
   const best = list?.[0];
   const [done, setDone] = useState(false);
@@ -167,14 +177,21 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   const [kind, setKind] = useState<FoeKind>("");
   const [tab, setTab] = useState<Tab>("w");
   const shelf = useRef<HTMLDivElement>(null);
-  const { s, foe, st, now, list } = useAdvice(kind, "max,safe,gem");
+  // 「おすすめ」の残り2つは、落ち着いてから計算する（鍛えた・替えた直後の操作と取り合わないように）
+  const [rest, setRest] = useState(false);
+  const { s, foe, st, now, list } = useAdvice(kind, rest || at === "best" ? "max,safe,gem" : "max");
+  useEffect(() => {
+    setRest(false);
+    const t = setTimeout(() => setRest(true), 4000);
+    return () => clearTimeout(t);
+  }, [s, kind]);
   const gems = gemsOf(s);
   const kit = loadout(s);
   const sets = SETS.filter((x) => setFull(s, x)).length;
   const today = dayKey();
   const kinds: FoeKind[] = ["", ...(s.tower < TOWER_TOP ? ["tower" as const] : []), ...(raidNow(s, today).dead ? [] : ["raid" as const]), ...BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from)];
   const owned = { f: s.ch.length, w: WEAPON_IDS.filter((id) => s.lv[id] > 0).length, t: TREASURE_IDS.filter((id) => s.tr[id] > 0).length, s: sets + s.pl.length };
-  const pick = (id: string) => open(`arms&at=${id}`);
+  const pick = useCallback((id: string) => open(`arms&at=${id}`), [open]);
   const go = (t: Tab) => {
     setTab(t);
     requestAnimationFrame(() => shelf.current?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }));
@@ -288,7 +305,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
       {at.startsWith("fu-") && <CharmCard id={at.slice(3)} {...ctx} onShut={onClose} />}
       {at === "best" && (
         <Panel title="おすすめの装備" sub={`${foe.name}と戦うとき`} onShut={onClose}>
-          {list ? <Picks list={list} {...ctx} /> : <p className="hy-none">計算中</p>}
+          {list && list.length > 1 ? <Picks list={list} {...ctx} /> : <p className="hy-none">計算中</p>}
         </Panel>
       )}
       {at === "look" && (
@@ -394,7 +411,18 @@ const bentOf = (id: WeaponId) => BENTS.find((b) => STYLES[b].ids.includes(id));
 /** その武器を、1本目か2本目に入れたときの装備 */
 const put = (s: Ctx["s"], id: WeaponId, two: boolean): Gear => (two ? { ...s, eq2: id } : { ...s, eq: id, eq2: nextSecond(s, id) });
 
-function Weapons({ now, s, foe, st, onPick }: Ctx & { onPick: (id: WeaponId) => void }) {
+/** 棚に、はじめに出す数 */
+const FIRST = 6;
+/** 棚は、はじめに少しだけ出して画面をすぐ開き、残りはそのあとに足す */
+function useFirst() {
+  const [n, setN] = useState(FIRST);
+  useEffect(() => startTransition(() => setN(Infinity)), []);
+  return n;
+}
+/** 足し終わるまでの、棚のだいたいの高さ */
+const tall = (n: number) => Math.ceil(n / 3) * 180;
+const Weapons = memo(function Weapons({ now, s, foe, st, onPick }: Ctx & { onPick: (id: WeaponId) => void }) {
+  const n = useFirst();
   const [only, setOnly] = useState<Bent | "weak" | "">("");
   const good = (id: WeaponId) => WEAK[foe.id].ids.includes(id);
   const onNow = (id: WeaponId) => id === s.eq || id === s.eq2;
@@ -419,11 +447,12 @@ function Weapons({ now, s, foe, st, onPick }: Ctx & { onPick: (id: WeaponId) => 
         ))}
       </div>
       <p className="hy-src">{only === "weak" ? `${foe.name}に攻撃${WEAK_MUL}倍` : only ? STYLES[only].text : "▲▼は、今の装備と替えたときの1戦のダメージの増減"}</p>
-      <ul className="hy-shelf">
-        {show.map((id) => (
+      <ul className="hy-shelf" style={n > FIRST ? undefined : { minHeight: tall(show.length + (only ? 0 : yet.length)) }}>
+        {show.slice(0, n).map((id) => (
           <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />} name={WEAPONS[id].name} e={gistOf(s, id)} tag={s.eq === id ? "1本目" : s.eq2 === id ? "2本目" : ""} weak={good(id)} foil={foils(foe, id)} gain={!onNow(id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
         {!only &&
+          n > FIRST &&
           yet.map((id) => (
             <li key={id}>
               <div className="hy-cell hy-cell-off">
@@ -439,7 +468,7 @@ function Weapons({ now, s, foe, st, onPick }: Ctx & { onPick: (id: WeaponId) => 
       <p className="hy-hint">霊玉は、覚えた1語で2個、妖怪を倒すと30個、その日の最初の戦いで20個もらえます。強敵・百物語・大妖怪・依頼でももらえます。</p>
     </>
   );
-}
+});
 
 /** 武器の性能の札 */
 function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId; gems: number; onShut: () => void }) {
@@ -573,21 +602,22 @@ function Dwell({ id, s }: { id: WeaponId } & Pick<Ctx, "s">) {
 const wearing = (s: Ctx["s"], id: TreasureId): Gear => ({ ...s, tq: id, tq2: s.tq2 || s.tq });
 const worn = (s: Ctx["s"], id: TreasureId) => s.tq === id || s.tq2 === id;
 
-function Treasures({ now, s, foe, st, onPick }: Ctx & { onPick: (id: TreasureId) => void }) {
+const Treasures = memo(function Treasures({ now, s, foe, st, onPick }: Ctx & { onPick: (id: TreasureId) => void }) {
+  const n = useFirst();
   const est = useMemo(() => new Map(TREASURE_IDS.filter((id) => s.tr[id] > 0).map((id) => [id, worn(s, id) ? now.dmg : guess(s, foe, st, wearing(s, id)).dmg])), [s, foe, st, now]);
   const [ts] = useState(() => [...est.keys()].sort((a, b) => Number(worn(s, b)) - Number(worn(s, a)) || est.get(b)! - est.get(a)!));
   return (
     <>
       <p className="hy-src">2つまで身につけられます。▲▼は、今の装備と替えたときの1戦のダメージの増減</p>
-      <ul className="hy-shelf">
-        {ts.map((id) => (
+      <ul className="hy-shelf" style={n > FIRST ? undefined : { minHeight: tall(ts.length) }}>
+        {ts.slice(0, n).map((id) => (
           <Cell key={id} icon={<ItemIcon id={id} v={vrOf(s, id)} />} name={nameOf(id)} e={gistOf(s, id)} tag={worn(s, id) ? "装備中" : ""} foil={foils(foe, id)} gain={!worn(s, id) && <Gain now={now.dmg} then={est.get(id) ?? now.dmg} />} onPick={() => onPick(id)} />
         ))}
       </ul>
       {ts.length === 0 && <p className="hy-none">宝物は、おみくじで手に入ります。2つまで身につけられます。</p>}
     </>
   );
-}
+});
 
 /** 宝物の性能の札 */
 function TreasureCard({ id, now, s, foe, st, onShut }: Ctx & { id: TreasureId; onShut: () => void }) {
@@ -639,7 +669,7 @@ function TreasureCard({ id, now, s, foe, st, onShut }: Ctx & { id: TreasureId; o
   );
 }
 
-function Sets({ s }: Pick<Ctx, "s">) {
+const Sets = memo(function Sets({ s }: Pick<Ctx, "s">) {
   return (
     <>
       <ul className="hy-sets">
@@ -711,7 +741,7 @@ function Sets({ s }: Pick<Ctx, "s">) {
       </ul>
     </>
   );
-}
+});
 
 /** その武器を落とす相手の名前 */
 function dropper(id: WeaponId) {

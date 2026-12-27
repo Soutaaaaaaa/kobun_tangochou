@@ -324,7 +324,13 @@ export const gearOf = ({ eq, eq2, tq, tq2 }: Gear): Gear => ({ eq, eq2, tq, tq2 
 const POWERS = ["atk", "pct", "crit", "back", "guard", "first", "gem", "ward"] as const;
 const addUp = (ps: Power[]): Power => Object.fromEntries(POWERS.map((k) => [k, ps.reduce((a, p) => a + (p[k] ?? 0), 0)]));
 /** 装備を変えても変わらない分（蔵と組、霊玉の数、飛んでくる武器）。たくさんの装備を比べるときは、一度だけ計算して使いまわす */
-const kitBase = (s: HyakkiSave) => ({ gold: Math.min(100, Math.floor(gemsOf(s) / 3)), fly: FLY.filter((id) => s.lv[id] > 0), store: storePct(s), sets: addUp(SETS.filter((x) => setFull(s, x)).map((x) => x.power)) });
+const freshBase = (s: HyakkiSave) => ({ gold: Math.min(100, Math.floor(gemsOf(s) / 3)), fly: FLY.filter((id) => s.lv[id] > 0), store: storePct(s), sets: addUp(SETS.filter((x) => setFull(s, x)).map((x) => x.power)) });
+const BASES = new WeakMap<HyakkiSave, ReturnType<typeof freshBase>>();
+function kitBase(s: HyakkiSave) {
+  let b = BASES.get(s);
+  if (!b) BASES.set(s, (b = freshBase(s)));
+  return b;
+}
 /** 武器2本・宝物2つ・蔵・組を合わせた強さ。2本目の武器は、強みだけを足す（攻撃の数字は1本目のもの） */
 export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   const { eq, eq2 } = gear;
@@ -1242,6 +1248,8 @@ export function advise(s: HyakkiSave, foe: Target, st: Style, goals: Goal[] = ["
 }
 /** 1回に続けて計算する時間（ミリ秒）。画面の1コマ（約16ms）より短くして、動きや押した反応を止めない */
 const SLICE = 6;
+/** advise の答えを、もう計算してあるか */
+export const advised = (s: HyakkiSave, foe: Target, st: Style, goal: Goal = "max") => found.has(goal + adviceKey(s, foe, st));
 /** advise と同じ答えを、少しずつ計算して done に渡す。返すのは、とちゅうでやめる関数 */
 export function adviseSoon(s: HyakkiSave, foe: Target, st: Style, goals: Goal[], done: (list: Advice[]) => void): () => void {
   const base = adviceKey(s, foe, st);
@@ -1312,7 +1320,10 @@ function subscribe(fn: () => void) {
 }
 export function updateHyakki(fn: (s: HyakkiSave) => Partial<HyakkiSave>) {
   const s = read();
-  cache = cleanHyakki({ ...s, ...fn(s) });
+  const change = fn(s);
+  // 変わる物がなければ、保存も描き直しもしない
+  if (Object.keys(change).length === 0) return;
+  cache = cleanHyakki({ ...s, ...change });
   try {
     const text = JSON.stringify(cache);
     localStorage.setItem(KEY, text);

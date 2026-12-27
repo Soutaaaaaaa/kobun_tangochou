@@ -14,7 +14,7 @@ import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
-import Arms, { GearTip } from "./Arms";
+import Arms, { GearTip, useWarmPower } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
 import { AdaBox, KaguyaBox, KimoBox, KimoScreen, NestBox, NestScreen, SoudoriBox, TabiBox } from "./Dares";
 import ChallengeMap, { Loot, Rules, type Spot } from "./ChallengeMap";
@@ -258,6 +258,7 @@ function Quests({ onClose }: { onClose: () => void }) {
 
 /** 挑戦：百物語・大妖怪・怨霊・例文・強敵 */
 function Challenge({ at, onClose, open }: { at: string; onClose: () => void; open: (v: string) => void }) {
+  useWarmPower();
   const { s } = useHyakki();
   const { loading, progress, todayAnswers } = useProgress();
   const [{ currentBook }] = useSettings();

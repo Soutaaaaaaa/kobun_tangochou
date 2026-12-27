@@ -16,7 +16,7 @@ const LOOKS = Array.from({ length: COUNT }, (_, k) => {
 /**
  * 夜桜の手前の花びら。1枚ずつ、毎回ちがう軌跡を計算して落とす（同じ動きのくり返しにしない）。
  * 動かすのは transform だけ（Web Animations で、描画は GPU 任せ）。
- * 夜桜の見た目のとき・動きを減らす設定でないときだけ動かす。
+ * 夜桜の見た目のとき・動きを減らす設定でないときだけ動かす（百鬼夜行では背景が見えないので止める）。
  */
 export default function YozakuraPetals() {
   const box = useRef<HTMLDivElement>(null);
@@ -29,20 +29,28 @@ export default function YozakuraPetals() {
     const timers: number[] = [];
     let running = false;
 
-    const active = () => root.dataset.theme === "yozakura" && root.dataset.motion !== "reduce" && !reduceMq.matches;
+    const active = () => root.dataset.theme === "yozakura" && root.dataset.motion !== "reduce" && !root.dataset.game && !reduceMq.matches;
 
-    const fly = (el: HTMLElement, first: boolean) => {
-      const area = box.current;
-      if (!running || !area) return;
+    /** 次に落とす花びらの軌跡。飛んでいるあいだに1つ先に作っておき、落とす瞬間の計算を減らす */
+    let ready: ReturnType<typeof plan> | null = null;
+    const plan = (area: HTMLDivElement) => {
       const W = area.clientWidth || window.innerWidth;
       const H = area.clientHeight || window.innerHeight;
       // 風で少し左へ流されるので、右へはみ出したところからも落とす
-      const frames = simulatePetal({ x0: -20 + Math.random() * (W + 80), y0: -30, yEnd: H + 30 });
+      const frames = simulatePetal({ x0: -20 + Math.random() * (W + 80), y0: -30, yEnd: H + 30, step: 1 / 10 });
       const T = frames[frames.length - 1].t || 1;
       const kf = frames.map((f) => ({
         offset: f.t / T,
         transform: `translate3d(${f.x.toFixed(1)}px,${f.y.toFixed(1)}px,0) rotate(${f.spin.toFixed(1)}deg) rotate3d(1,.35,0,${(62 * Math.sin((f.flip * Math.PI) / 180)).toFixed(1)}deg)`,
       }));
+      return { kf, T };
+    };
+    const fly = (el: HTMLElement, first: boolean) => {
+      const area = box.current;
+      if (!running || !area) return;
+      const { kf, T } = ready ?? plan(area);
+      ready = null;
+      if (!first) timers.push(window.setTimeout(() => (ready ??= plan(area)), 1500));
       const a = el.animate(kf, { duration: T * 1000, easing: "linear", fill: "both" });
       // 開いたときから画面のあちこちに花びらがあるように、最初は途中から
       if (first) a.currentTime = Math.random() * T * 1000 * 0.92;
@@ -70,7 +78,7 @@ export default function YozakuraPetals() {
 
     sync();
     const mo = new MutationObserver(sync);
-    mo.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-motion"] });
+    mo.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-motion", "data-game"] });
     reduceMq.addEventListener?.("change", sync);
     return () => {
       mo.disconnect();

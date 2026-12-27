@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import {
   DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type ItemId, type Luck,
@@ -276,38 +276,51 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
             })}
           </ul>
         </section>
-        {LUCKS.map((k) => (
-          <section key={k} className="hy-tier">
-            <h3>
-              {k}
-              <small>{LUCK[k]}%で出る</small>
-            </h3>
-            <ul>
-              {ITEM_IDS.filter((id) => itemOf(id).luck === k && !isLimited(id)).map((id) => {
-                const own = ownItem(s, id);
-                const name = isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name;
-                return (
-                  <li key={id} className={own ? "" : "hy-locked"}>
-                    <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
-                    <span>{own ? name : isWeapon(id) && !DRAW_WEAPONS.includes(id) ? "妖怪から" : "？？？"}</span>
-                    {own && <Eff id={id} />}
-                    {own && s.vr[id] > 0 && (
-                      <i>
-                        {(s.vr[id] & 1) > 0 && <VBadge v={1} />}
-                        {(s.vr[id] & 2) > 0 && <VBadge v={2} />}
-                      </i>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
+        <Later>
+          {() =>
+            LUCKS.map((k) => (
+              <section key={k} className="hy-tier">
+                <h3>
+                  {k}
+                  <small>{LUCK[k]}%で出る</small>
+                </h3>
+                <ul>
+                  {ITEM_IDS.filter((id) => itemOf(id).luck === k && !isLimited(id)).map((id) => {
+                    const own = ownItem(s, id);
+                    const name = isWeapon(id) ? WEAPONS[id].name : TREASURES[id].name;
+                    return (
+                      <li key={id} className={own ? "" : "hy-locked"}>
+                        <ItemIcon id={id} v={vrOf(s, id)} dark={!own} />
+                        <span>{own ? name : isWeapon(id) && !DRAW_WEAPONS.includes(id) ? "妖怪から" : "？？？"}</span>
+                        {own && <Eff id={id} />}
+                        {own && s.vr[id] > 0 && (
+                          <i>
+                            {(s.vr[id] & 1) > 0 && <VBadge v={1} />}
+                            {(s.vr[id] & 2) > 0 && <VBadge v={2} />}
+                          </i>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          }
+        </Later>
         <p className="hy-hint">「妖怪から」の武器は、妖怪や強敵を倒して手に入れると、おみくじからも出るようになります。</p>
         </Panel>
       )}
     </>
   );
+}
+/** 下のほうの長い一覧は、札がせり上がりきってから出す（同時に作ると、せり上がる動きが止まる） */
+function Later({ children }: { children: () => React.ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setOn(true)), 320);
+    return () => clearTimeout(t);
+  }, []);
+  return on ? children() : null;
 }
 /** 10連の中で、どれを先に見せるか */
 const worth = (d: Drawn) => (d.lim ? 50 : luckNo(d.luck) * 10) + d.v * 2 + (d.fresh ? 1 : 0);

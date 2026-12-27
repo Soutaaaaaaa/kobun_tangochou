@@ -4,7 +4,7 @@ import { memo, useCallback, useRef } from "react";
 import { ONCE_BOOST, TYPE_BOOST, VARIANTS, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
-import { ITEM_ART, variantArt } from "./art3";
+import { ITEM_ART, STARS, variantArt } from "./art3";
 
 /** 動きを減らす設定か */
 export const calm = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,9 +53,10 @@ export function OnceSwitch() {
   );
 }
 
+/** inert＝上に札が出ていて、後ろになっているとき。本物の inert は、切り替えるたびに中の全部を計算し直して重いので、読み上げから外すだけにする（押すのは .hy-veil、キーボードは Panel が止める） */
 export function Sheet({ title, right, inert, onClose, children }: { title: string; right?: React.ReactNode; inert?: boolean; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="hy-sheet" inert={inert}>
+    <div className="hy-sheet" aria-hidden={inert || undefined}>
       <header>
         <button onClick={onClose} className="hy-back">
           戻る
@@ -69,11 +70,27 @@ export function Sheet({ title, right, inert, onClose, children }: { title: strin
 }
 
 /** 覚醒した武器の後ろに出す光 */
-const AURA = `<g class="hy-aura">${Array.from({ length: 12 }, (_, k) => `<path transform="rotate(${k * 30} 60 60)" d="M56 26L60 ${k % 2 ? -4 : 6} 64 26Z" fill="${k % 2 ? "#ffe08a" : "#ff7a4d"}"/>`).join("")}<circle cx="60" cy="60" r="40" fill="#ff7a4d" opacity=".28"/></g>`;
+const AURA = `${Array.from({ length: 12 }, (_, k) => `<path transform="rotate(${k * 30} 60 60)" d="M56 26L60 ${k % 2 ? -4 : 6} 64 26Z" fill="${k % 2 ? "#ffe08a" : "#ff7a4d"}"/>`).join("")}<circle cx="60" cy="60" r="40" fill="#ff7a4d" opacity=".28"/>`;
+/** 絵の枠（-6〜126）の中の位置を、％に直す */
+const pc = (x: number) => `${(x / 132) * 100}%`;
+const FULL = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
 /** 武器・宝物の絵。v＝1は金、2はダイヤの版 */
 export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up }: { id: ItemId; v?: Variant; dark?: boolean; up?: boolean }) {
   const art = v && !dark ? variantArt(ITEM_ART[id], v) : ITEM_ART[id];
-  return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: up && !dark ? AURA + art : art }} />;
+  if (dark || (!v && !up)) return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
+  // 回る光とまたたく星は、1つずつ別の SVG にして、その SVG ごと動かす（1枚の SVG の中で動かすと、毎コマ絵が描き直しになって重い）
+  return (
+    <span className="hy-icon hy-live" aria-hidden="true">
+      {up && <svg className="hy-aura" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: AURA }} />}
+      <svg className="hy-art" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: art }} />
+      {v > 0 &&
+        STARS[v as 1 | 2].map(([x, y, r], k) => (
+          <svg key={k} className="hy-twinkle" viewBox="-1 -1 2 2" style={{ position: "absolute", left: pc(x - r + 6), top: pc(y - r + 6), width: pc(2 * r), height: pc(2 * r), animationDelay: `${-k * 0.7}s` }}>
+            <path d="M0-1Q0 0 1 0Q0 0 0 1Q0 0-1 0Q0 0 0-1Z" fill="#fff" />
+          </svg>
+        ))}
+    </span>
+  );
 });
 export const VBadge = ({ v }: { v: Variant }) => (v ? <em className={`hy-v hy-v${v}`}>{VARIANTS[v].name}</em> : null);
 

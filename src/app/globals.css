@@ -166,7 +166,7 @@ html[data-fonts] {
 .yz-far {
   top: -600px !important; right: -400px !important; left: -40px !important;
   background-image: url(/sky/petals-far.svg); background-size: 400px 600px;
-  filter: blur(.6px); opacity: .7;
+  opacity: .7;
   animation: yz-fall-far 120s linear infinite, yz-sway-s 8s ease-in-out -3s infinite alternate;
 }
 /* 手前の花びらは1枚ずつ、毎回ちがう軌跡で落とす（動きは src/components/YozakuraPetals.tsx と src/lib/petal-sim.ts で計算）。
@@ -210,7 +210,7 @@ html[data-fonts] {
 .yk-far {
   top: -300px !important; left: -300px !important; right: -30px !important;
   background-image: url(/sky/snow-far.svg); background-size: 300px 300px;
-  filter: blur(.5px); opacity: .9;
+  opacity: .9; /* ぼかしは絵（snow-far.svg・snow-near.svg）の中でかける。動く層にかけると、毎コマぼかし直しになる */
   animation: yk-fall-far 75s linear infinite, yk-sway-s 11s ease-in-out infinite alternate;
 }
 .yk-mid {
@@ -221,7 +221,6 @@ html[data-fonts] {
 .yk-near {
   top: -600px !important; left: -600px !important; right: -30px !important;
   background-image: url(/sky/snow-near.svg); background-size: 600px 600px;
-  filter: blur(1px);
   animation: yk-fall-near 45s linear infinite, yk-sway-l 7.5s ease-in-out -2s infinite alternate;
 }
 /* 真下へ降りながら、左右にゆらゆら揺れる（揺れは translate、降る動きは transform で別々に動かす） */
@@ -242,10 +241,11 @@ html[data-fonts] {
  * 背景の絵は public/sky/ の SVG（図形で描いているので、高精細な画面でもぼやけない）。
  * 星の層はタイル1枚分だけ外側に広げておき、タイル1枚分ずらす動きをくり返す（継ぎ目なく流れる）。
  */
-/* 星雲：雲状に崩した紫・青・桃のにじみ。ゆっくり明るさと位置が揺らぐ */
+/* 星雲：雲状に崩した紫・青・桃のにじみ。ゆっくり明るさと位置が揺らぐ。
+   絵は nebula.svg から先に描いた画像（SVG のままだと、開くたびに雲の計算で数秒止まる） */
 .sky-nebula {
   inset: -6% !important;
-  background: url(/sky/nebula.svg) center / cover no-repeat !important;
+  background: url(/sky/nebula.webp) center / cover no-repeat !important;
   animation: sky-breathe 26s ease-in-out infinite alternate;
 }
 /* 遠くの星：細かく多い */
@@ -439,10 +439,12 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 }
 @keyframes goal-confetti { from { opacity: 1; transform: translateY(-6px) scale(.8); } to { opacity: 0; transform: translateY(10px) scale(1.15); } }
 /* 目標を達成したカードのきらめき */
-@keyframes goal-shine { from { background-position: -150% 0; } to { background-position: 250% 0; } }
-.goal-shine {
-  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--take) 14%, transparent) 50%, transparent 70%);
-  background-size: 60% 100%; background-repeat: no-repeat;
+/* 光の帯を1枚の絵にして、位置だけを動かす（background-position を動かすと、カードが毎コマ描き直しになる） */
+@keyframes goal-shine { from { transform: translateX(-100%); } to { transform: translateX(166.67%); } }
+.goal-shine { isolation: isolate; }
+.goal-shine::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 60%;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--take) 14%, transparent) 50%, transparent 70%);
   animation: goal-shine 3.5s ease-in-out infinite;
 }
 
@@ -470,22 +472,28 @@ html[data-motion="reduce"] .sky-shoot { display: none !important; }
 .skel {
   display: block;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--line) 45%, var(--surface)) 50%, var(--line) 75%);
-  background-size: 200% 100%;
+  position: relative;
+  overflow: hidden;
+  background: var(--line);
+}
+.skel::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--line) 45%, var(--surface)), transparent);
   animation: skel 1.2s linear infinite;
 }
 @keyframes skel {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from { transform: translateX(-50%); }
+  to { transform: translateX(150%); }
 }
 html[data-motion="reduce"] .route-loading,
 html[data-motion="reduce"] .route-loading-bar,
-html[data-motion="reduce"] .skel {
+html[data-motion="reduce"] .skel::after {
   animation: none;
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .route-loading, .route-loading-bar, .skel { animation: none; opacity: 1; }
+  .route-loading, .route-loading-bar { animation: none; opacity: 1; }
+  .skel::after { animation: none; }
 }
 
 /* ---------- 画面上端（時計・電池が出る部分）の塗り ----------

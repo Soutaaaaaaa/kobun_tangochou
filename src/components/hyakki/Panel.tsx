@@ -8,8 +8,14 @@ export function Panel({ title, sub, art, off, onShut, children }: { title: strin
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
     const f = (e: KeyboardEvent) => e.key === "Escape" && onShut();
+    // Tab で後ろの画面に移ったら、札に戻す
+    const back = (e: FocusEvent) => !(e.target as Element).closest?.(".hy-scroll") && box.current?.focus({ preventScroll: true });
     document.addEventListener("keydown", f);
-    return () => document.removeEventListener("keydown", f);
+    document.addEventListener("focusin", back);
+    return () => {
+      document.removeEventListener("keydown", f);
+      document.removeEventListener("focusin", back);
+    };
   }, [onShut]);
   return (
     <div className="hy-veil" onClick={(e) => e.target === e.currentTarget && onShut()}>
