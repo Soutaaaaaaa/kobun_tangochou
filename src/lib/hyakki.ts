@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
-import { judgeAnswer } from "./answer-match";
+import { alike } from "./answer-match";
 import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, bossCap, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
@@ -870,7 +870,7 @@ export function makeRiddle(book: BookId, progress: ProgressMap, deck: Word[], do
     const mean = askMean(w);
     if (!mean) continue;
     // 意味が当てはまる語は、選択肢にしない
-    const others = distractors(w, "m2w").filter((x) => !judgeAnswer(mean, x.means).fresh.length);
+    const others = distractors(w, "m2w").filter((x) => !alike(mean, x.means));
     if (others.length < 3) continue;
     const words = shuffle([w, ...others]);
     return { mean, words, ok: words.indexOf(w) };
@@ -886,7 +886,7 @@ export function makeFake(q: Riddle): Fake {
   // まぎらわしい語の意味のうち、この語にも当てはまるものは使わない
   for (const x of q.words) {
     const mean = x === word ? null : askMean(x);
-    if (mean && !judgeAnswer(mean, word.means).fresh.length) return { word, mean, ok: 1, truth: q.mean };
+    if (mean && !alike(mean, word.means)) return { word, mean, ok: 1, truth: q.mean };
   }
   return { word, mean: q.mean, ok: 0, truth: q.mean };
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
+import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { useSettings } from "@/lib/settings";
 import { CIRC, formOf, homographHint, splitMean, type Word } from "@/lib/words";
@@ -142,7 +142,7 @@ export default function TypePanel({
     if (!live || !w || !normalize(text)) return;
     if (echoes(text, w)) return say("見出しと同じ。意味で答える", false);
     const { fresh: hit, already, wrong, half } = judgeAnswer(text, w.means, st.found);
-    if (!hit.length && !wrong.length && (already || half)) return say(half ? "反語なら「〜ない」まで答える" : "もう答えた意味", false);
+    if (!hit.length && !wrong.length && (already || half)) return say(half ? HALF_NOTE[half] : "もう答えた意味", false);
     const found = new Set([...st.found, ...hit]);
     const lost = wrong.length || !hit.length ? PENALTY : 0;
     if (found.size >= w.means.length) {

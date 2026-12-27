@@ -746,7 +746,7 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 @keyframes hy-float { to { transform: translateY(-8px); } }
 .hy-enshrined > .hy-icon { width: min(150px, 24vh); height: min(150px, 24vh); }
 /* 影は動かない絵だけに付ける（光や星ごと包むと、毎コマ影を計算し直す） */
-.hy-enshrined :is(svg.hy-icon, .hy-art) { filter: drop-shadow(0 0 16px rgb(255 211 77 / .8)); }
+.hy-enshrined > .hy-icon { background: radial-gradient(closest-side, rgb(255 211 77 / .5), transparent); }
 .hy-enshrined > b { padding: 0 10px; background: #1b0a2b; font-size: 21px; font-weight: 400; white-space: nowrap; }
 .hy-enshrined > small { white-space: nowrap; padding: 0 8px; background: #1b0a2b; font-size: 12px; }
 .hy-enshrined > small:not(.hy-eff) { background: #ffd9a0; color: #2b1238; font-weight: 700; }
@@ -770,6 +770,8 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 .hy-slip:is(.hy-r4, .hy-r5) { background: linear-gradient(160deg, #fff3cf, #ffd98a); }
 .hy-slip > div { display: grid; grid-template-columns: 84px 1fr; align-items: center; column-gap: 10px; }
 .hy-slip .hy-icon { grid-row: 1 / 3; width: 84px; height: 84px; }
+/* 紙の色と混ざらないように、絵は運の色のふちの付いた暗い台にのせる */
+.hy-slip .hy-icon { border: 2.5px solid var(--r); border-radius: 14px; background: radial-gradient(closest-side, color-mix(in srgb, var(--r) 45%, #1b0a2b), #1b0a2b 130%); }
 .hy-slip h2 { align-self: end; font-size: 25px; line-height: 1.25; }
 .hy-slip-new { align-self: start; font-size: 13px; } .hy-slip-new b { display: block; color: #a8201f; }
 .hy-slip .hy-hero { padding: 4px 8px; background: #2b1238; color: #fff; font-size: 14px; } .hy-slip .hy-hero b { font-size: 28px; }

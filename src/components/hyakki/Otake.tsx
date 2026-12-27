@@ -5,7 +5,7 @@ import {
   AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
   type EdgeAt, type Ougi, type QuestId,
 } from "@/lib/hyakki";
-import { judgeAnswer } from "@/lib/answer-match";
+import { alike } from "@/lib/answer-match";
 import { distractors } from "@/lib/distractors";
 import { isKnown, isWeak, type ProgressMap } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
@@ -41,11 +41,11 @@ function ask(sword: number, w: Word): Q | null {
   const mean = askMean(w);
   if (!mean) return null;
   if (sword === 0) {
-    const others = distractors(w, "w2m", 9).flatMap((x) => askMean(x) ?? []).filter((m) => !judgeAnswer(m, w.means).fresh.length);
+    const others = distractors(w, "w2m", 9).flatMap((x) => askMean(x) ?? []).filter((m) => !alike(m, w.means));
     const opts = shuffle([...new Set([mean, ...others])].slice(0, 4));
     return opts.length < 3 ? null : { sword, w, head: w.word, font: true, opts, ok: opts.indexOf(mean), truth: mean };
   }
-  const others = distractors(w, "m2w", 7).filter((x) => !judgeAnswer(mean, x.means).fresh.length).slice(0, 3);
+  const others = distractors(w, "m2w", 7).filter((x) => !alike(mean, x.means)).slice(0, 3);
   if (others.length < 2) return null;
   const words = shuffle([w, ...others]);
   if (sword === 1) return { sword, w, head: `「${mean}」`, font: false, opts: words.map((x) => x.word), ok: words.indexOf(w), truth: mean };

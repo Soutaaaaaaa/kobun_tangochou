@@ -39,13 +39,29 @@ const TREASURES3: Partial<Record<TreasureId, string>> = {
 
 export const ITEM_ART = { ...WEAPON_ART, ...WEAPON_ART2, ...WEAPONS3, ...WEAPONS4, ...WEAPONS5, ...WEAPONS6, ...TREASURE_ART, ...TREASURES3, ...TREASURES4, ...TREASURES6 } as Record<ItemId, string>;
 
-const LUM = `<feColorMatrix type="matrix" values=".34 .5 .16 0 0 .34 .5 .16 0 0 .34 .5 .16 0 0 0 0 0 1 0"/>`;
-const ramp = (r: string, g: string, b: string) => `<feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer>`;
 /** 金（1）・ダイヤ（2）の絵の上でまたたく星 [中心x, 中心y, 半径]。絵の中では動かさず、ItemIcon が1つずつ別の層で重ねる */
 export const STARS: Record<1 | 2, [number, number, number][]> = { 1: [[98, 26, 13], [24, 90, 9]], 2: [[98, 24, 17], [22, 88, 12], [82, 96, 9], [26, 26, 8]] };
-const box = 'x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"';
-/** 金（1）・ダイヤ（2）の版 */
-export const variantArt = (art: string, v: 1 | 2) =>
-  v === 1
-    ? `<defs><filter id="hy-gold" ${box}>${LUM}${ramp(".36 .72 .96 1 1", ".16 .42 .72 .88 .98", ".02 .06 .16 .45 .82")}</filter></defs><g filter="url(#hy-gold)">${art}</g>`
-    : `<defs><filter id="hy-dia" ${box}>${LUM}${ramp(".10 .22 .45 .80 1", ".22 .58 .88 .98 1", ".58 .92 1 1 1")}</filter></defs><g filter="url(#hy-dia)">${art}</g>`;
+/** 明るさ（0・¼・½・¾・1）ごとの色 [赤, 緑, 青]。あいだの明るさは、両どなりを混ぜる */
+const RAMP: Record<1 | 2, number[][]> = {
+  1: [[0.36, 0.72, 0.96, 1, 1], [0.16, 0.42, 0.72, 0.88, 0.98], [0.02, 0.06, 0.16, 0.45, 0.82]],
+  2: [[0.1, 0.22, 0.45, 0.8, 1], [0.22, 0.58, 0.88, 0.98, 1], [0.58, 0.92, 1, 1, 1]],
+};
+function tint(hex: string, v: 1 | 2): string {
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+  const [r, g, b] = [0, 2, 4].map((k) => parseInt(full.slice(k, k + 2), 16) / 255);
+  const at = (0.34 * r + 0.5 * g + 0.16 * b) * 4;
+  const k = Math.min(3, Math.floor(at));
+  return RAMP[v].map((t) => Math.round((t[k] + (t[k + 1] - t[k]) * (at - k)) * 255).toString(16).padStart(2, "0")).join("");
+}
+const MADE = new Map<string, string>();
+/**
+ * 金（1）・ダイヤ（2）の版。絵の色を1つずつ、明るさに合わせた金・ダイヤの色に置きかえる。
+ * SVG の filter は使わない：iPhone では粗い画像にしてから引きのばされ、大きく出すとガビガビになる
+ */
+export function variantArt(art: string, v: 1 | 2): string {
+  const key = v + art;
+  let made = MADE.get(key);
+  // 色の指定がない所は黒なので、黒を置きかえた色を外側に付けておく
+  if (!made) MADE.set(key, (made = `<g fill="#${tint("000", v)}">${art.replace(/"#([0-9a-f]{6}|[0-9a-f]{3})"/gi, (_, c: string) => `"#${tint(c, v)}"`)}</g>`));
+  return made;
+}

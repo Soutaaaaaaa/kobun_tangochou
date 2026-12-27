@@ -10,6 +10,7 @@
  * - 類義語辞書（synonyms-raw.ts）の語は言い換えてもよい（すごい＝すばらしい、悲しい＝つらい…）
  * - 漢字まじりで答えても、漢字を読みに直して比べる（気のどく＝気の毒、変換ミスも）
  * - 少しの打ち間違い（4 文字以上で 1 文字、7 文字以上で 2 文字）は許す
+ * - [尊・本][謙・補] などの敬語の意味は、敬語の形で答えたときだけ正解（お仕えする ≠ 仕える）。判定は politeFor
  * - 「〜ない」「〜ず」の有無が違うものは、似ていても別の意味とする
  * - 最後は文字の並びの近さ（最長共通部分列の割合）で判定する
  */
@@ -835,6 +836,44 @@ function sameWord(input: string, a: string, b: string): boolean {
   return hit.length ? hit.some((x) => lb.has(plain(x))) : la.every((x) => lb.has(plain(x)));
 }
 
+/* ---------- 敬語 ---------- */
+type Keigo = "尊" | "謙" | "丁";
+/** 答え（そろえた形）に、その種類の敬語の言い方が入っているか。もともと敬意を含む語（参上・退出・献上など）も数える */
+const POLITE: Record<Keigo, RegExp> = {
+  尊: /[おご御].+に(な[らりるれっ]|$)|(?:^|[^か])なさ[いるっれ]|なされ|いらっしゃ|いらして|おいで|おっしゃ|仰|おおせ|くださ|下さ|召|めしあが|めし(に|て)|めされ|賜|たまわ|(ご覧|ごらん|御覧)(?!に(入|い)れ)|[ごお御]?存[知じ]|ごぞん|思し|おぼしめ|(ら|さ|わ|か|ま|が|ば|た|な)れ(る|た|て|ます|$)|おられ|お(見え|みえ|越し|こし|出まし|でまし|休み|やすみ)|おやり|遊ば|あそば|お耳/,
+  謙: /申|もうし|もうす|言上|ごんじょう|奏上|伺|うかが|参|まいる|まいり|まいっ|さんじょう|さんけい|いただ|頂|戴|ちょうだい|差し?(上|あ)げ|さしあげ|献上|けんじょう|進呈|しんてい|贈呈|ぞうてい|捧|ささげ|拝|はい(ちょう|じゅ|がん|けん)|奉[らりるれっ]|たてまつ|承|うけたまわ|賜|たまわ|いたす|いたし|致|退出|たいしゅつ|退席|たいせき|下が[らりるっ]|さが[らりるっ]|いとま|暇|辞去|じきょ|失礼|しつれい|伺候|しこう|入内|じゅだい|侍|はべ|控え|ひかえ|お目に|おめに(か|入|い)|(ご覧|ごらん|御覧)に(入|い)れ|[おご御].+(する|します|した|して|し|いたす)$/,
+  丁: /ます|まし(た|て)|です|でし(た|て)|ござ|おり(ます)?$/,
+};
+/** 印のない意味のうち、訳が敬語だけのもの（わたる・ものす の「いらっしゃる」） */
+const ONLY_SON = /^いらっしゃる$/;
+const KEIGO_OF = new Map<string, { kinds: Keigo[]; forms: string[] } | null>();
+/** 敬語の意味なら、認める敬語の種類と、単語帳の言い換え（とその読み） */
+function keigoOf(mean: string) {
+  let k = KEIGO_OF.get(mean);
+  if (k === undefined) {
+    const tag = /^\[(尊|謙|丁)/.exec(mean)?.[1] as Keigo | undefined;
+    const kind = tag ?? (ONLY_SON.test(mean) ? "尊" : undefined);
+    if (!kind) k = null;
+    else {
+      const forms = literalAlternatives(mean).flatMap((a) => [a, ...readingsOf(a), ...toKana(a)]);
+      // 謙譲語の訳でも「〜ます」のように、ほかの種類の言い方をするものがある（下二段の「たまふ」）
+      const other = kind !== "丁" && forms.some((a) => /^ます$|おります$/.test(a));
+      k = { kinds: other ? [kind, "丁"] : [kind], forms };
+    }
+    KEIGO_OF.set(mean, k);
+  }
+  return k;
+}
+/** 敬語の意味に、敬語の形で答えているか（敬語でない意味なら、いつも true） */
+function politeFor(input: string, mean: string): boolean {
+  const k = keigoOf(mean);
+  if (!k) return true;
+  const a = normalize(input);
+  if (k.kinds.some((x) => POLITE[x].test(a))) return true;
+  // 「お仕え」のような言いさしと、敬語の言い方の打ち間違い（いらしゃる）
+  return k.forms.some((x) => (/^[おご御]./.test(a) && a.length >= 3 && x.startsWith(a)) || (kanjiOf(a) === kanjiOf(x) && typos(a, x, 2) <= allowedTypos(Math.min(a.length, x.length))));
+}
+
 /**
  * その語にだけ認める言い換え：意味の欄の全体 → 意味 → それと同じとみる意味。
  * 類義語の表に入れると、同じ訳語をもつほかの語（嘆く＝かこつ など）まで正解になってしまうときに使う
@@ -846,13 +885,19 @@ const ONLY: Record<string, Record<string, string>> = {
   "早く|いつの間にか": { 早く: "早く〜したい" },
 };
 
+/** 惜しい答えの種類（judgeAnswer の half）と、そのとき画面に出す文 */
+export type Half = "" | "反語" | "敬語";
+export const HALF_NOTE: Record<Exclude<Half, "">, string> = { 反語: "反語なら「〜ない」まで答える", 敬語: "敬語の形で答える" };
+
 /**
  * 答えを判定する。answered: もう答えた意味の番号（よく似た意味が 2 つある単語でも、2 つ目に当たるように除いて探す）
  * - fresh: 新しく当たった意味の番号
  * - already: 答え済みの意味にだけ当たったかけらがある
  * - wrong: どの意味にも当たらなかったかけら
  *
- * - half: 反語の意味と疑問の言葉は合っているが、打ち消し（〜ない）まで答えていない（まちがいには数えない）
+ * - half: 惜しい答え（まちがいには数えない）。画面では HALF_NOTE の文を出す
+ *   - 反語：反語の意味と疑問の言葉は合っているが、打ち消し（〜ない）まで答えていない
+ *   - 敬語：敬語の意味に、敬語でない形で答えた（お仕えする に「仕える」）
  *
  * 疑問と反語の両方がある語では、「どうして」は疑問。反語は、打ち消しまで答えたら当てる
  * （「どうして〜か、いや〜ない」「どうして〜ない」「いや〜ない」「〜ない」「〜はずがない」。「反語」と書いてもよい）。
@@ -863,7 +908,7 @@ export function judgeAnswer(
   means: string[],
   answered: ReadonlySet<number> = new Set(),
   threshold = THRESHOLD,
-): { fresh: number[]; already: boolean; wrong: string[]; half: boolean } {
+): { fresh: number[]; already: boolean; wrong: string[]; half: Half } {
   const best = (sc: (m: string) => number, ok: (i: number) => boolean) => {
     let at = -1;
     let top = threshold - 1e-9;
@@ -882,9 +927,10 @@ export function judgeAnswer(
   const some = kinds.some((k) => k);
   const pair = kinds.includes("反語") && kinds.includes("疑問");
 
-  const pick = (s: string, taken: ReadonlySet<number>): number => {
+  /** loose：敬語の意味に、敬語でない形で答えたものも当たりとする */
+  const pick = (s: string, taken: ReadonlySet<number>, loose = false): number => {
     const q = readSaid(s);
-    const sc = (m: string) => Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0);
+    const sc = (m: string) => (loose || politeFor(s, m) ? Math.max(askScore(s, m, q, pair), only?.[m] ? askScore(s, only[m], q, pair) : 0) : 0);
     let i = best(sc, (k) => !taken.has(k));
     // 「〜ない」「〜はずがない」だけでも、打ち消しの気持ちがわかっているので、反語とする
     if (i < 0 && pair && !q.asks.length && JUST_NO.test(q.full)) i = kinds.findIndex((x, k) => x === "反語" && !taken.has(k) && meanAsk(means[k]).named);
@@ -919,7 +965,7 @@ export function judgeAnswer(
   const fresh: number[] = [];
   const wrong: string[] = [];
   let already = false;
-  let half = false;
+  let half: Half = "";
   /** 反語の意味に、打ち消しだけが足りない答えか */
   const nearly = (p: string) => {
     const q = readSaid(p);
@@ -937,12 +983,19 @@ export function judgeAnswer(
       // もう当てた意味に合う部分は、まちがいにしない。前に答えた意味なら「答え済み」、
       // 同じ答えの中で同じ意味を言い換えただけ（かわいい、いとしい）なら何もしない
       const j = pick(p, new Set());
-      if (nearly(p) && (j < 0 || answered.has(j))) half = true;
+      if (nearly(p) && (j < 0 || answered.has(j))) half = "反語";
+      else if (j < 0 && pick(p, got, true) >= 0) half = "敬語";
       else if (j < 0) wrong.push(p.trim());
       else if (answered.has(j)) already = true;
     }
   }
   return { fresh, already, wrong, half };
+}
+
+/** 答えとしてではなく、選択肢を選ぶときに使う：2つの意味が似ているか（敬語かどうかだけのちがいも、似ているとみなす） */
+export function alike(mean: string, means: string[]): boolean {
+  const { fresh, half } = judgeAnswer(mean, means);
+  return fresh.length > 0 || half === "敬語";
 }
 
 /** 今は使わないか、今とは意味のちがう見出し（形や品詞からわからないもの） */

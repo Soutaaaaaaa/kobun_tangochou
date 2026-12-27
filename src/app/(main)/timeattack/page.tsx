@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, judgeAnswer, normalize, prepareMeans, warmAnswerTables } from "@/lib/answer-match";
+import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -409,7 +409,7 @@ function Game({
     const { fresh, already, wrong, half } = judgeAnswer(input, w.means, found);
     if (!fresh.length) {
       if ((already || half) && !wrong.length) {
-        flash(half ? "反語なら「〜ない」まで答えてください" : "もう答えた意味です", false);
+        flash(half ? `${HALF_NOTE[half]}と正解です` : "もう答えた意味です", false);
         return;
       }
       miss(input.trim());

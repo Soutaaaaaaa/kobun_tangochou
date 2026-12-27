@@ -3,7 +3,7 @@ import {
 } from "./hyakki";
 import { DARES, type DareKind, type Rule } from "./hyakki-data";
 import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
-import { judgeAnswer } from "./answer-match";
+import { alike } from "./answer-match";
 import { distractors } from "./distractors";
 import { isKnown, type ProgressMap } from "./progress";
 import { dayKey, parseDayKey } from "./streak";
@@ -284,12 +284,12 @@ function kimoAsk(word: Word, { kind, n, sec, most = 3 }: (typeof KIMO_STEPS)[num
   for (const x of distractors(word, kind === "word" ? "m2w" : "w2m", need + 6)) {
     if (wrong.length === need) break;
     if (kind === "word") {
-      if (!judgeAnswer(one, x.means).fresh.length && !wrong.includes(x.word) && x.word !== word.word) wrong.push(x.word);
+      if (!alike(one, x.means) && !wrong.includes(x.word) && x.word !== word.word) wrong.push(x.word);
       continue;
     }
     // どちらから見ても同じ意味にならない物だけを、まちがいの選択肢にする
     const m = askMean(x);
-    if (m && !wrong.includes(m) && !judgeAnswer(m, word.means).fresh.length && !mine.some((r) => judgeAnswer(r, [m]).fresh.length)) wrong.push(m);
+    if (m && !wrong.includes(m) && !alike(m, word.means) && !mine.some((r) => alike(r, [m]))) wrong.push(m);
   }
   if (wrong.length < need) return null;
   const choices = shuffle([...right, ...wrong]);
