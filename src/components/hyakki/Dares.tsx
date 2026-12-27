@@ -214,7 +214,7 @@ export function NestBox({ open }: { open: Open }) {
         1戦 霊玉{NEST.fight}〜{NEST.elite}　主は霊玉{NEST.mid}と{NEST.goal}
       </Loot>
       <Rules>
-        <p>分かれ道で「戦う・宝・休む」を選びます。札の力は、その回だけのものです。負けると灯が1つ消え、{NEST.lamps}つとも消えると終わりです。1戦は5語。相手の体力は持ち物の強さに合わせて決まり、奥ほど札がないと苦しくなります。途中でやめても、続きから進めます。</p>
+        <p>分かれ道で「戦う・宝・休む」を選びます。札の力は、その回だけのものです。負けると灯が1つ消え、{NEST.lamps}つとも消えると終わりです。1戦は5語。相手の体力は今の装備の強さに合わせて決まり、奥ほど札がないと苦しくなります。途中でやめても、続きから進めます。</p>
       </Rules>
       <button className="hy-big" disabled={loading} onClick={() => open("nest")}>
         {on ? `続きから（${run.floor}階）` : "巣に入る"}

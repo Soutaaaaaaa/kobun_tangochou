@@ -1080,10 +1080,11 @@ const SLIPS = { usual: [4, 8], often: [1, 3, 5, 7, 8] };
 export type Blow = { dmg: number; big: boolean; miss: boolean; back: boolean };
 /**
  * その装備で1戦したときの目安。dmg＝与えるダメージ、gem＝武器・宝物で増える霊玉、slain＝倒せる数。
+ * often＝まちがえやすいとき（何枚目が「まだ」かを、0から数えて並べてもよい）。
  * 実際の戦いと同じ計算を、決まった10語（強敵は15語）でなぞる。くじの要素はないので、同じ装備ならいつも同じ数字になる
  */
-export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = false, log?: Blow[]): { dmg: number; gem: number; slain: number } {
-  const slips = often ? SLIPS.often : SLIPS.usual;
+export function trial(k: Kit, gear: Gear, first: Target, st: Style, often: boolean | readonly number[] = false, log?: Blow[]): { dmg: number; gem: number; slain: number } {
+  const slips = typeof often === "object" ? often : often ? SLIPS.often : SLIPS.usual;
   const atk = k.atk * st.power;
   let foe = first;
   let weak = isWeakTo(gear, foe.id);

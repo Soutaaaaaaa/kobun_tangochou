@@ -1,7 +1,7 @@
 import {
-  HAND, MAX_TR, TREASURES, YOKAI, advise, advised, adviseSoon, askMean, askMeans, foeInfo, jutsuPick, spellOf, targetOf, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type JutsuId, type Style, type Target,
+  HAND, MAX_TR, TREASURES, YOKAI, advise, advised, adviseSoon, askMean, askMeans, foeInfo, gearOf, jutsuPick, kitFor, targetOf, trial, typable, updateHyakki, weekOf, type FoeId, type FoeKind, type Gear, type JutsuId, type Style, type Target,
 } from "./hyakki";
-import { DARES, type DareKind, type Rule } from "./hyakki-data";
+import { DARES, JUTSU, type DareKind, type Rule } from "./hyakki-data";
 import type { HyakkiSave, Nest, TreasureId } from "./hyakki-save";
 import { alike } from "./answer-match";
 import { distractors } from "./distractors";
@@ -25,6 +25,27 @@ function hash(text: string): number {
 const wallOf = (size: number, rule?: Rule): Target => ({ kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 });
 /** 弱点もしかけもない相手に、size 語で与えるダメージの目安 */
 const power = (s: HyakkiSave, st: Style, size: number, rule?: Rule) => Math.max(20, advise(s, wallOf(size, rule), st, ["max"])[0].dmg);
+/** 巣の5語のうち、2語が「まだ」になる10通り */
+const NEST_SLIPS = [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].filter((b) => b > a).map((b) => [a, b]));
+/** 合わない装備のとき、巣の相手がどこまで手ごわくなるか */
+const NEST_EDGE = 1.2;
+/**
+ * 巣の相手の体力の元：今の装備で、5語のうち2語が「まだ」のときに与えるダメージの平均（おまかせなら、いちばん強い装備で計算する）。
+ * いちばん強い装備に合わせると、10語の戦い向きの装備（気がたまると強い武器など）では、5語とも正解しても倒せなかった。
+ * もっと強い装備を持っていれば NEST_EDGE 倍まで増やし、5語とも正解したときのダメージはこえないようにする。
+ * 宿した語はいつも出るとは限らないので、数えない
+ */
+function nestPower(s: HyakkiSave, st: Style): number {
+  const wall = wallOf(NEST.hand);
+  const reach = (gear: Gear) => {
+    const kit = { ...kitFor(s, gear, wall), em: new Map<number, number>() };
+    const dmg = (slips: readonly number[]) => trial(kit, gear, wall, st, slips).dmg;
+    return { mean: NEST_SLIPS.reduce((sum, at) => sum + dmg(at), 0) / NEST_SLIPS.length, full: dmg([]) };
+  };
+  const best = reach(advise(s, wall, st, ["max"])[0].gear);
+  const now = s.auto ? best : reach(gearOf(s));
+  return Math.max(20, Math.min(now.full, now.mean * Math.min(NEST_EDGE, Math.max(1, best.mean / Math.max(1, now.mean)))));
+}
 /** 相手の強さを自分の強さに合わせる挑戦（power を使う）で、計算に使う壁。ほかの相手は null */
 function wallFor(s: HyakkiSave, kind: FoeKind): Target | null {
   if (kind === "kaguya") return wallOf(HAND, kaguyaNow(s).task.rule);
@@ -171,9 +192,9 @@ export function doorsOf(run: Nest): Door[] {
 export function nestFoe(run: Nest): { id: FoeId; js: JutsuId[]; ratio: number } {
   const h = hash(`${run.seed}/${run.floor}/${run.room}`);
   const n = (run.floor < 3 ? 0 : run.floor < 7 ? 1 : 2) + (run.room === "elite" ? 1 : 0);
-  // 5枚の短い戦いなので、倒すまでの枚数が増える妖術は使わない
-  const js = jutsuPick(h % 97, Math.min(3, n)).filter((j) => spellOf([j]).ward + spellOf([j]).imps === 0 && j !== "henshin");
-  return { id: YOKAI[h % YOKAI.length].id, js: js.slice(Math.min(js.length, countOf(run.boons, "kiyome"))), ratio: (0.5 + 0.22 * (run.floor - 1)) * (run.room === "elite" ? 1.35 : run.room === "boss" ? 1.25 : 1) };
+  // 5枚の短い戦いなので、倒すまでの枚数が増える妖術（JUTSU の hard）と、3連するまで武器が効かない「武器封じ」は使わない
+  const js = jutsuPick(h % 97, Math.min(3, n)).filter((j) => !JUTSU[j].hard && j !== "fuin");
+  return { id: YOKAI[h % YOKAI.length].id, js: js.slice(Math.min(js.length, countOf(run.boons, "kiyome"))), ratio: (0.45 + 0.2 * (run.floor - 1)) * (run.room === "elite" ? 1.35 : run.room === "boss" ? 1.2 : 1) };
 }
 const setNest = (fn: (run: Nest, s: HyakkiSave) => { run: Nest; gain?: number } | null) =>
   updateHyakki((s) => {
@@ -327,7 +348,7 @@ export function foeFor(s: HyakkiSave, kind: FoeKind, today: string, st: Style): 
   }
   if (kind === "su" && s.su.run?.room) {
     const f = nestFoe(s.su.run);
-    const hp = round(power(s, st, NEST.hand) * f.ratio);
+    const hp = round(nestPower(s, st) * f.ratio);
     return { ...usual, kind, id: f.id, name: `${s.su.run.room === "boss" ? "巣の主・" : ""}${foeInfo(f.id).name}`, hp, max: hp, js: f.js, size: NEST.hand };
   }
   return usual;
