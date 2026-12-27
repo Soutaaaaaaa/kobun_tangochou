@@ -142,8 +142,10 @@ function Home({ open }: { open: (v: string) => void }) {
             {goal > 0 && <b>{todayAnswers >= goal ? "今日の目標達成" : `今日 ${todayAnswers}/${goal}`}</b>}
             <button onClick={() => open("quest")}>依頼 {done}/{quests.length * 3}</button>
           </span>
-          <Link prefetch href="/settings" className="hy-gear">
-            設定
+          <Link prefetch href="/settings" className="hy-gear" aria-label="設定">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
           </Link>
         </div>
         <div className="hy-sp" />
@@ -157,7 +159,7 @@ function Home({ open }: { open: (v: string) => void }) {
               体力 {left}/{y.max}
             </span>
           </div>
-          <GearTip trick={TRICK[y.id].text} />
+          <GearTip trick={y.id} />
           <RankBar progress={progress} />
           <ModeSwitch />
           {fight ? (

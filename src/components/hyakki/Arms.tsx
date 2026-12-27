@@ -5,9 +5,9 @@ import { loadCharms } from "@/lib/lazy";
 import { loadPart } from "@/lib/load-part";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AWAKE, JUTSU, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  AWAKE, JUTSU, TRICK, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
   adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
-  type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type WeaponId,
+  type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type YokaiId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
@@ -21,6 +21,7 @@ import { Rules } from "./ChallengeMap";
 import { BarKey, Bars, Diff, Mark } from "./Gauge";
 import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
+import { Badges, type Badge } from "./Badges";
 import { Cell, Gain, Hero, Pips } from "./Shelf";
 import { calm, ItemIcon, Sheet, VBadge } from "./parts";
 
@@ -70,7 +71,7 @@ function useAdvice(kind: FoeKind, goals: string) {
 const times = (a: number, b: number) => (Math.round((a / Math.max(1, b)) * 10) / 10).toFixed(1);
 
 /** 弱点と、1戦で与えるダメージの目安。もっと合う装備があれば、その場で変えられる */
-export function GearTip(p: { kind?: FoeKind; trick?: string }) {
+export function GearTip(p: { kind?: FoeKind; /** しかけを見せる、いつもの妖怪 */ trick?: YokaiId }) {
   const { s } = useHyakki();
   const st = useStyle(p.kind ?? "");
   const [, redraw] = useState(0);
@@ -79,7 +80,7 @@ export function GearTip(p: { kind?: FoeKind; trick?: string }) {
   useEffect(() => (ready ? undefined : readyFoe(s, p.kind ?? "", st, () => redraw((n) => n + 1))), [ready, s, st, p.kind]);
   return ready ? <Tip {...p} /> : <p className="hy-foenote"><span>相手の強さを計算中</span></p>;
 }
-function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
+function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
   const { s, foe, st, now, list } = useAdvice(kind, "max");
   const best = list?.[0];
   const [done, setDone] = useState(false);
@@ -90,12 +91,16 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
   const on = isWeakTo(gear, foe.id);
   const kit = loadout({ ...s, ...gear });
   const dmg = s.auto && best ? best.dmg : now.dmg;
+  const hit = WEAK[foe.id].ids.filter((id) => id === gear.eq || id === gear.eq2);
+  const marks: Badge[] = [
+    // 弱点は、武器の絵で見せる（持っている物を先に、2つまで）
+    ...(on ? hit : [...WEAK[foe.id].ids].sort((a, b) => Number(s.lv[b] > 0) - Number(s.lv[a] > 0))).slice(0, 2).map((id): Badge => ({ icon: { item: id }, name: "弱点", big: on ? `×${WEAK_MUL}` : undefined, text: `${WEAK[foe.id].name}が弱点。${on ? `今の装備で、攻撃が${WEAK_MUL}倍` : `装備すると、攻撃が${WEAK_MUL}倍`}`, tone: on ? "good" : "off" })),
+    ...(trick ? [{ icon: trick, name: TRICK[trick].name, text: TRICK[trick].text, tone: "bad" } as Badge] : []),
+    ...foe.js.map((j): Badge => (readyFor(kit, foe.js, j) ? { icon: j, name: JUTSU[j].name, big: "防ぐ", text: `今の装備で防げる（${JUTSU[j].text}）`, tone: "good" } : { icon: j, name: JUTSU[j].name, text: JUTSU[j].text, tone: "bad" })),
+  ];
   return (
-    <p className="hy-foenote">
-      <span className={on ? "hy-sharp" : ""}>
-        弱点　{WEAK[foe.id].name}
-        {on && `（攻撃${WEAK_MUL}倍）`}
-      </span>
+    <div className="hy-foenote">
+      <Badges list={marks} up />
       <span>1戦で約{dmg}</span>
       {s.auto ? (
         <span className="hy-sharp">おまかせ中</span>
@@ -111,14 +116,7 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: string }) {
       ) : (
         done && <span className="hy-sharp">おすすめの装備にした</span>
       )}
-      {trick && <span className="hy-trick">しかけ　{trick}</span>}
-      {foe.js.map((j) => (
-        <span key={j}>
-          <b className="hy-jutsu">{JUTSU[j].name}</b>
-          {readyFor(kit, foe.js, j) ? <span className="hy-sharp">今の装備で防げる</span> : JUTSU[j].text}
-        </span>
-      ))}
-    </p>
+    </div>
   );
 }
 

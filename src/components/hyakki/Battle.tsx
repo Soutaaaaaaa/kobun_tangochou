@@ -24,6 +24,8 @@ import { makeFx, type Fx } from "./fx";
 import { useWarmAuto } from "./Arms";
 import TypePanel from "./TypePanel";
 import { ItemIcon, Keep, RankBar, calm } from "./parts";
+import { Badges, edgeBadge, type Badge } from "./Badges";
+import { Onmyoji, type Act } from "./Onmyoji";
 
 /** 戦い方：ふつう・苦手・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
 export type BattleKind = HandKind | "tower" | "raid" | BossId | DareKind;
@@ -262,6 +264,10 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     [hand, kind, once, start, typed],
   );
 
+  /** 自分（陰陽師）の動き */
+  const [me, setMe] = useState<{ act: Act; k: number }>({ act: "", k: 0 });
+  const move = useCallback((act: Act) => setMe((m) => ({ act, k: m.k + 1 })), []);
+
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -365,6 +371,16 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     // 絵の大きさは、キーボードで縮まない外側（.hy）に合わせてある
     const k = sceneScale(w, root.current?.closest(".hy")?.clientHeight ?? h);
     return { w, h, k, x: w / 2, y: BOSS_Y * k };
+  };
+
+  /** 弓を持つ手の位置（文字の大きさの設定の拡大は割りもどす） */
+  const grip = () => {
+    const r = root.current;
+    const b = r?.querySelector(".hy-me-bow > span")?.getBoundingClientRect();
+    if (!r || !b) return { x: 100, y: 400 };
+    const o = r.getBoundingClientRect();
+    const z = o.width / (r.clientWidth || 1);
+    return { x: (b.left + b.width / 2 - o.left) / z, y: (b.top + b.height / 2 - o.top) / z };
   };
 
   const finish = useCallback(() => {
@@ -609,6 +625,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       });
       keep(ahead({ ...ref.current, ...mask }, hp, start));
 
+      if (ok) move(weapon.bow ? "shot" : "atk");
       const p = place();
       const e = card.current;
       if (e) {
@@ -621,7 +638,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
         // 敵の動きの知らせ（倒したときは出さない）
         const act = killed ? "" : om.bit ? "連を食われた" : om.smash ? "大技をくらった" : fled ? "逃げられた" : mask.foe ? "姿を変えた" : om.parry ? "大技を止めた" : calmed ? "生霊が離れた" : "";
         if (hit) {
-          fx.current?.slash(p.x, p.y, Math.max(0.6, p.k), hit.big, weapon.color, !!weapon.bow);
+          fx.current?.slash(p.x, p.y, Math.max(0.6, p.k), hit.big, weapon.color, weapon.bow ? grip() : null);
           fx.current?.burst(p.x, p.y, hit.big ? 46 : 18, ["#fff", weapon.color, "#ffd0a8"]);
           if (killed) {
             buzz([40, 60, 120]);
@@ -635,12 +652,15 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
             dmg: { text: hit.dmg === 0 ? "0" : `${hit.dmg}${grown ? `　再生+${grown}` : ""}`, k: key, big: hit.big && hit.dmg > 0 },
             say: duo ? { text: duo.name, k: key } : killed ? { text: "討ち取った", k: key } : act ? { text: act, k: key } : roused ? { text: "本気", k: key } : freed ? { text: "成仏", k: key } : cut && !y.unit ? { text: "糸を断った", k: key } : blocked ? { text: y.rule === "fast" ? "遅い" : "3連から当たる", k: key } : back ? { text: "取り返した", k: key } : past?.stop && !y.then ? { text: past.stop === "結界" ? (sp.ward === 0 ? "結界を破った" : "結界") : past.stop === "手下" ? (sp.imps === 0 ? "手下を片づけた" : "手下を倒した") : past.stop, k: key } : dodged ? { text: "分身", k: key } : y.unit ? { text: y.dare === "ada" ? "討った" : "言い当てた", k: key } : hit.big ? { text: "会心", k: key } : null,
           });
-        } else put({ hp, ...mask, pose: fled ? "gone" : ghost ? "hit" : "eat", poseKey: key, dmg: ghost ? { text: String(ghost), k: key, big: false } : heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: act || (ghost ? "物の怪" : kept ? "連を守った" : combo > 0 ? `${combo}連は残った` : "奪われた"), k: key } });
+        } else {
+          if (!ghost && !fled) move(kept ? "ward" : "hurt");
+          put({ hp, ...mask, pose: fled ? "gone" : ghost ? "hit" : "eat", poseKey: key, dmg: ghost ? { text: String(ghost), k: key, big: false } : heal ? { text: `回復+${heal}`, k: key, big: false } : null, say: { text: act || (ghost ? "物の怪" : kept ? "連を守った" : combo > 0 ? `${combo}連は残った` : "奪われた"), k: key } });
+        }
       }, 300);
       later(next, killed || duo ? 1400 : ok && !hit?.big && !roused && !freed && !cut && !om.bit && !om.smash && !om.parry && !fled && !mask.foe && !calmed ? 640 : 1000);
       return true;
     },
-    [keep, kind, later, next, progress, put, record, s.dmg, s.pl, s.stage, start, typed, weapon],
+    [keep, kind, later, move, next, progress, put, record, s.dmg, s.pl, s.stage, start, typed, weapon],
   );
   const solve = useCallback(() => void judge(true), [judge]);
   /** 今の語を ok で終えたあと、まだ次の語があるか（最後の語のあとはキーボードを出さない） */
@@ -677,11 +697,19 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
   const wind = windy(g);
   const noart = y.rule === "noart";
   const trick = trickNote(g, typed);
-  const note = trick && !trick.good && (start.ids.includes("uzuchi") || start.ids.includes("goshin") || start.fu === "nu") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { text: `${start.fu === "nu" ? "「ず」の護符" : "魔よけ"}　しかけが効かない`, good: true } : trick;
+  const note: Badge | null = trick && trick.tone !== "good" && (start.ids.includes("uzuchi") || start.ids.includes("goshin") || start.fu === "nu") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { icon: trick.icon, name: "防いだ", text: `${start.fu === "nu" ? "「ず」の護符" : "魔よけ"}で、しかけが効かない`, tone: "good" } : trick;
   const js = jutsuOn(start, y.js);
+  const sharp = start.sharp(y.id) && !y.then && !y.unit && seesWeak(js, g.hits);
   const spells = jutsuNotes(start, js, { ...g, typed }, w);
   const edges = w && !g.busy && !y.unit ? edgeNotes(armsFree(js, g.combo + 1) ? start : unarmed(start), edgeAt(g, w, progress.get(w.n), comboFrom(start, g.combo, g.saved) + 1, false, typed, start), g.saved) : [];
   const soul = w && g.phase === 1 ? start.souls.get(w.n) : undefined;
+  const theirs: Badge[] = [
+    ...(sharp ? [{ icon: { item: start.ids.find((id) => WEAK[y.id].ids.some((x) => x === id)) ?? start.gear.eq }, name: "弱点", big: `×${WEAK_MUL}`, text: `弱点の武器で、攻撃が${WEAK_MUL}倍`, tone: "good" } as Badge] : []),
+    ...(note ? [note] : []),
+    ...spells,
+    ...(soul !== undefined && !g.busy ? [{ icon: "onryo", name: "怨霊", dots: [soul, GHOST.days], text: `怨霊の語。${GHOST.days}日「覚えた」にすると成仏する（いま${soul}日）`, tone: "off" } as Badge] : []),
+  ];
+  const mine: Badge[] = [...(y.raid && start.boost > 1 ? [{ icon: "hatsu", name: "初戦", big: `×${start.boost}`, text: `今日の初戦なので、攻撃が${start.boost}倍`, tone: "good" } as Badge] : []), ...edges.map(edgeBadge)];
   const ougi = y.unit ? null : (
     <Keep className={`hy-ougi ${!noart && (g.ki >= KI || g.art) ? "hy-full" : ""}`} onTap={unleash} disabled={noart || g.ki < KI || g.busy || g.flipped}>
       {noart ? (
@@ -716,6 +744,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     <div ref={root} className="hy-fight">
       <Scene yokai={y.id} gold={!!y.then && !g.ended} pose={g.pose} poseKey={g.poseKey} rage={!g.ended && (g.phase === 2 || (y.armor && g.hp <= y.max / 2))} />
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
+      {me.act === "hurt" && !g.ended && <i key={me.k} className="hy-ouch" aria-hidden="true" />}
       {!g.ended && (
         <>
           {!g.coming &&
@@ -744,6 +773,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
                 ×
               </button>
               <div className="hy-meter hy-hp" role="img" aria-label={`${y.name}の体力 ${g.hp}/${y.max}`}>
+                <i className="hy-trail" style={{ transform: `scaleX(${g.hp / y.max})` }} />
                 <i style={{ transform: `scaleX(${g.hp / y.max})` }} />
               </div>
               <b className="hy-count">{g.phase === 2 ? `残り${g.deck.length - Math.max(0, g.i)}` : `${g.i + 1}/${g.deck.length}`}</b>
@@ -752,7 +782,14 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
               <span>
                 {y.floor && `第${y.floor}話　`}
                 {y.name}　<b className="hy-left">{g.hp}/{y.max}</b>
-                {g.slain.length > 0 && !y.dare && <em>{g.slain.length}体 退治</em>}
+                {g.slain.length > 0 && !y.dare && (
+                  <em role="img" aria-label={`${g.slain.length}体 退治`}>
+                    {g.slain.slice(-5).map((_, k) => (
+                      <i key={k} />
+                    ))}
+                    {g.slain.length > 5 && g.slain.length}
+                  </em>
+                )}
               </span>
               {g.combo > 1 && !g.riddle && !g.fake && (!g.flipped || g.busy) && (
                 <span key={g.combo} className="hy-combo hy-brush">
@@ -761,20 +798,9 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
               )}
             </div>
             <div className="hy-slot">
-              {!g.flipped && (
-                <p className="hy-notes">
-                  {start.sharp(y.id) && !y.then && !y.unit && seesWeak(js, g.hits) && <span className="hy-sharp">弱点 {WEAK_MUL}倍</span>}
-                  {spells.map((x) => (
-                    <span key={x.text} className={x.good ? "hy-sharp" : "hy-spell"}>{x.text}</span>
-                  ))}
-                  {y.raid && start.boost > 1 && <span className="hy-sharp">今日の初戦 {start.boost}倍</span>}
-                  {soul !== undefined && !g.busy && <span className="hy-ghost">怨霊　{soul}/{GHOST.days}</span>}
-                  {note && <span className={note.good ? "hy-sharp" : wind ? "hy-wind" : ""}>{note.text}</span>}
-                  {edges.map((x) => (
-                    <span key={x.text} className={x.good ? "hy-edge" : ""}>{x.text}</span>
-                  ))}
-                </p>
-              )}
+              <Onmyoji s={s} eq={start.gear.eq} act={me.act} k={me.k} glow={Math.min(1, g.combo / 10)} aura={g.art ? weapon.color : ""} />
+              {!g.flipped && <Badges list={theirs} className="hy-theirs" />}
+              {!g.flipped && !g.riddle && !g.fake && <Badges list={mine} className={`hy-mine ${typed ? "hy-mine-t" : ""}`} up />}
               {typed && !g.flipped && started && ougi}
               {g.riddle && <RiddleBox r={g.riddle} onPick={solveRiddle} />}
               {g.fake && <FakeBox r={g.fake} onPick={solveFake} />}
@@ -803,7 +829,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
               {g.flipped ? (
                 <>
                   <button className="hy-ok" onClick={() => judge(true)}>
-                    ← 覚えた
+                    <ItemIcon id={start.gear.eq} />← 覚えた
                   </button>
                   <button className="hy-ng" onClick={() => judge(false)}>
                     まだ →
@@ -981,54 +1007,58 @@ const edgeAt = (c: G, w: Word, p: WordProgress | undefined, combo: number, fast:
   slain: c.slain.length, crits: c.crits, lastCrit: c.lastCrit, clean: c.phase === 1 && c.lost.length === 0, means: w.means.length, missed: (p?.wrong_count ?? 0) > 0, idx: c.i, rest: c.deck.length - 1 - c.i,
   spells: c.foe.js.length, vital: c.foe.js.includes("kyusho"), full: c.ki >= KI && !c.art,
 });
-/** 今のしかけの様子を、短く知らせる */
-function trickNote(g: G, typed: boolean): { text: string; good: boolean } | null {
+/** 今のしかけの様子の印 */
+function trickNote(g: G, typed: boolean): Badge | null {
   if (g.foe.unit) return null;
-  switch (g.foe.id) {
+  const id = g.foe.id;
+  switch (id) {
     case "kitsune":
-      return g.broke ? { text: "見破った 1.5倍", good: true } : null;
+      return g.broke ? { icon: id, name: "見破った", big: "×1.5", text: "化けているのを見破ったので、攻撃が1.5倍", tone: "good" } : null;
     case "nekomata":
-      return g.combo >= 3 ? { text: "姿をとらえた 1.3倍", good: true } : { text: `闇にひそむ　あと${3 - g.combo}連`, good: false };
+      return g.combo >= 3 ? { icon: id, name: "とらえた", big: "×1.3", text: "3連したので、姿をとらえて攻撃が1.3倍", tone: "good" } : { icon: id, name: "闇", dots: [g.combo, 3], text: `闇にひそんで、攻撃が8割。あと${3 - g.combo}連で1.3倍`, tone: "bad" };
     case "oni":
-      return { text: "会心がよくきく", good: false };
+      return { icon: id, name: "かたい皮", text: "ふつうの攻撃は9割。会心は1.4倍きく", tone: "off" };
     case "tsuchigumo":
-      return g.broke ? { text: "糸を断った 1.3倍", good: true } : { text: `糸　あと${Math.max(1, 3 - g.combo)}連で断つ`, good: false };
+      return g.broke ? { icon: id, name: "断った", big: "×1.3", text: "糸を断ったので、攻撃が1.3倍", tone: "good" } : { icon: id, name: "糸", dots: [Math.min(2, g.combo), 3], text: `糸がからんで、攻撃が7割。あと${Math.max(1, 3 - g.combo)}連で断って1.3倍`, tone: "bad" };
     case "tengu":
-      return windy(g) ? { text: typed ? "つむじ風　急げば1.5倍" : `つむじ風　${WIND.sec}秒でめくれば1.5倍`, good: false } : null;
+      return windy(g) ? { icon: id, name: "急げ", big: "×1.5", text: typed ? "つむじ風。時間のうちに答えれば1.5倍" : `つむじ風。${WIND.sec}秒でめくれば1.5倍`, tone: "good" } : null;
     default:
-      return g.foe.armor && g.hp <= g.foe.max / 2 ? { text: "本気　会心だけがきく", good: false } : null;
+      return g.foe.armor && g.hp <= g.foe.max / 2 ? { icon: "honki", name: "本気", text: "本気になった。会心だけがきく", tone: "bad" } : null;
   }
 }
 
-/** 妖術のうち、次の1枚に関わるものを短く知らせる */
-function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { typed: boolean }, w?: Word): { text: string; good: boolean }[] {
+/** 妖術のうち、次の1枚に関わるものの印 */
+function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { typed: boolean }, w?: Word): Badge[] {
   // 護身剣があれば、攻撃は下がらない
   const shield = k.ids.includes("goshin");
-  const out: { text: string; good: boolean }[] = [];
-  const add = (text: string, good = false) => void out.push({ text, good });
-  if (g.foe.rule === "notr") add("宝物の力は使えない");
-  if (g.foe.rule === "three") add(`「まだ」 ${g.miss}/3　3回で負け`);
-  if (g.foe.rule === "fast" && w) add(g.typed ? `${FAST.type * w.means.length}秒以内に全部言えば当たる` : `${FAST.card}秒以内にめくれば当たる`);
-  if (g.foe.rule === "combo") add(g.combo >= 2 ? "当たる" : `あと${2 - g.combo}連で当たるようになる`, g.combo >= 2);
-  if (g.foe.then) add(`逃げるまで　あと${g.sp.bite}枚`);
-  if (g.sp.lens !== 1 && !(g.sp.lens < 1 && shield)) add(g.sp.lens > 1 ? `見抜いた ${g.sp.lens}倍` : "化かされた　攻撃半分", g.sp.lens > 1);
-  if (g.sp.curse > 0 && !shield) add(`攻撃半分　あと${g.sp.curse}回`);
+  const out: Badge[] = [];
+  const add = (icon: Badge["icon"], name: string, text: string, more: Partial<Badge> = {}) => void out.push({ icon, name, text, tone: "bad", ...more });
+  if (g.foe.rule === "notr") add("notr", "宝物なし", "宝物の力は使えない");
+  if (g.foe.rule === "three") add("three", "まだ", `「まだ」が3回で負け（いま${g.miss}回）`, { dots: [g.miss, 3] });
+  if (g.foe.rule === "fast" && w) {
+    const sec = g.typed ? FAST.type * w.means.length : FAST.card;
+    add("toki", "急げ", g.typed ? `${sec}秒以内に全部言えば当たる` : `${sec}秒以内にめくれば当たる`, { big: `${sec}秒` });
+  }
+  if (g.foe.rule === "combo") add("ren", g.combo >= 2 ? "当たる" : "連で当たる", g.combo >= 2 ? "3連になるので当たる" : `あと${2 - g.combo}連で当たるようになる`, g.combo >= 2 ? { tone: "good" } : { dots: [g.combo, 2] });
+  if (g.foe.then) add("nigeru", "逃げる", `あと${g.sp.bite}枚で逃げる`, { big: `${g.sp.bite}枚` });
+  if (g.sp.lens !== 1 && !(g.sp.lens < 1 && shield)) add("me", g.sp.lens > 1 ? "見抜いた" : "化かされた", g.sp.lens > 1 ? `見抜いたので、次の攻撃が${g.sp.lens}倍` : "化かされたので、次の攻撃が半分", { big: g.sp.lens > 1 ? `×${g.sp.lens}` : "半分", tone: g.sp.lens > 1 ? "good" : "bad" });
+  if (g.sp.curse > 0 && !shield) add("noroi", "呪い", `攻撃が半分になる。あと${g.sp.curse}回`, { big: "半分", dots: [g.sp.curse, 2] });
   for (const id of js) {
-    if (id === "kekkai" && g.sp.ward > 0) add(`結界　あと${g.sp.ward}回`);
-    if (id === "mikiri") add("見切り　一撃3分の1まで");
-    if (id === "saisei") add("再生");
-    if (id === "bunshin" && !shield && g.hits % 2 === 1) add("分身　会心でないと3割");
-    if (id === "teshita" && g.sp.imps > 0) add(`手下　あと${g.sp.imps}体`);
-    if (id === "henshin" && !turned(js, g.hp, g.foe.max)) add("変身　体力半分で姿が変わる");
-    if (id === "hitokuchi") add(`鬼の一口まで　あと${g.sp.bite}枚`);
-    if (id === "oowaza") add(`大技まで　あと${g.sp.blow}枚`);
+    if (id === "kekkai" && g.sp.ward > 0) add(id, "結界", `攻撃をはね返す。あと${g.sp.ward}回`, { dots: [g.sp.ward, 2] });
+    if (id === "mikiri") add(id, "見切り", "1回の攻撃で減るのは、体力の3分の1まで");
+    if (id === "saisei") add(id, "再生", "倒しきれないと、少し回復する");
+    if (id === "bunshin" && !shield && g.hits % 2 === 1) add(id, "分身", "会心でないと、攻撃が3割になる");
+    if (id === "teshita" && g.sp.imps > 0) add(id, "手下", `手下を倒すまで、本体に当たらない。あと${g.sp.imps}体`, { dots: [g.sp.imps, 2] });
+    if (id === "henshin" && !turned(js, g.hp, g.foe.max)) add(id, "変身", "体力が半分になると、姿が変わる");
+    if (id === "hitokuchi") add(id, "鬼の一口", `あと${g.sp.bite}枚のうちに倒さないと、連を食われる`, { big: `${g.sp.bite}枚` });
+    if (id === "oowaza") add(id, "大技", `あと${g.sp.blow}枚で大技がくる。会心か奥義で止められる`, { big: `${g.sp.blow}枚` });
     if (id === "ikiryo" && w && g.sp.ghost > 0) {
-      if (g.sp.ghost === w.n) add("生霊の語　正解で2倍", true);
-      else if (!readyFor(k, js, "ikiryo")) add(`生霊「${BYNUM.get(g.sp.ghost)?.word}」　攻撃4割`);
+      if (g.sp.ghost === w.n) add(id, "生霊の語", "生霊が憑いた語。正解すると離れて、攻撃が2倍", { big: "×2", tone: "good" });
+      else if (!readyFor(k, js, "ikiryo")) add(id, "生霊", `「${BYNUM.get(g.sp.ghost)?.word}」に正解するまで、攻撃が4割`);
     }
-    if (id === "fuin" && g.combo < 2) add(`武器封じ　あと${3 - g.combo}連`);
-    if (id === "kakushi" && g.hits < 2) add(`弱点かくし　あと${2 - g.hits}回`);
-    if (id === "kyusho" && w && w.means.length >= 3) add("急所　2倍", true);
+    if (id === "fuin" && g.combo < 2) add(id, "武器封じ", `武器の強みが効かない。あと${3 - g.combo}連`, { dots: [g.combo, 3] });
+    if (id === "kakushi" && g.hits < 2) add(id, "弱点隠し", `弱点が効かない。あと${2 - g.hits}回当てる`, { dots: [g.hits, 2] });
+    if (id === "kyusho" && w && w.means.length >= 3) add(id, "急所", "意味が3つ以上ある語なので、攻撃が2倍", { big: "×2", tone: "good" });
   }
   return out;
 }

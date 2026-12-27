@@ -85,15 +85,15 @@ export function makeFx(c: HTMLCanvasElement, still: boolean) {
       }
       go();
     },
-    /** arrow：弓は下から矢が飛ぶ。それ以外は斬る */
-    slash(x: number, y: number, k: number, big: boolean, col: string, arrow: boolean) {
+    /** arrow：弓のとき、矢を放つ手もとの位置。それ以外は斬る */
+    slash(x: number, y: number, k: number, big: boolean, col: string, arrow: { x: number; y: number } | null) {
       if (still) return;
       for (let i = 0; i < (big ? 3 : 1); i++) {
         const t = setTimeout(() => {
           timers.delete(t);
           const s = i % 2 ? -1 : 1;
           const o = arrow
-            ? { x: x - s * 150 * k, y: y + 330 * k, dx: s * 150 * k, dy: -330 * k + i * 20, bend: s * 12 }
+            ? { x: arrow.x, y: arrow.y, dx: x - arrow.x + s * i * 16 * k, dy: y - arrow.y + i * 20, bend: s * 12 }
             : { x: x - s * 205 * k, y: y - 120 * k + i * 34, dx: s * 410 * k, dy: (230 - i * 60) * k, bend: R(-50, 50) };
           const w = arrow ? 0.45 : 1;
           ps.push({ ...o, l: 1, v: 0.034, r: (big ? 34 : 22) * k * w, col }, { ...o, l: 1, v: 0.034, r: (big ? 20 : 12) * k * w, col: "#fff" });

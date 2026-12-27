@@ -1,7 +1,8 @@
 /**
  * 妖怪と強敵の絵（SVG の中身。390×800 の画面の上の方に置く）。
  * 月を背にした影絵。形だけで何の妖怪かわかるようにし、顔は光る目だけにする（口・ほお・まゆ・黒目・模様の色は描かない）。
- * かわいくも気味悪くもしない。左右対称の部分は左半分だけ描き、mirror で右側も出す
+ * かわいくも気味悪くもしない。色は、妖怪ごとの光（ふち・目・月の明かり）だけで付ける（HUE）。表情は、目の開き方だけで見せる。
+ * 左右対称の部分は左半分だけ描き、mirror で右側も出す
  */
 import type { FoeId } from "@/lib/hyakki-data";
 import { own } from "./art-parts";
@@ -24,7 +25,7 @@ const line = (d: string, w = 2) => `<path d="${d}" fill="none" stroke="url(#hyRi
 const limb = (d: string, w: number) =>
   `<path d="${d}" fill="none" stroke="url(#hyRim)" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#hyInk)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 /** 左の目。つり上がった光だけ。取り返す番（hy-rage）では赤くなる */
-const eye = (x: number, y: number, k = 1) => `<path class="hy-eye" transform="translate(${x} ${y}) scale(${k})" d="M-15-8Q4-6 13 6-6 9-15-8Z"/>`;
+const eye = (x: number, y: number, k = 1) => `<path class="hy-eye" transform="translate(${x} ${y}) scale(${k})" d="M-15-8Q4-6 13 6-6 9-15-8Z"/><path class="hy-eye hy-shut" transform="translate(${x} ${y}) scale(${k})" d="M-15-3Q0 3 13 2 0 8-15-3Z"/>`;
 const eyes = (dx: number, y: number, k = 1) => mirror(eye(195 - dx, y, k));
 
 /* ---------- 九尾の狐 ---------- */
@@ -62,7 +63,7 @@ const tsuchigumo = kumoThread + mirror(LEGS.map((d) => limb(d, 9)).join("")) + k
 const tenguWing = `<g>${shape("M176 244C140 216 100 160 40 128 34 158 40 184 54 204 42 206 34 204 26 200 32 230 50 252 72 262 62 268 52 268 44 266 60 292 86 306 112 306 106 314 98 318 90 320 120 340 154 334 180 318Z")}${line("M54 204C84 226 122 242 160 254M72 262C100 272 132 278 164 280M112 306C130 306 150 302 168 298")}</g>`;
 const tenguBody = `<g>${shape("M195 222C168 226 158 256 154 290 148 330 148 368 152 404H238C242 368 242 330 236 290 232 256 222 226 195 222Z")}${line("M172 246L206 300 202 404M222 246L206 300")}
 ${shape("M206 130C176 128 158 146 154 168 132 176 112 192 98 218 122 208 142 206 158 210 166 230 184 240 206 240 236 240 254 216 254 186 254 154 234 132 206 130Z")}${line("M154 168C160 180 162 196 158 210M114 206C130 198 146 194 160 194")}
-${shape("M180 134L186 108H212L216 131C204 138 190 138 180 134Z")}<path class="hy-eye" d="M172 172Q190 166 204 176 188 186 172 172Z"/></g>`;
+${shape("M180 134L186 108H212L216 131C204 138 190 138 180 134Z")}<path class="hy-eye" d="M172 172Q190 166 204 176 188 186 172 172Z"/><path class="hy-eye hy-shut" d="M172 174Q188 178 204 176 188 183 172 174Z"/></g>`;
 const tengu = mirror(tenguWing) + tenguBody;
 
 /* ---------- 強敵・鵺：猿の顔・虎の体・蛇の尾 ---------- */
@@ -144,6 +145,14 @@ const LAYERS: Partial<Record<FoeId, Layer[]>> = {
   mukade: [{ art: mukadeBody }, { art: mukadeHead, move: "neck", style: { transformOrigin: at(146, 98) } }],
   dojoji: [{ art: dojojiBody }, { art: dojojiHead, move: "neck", style: { transformOrigin: at(288, 150) } }],
 };
+/** 妖怪ごとの色 [影, ふちの光, 目, 月の明かり] */
+export const HUE: Record<FoeId, [string, string, string, string]> = {
+  kitsune: ["#3b1230", "#ff8a4c", "#ffd84a", "#ff7a2e"], nekomata: ["#1a1d52", "#8b95ff", "#7dffcf", "#6f7dff"], oni: ["#470d22", "#ff6a5e", "#ffe04a", "#ff3b3b"],
+  tsuchigumo: ["#2a1150", "#b57cff", "#d2ff4a", "#a04dff"], tengu: ["#0d3040", "#3fd6c2", "#ffd84a", "#22cdb0"], nue: ["#33260e", "#e8bd4c", "#fff07a", "#ffc21f"],
+  shuten: ["#4d0f14", "#ff7a4a", "#ffe04a", "#ff4a1f"], orochi: ["#0f3529", "#5bdc92", "#ff5a4a", "#2fd080"], mukade: ["#40190c", "#ff9a42", "#8affd8", "#ff8a1f"],
+  dojoji: ["#430f36", "#ff78b8", "#ffe04a", "#ff4f9e"], ushioni: ["#142c46", "#7db6ee", "#ff6a5a", "#4a95ea"], andon: ["#0d2748", "#74d8ff", "#d6faff", "#45c4ff"],
+};
+const hued = (k: string, art: string) => art.replaceAll(INK, HUE[k as FoeId][0]).replaceAll(RIM, HUE[k as FoeId][1]).replaceAll('class="hy-eye', `fill="${HUE[k as FoeId][2]}" class="hy-eye`);
 /** 影の色は、層ごとに自分の SVG の中に持つ（own の説明を参照） */
-export const FOE_LAYERS = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, (LAYERS[k as FoeId] ?? [{ art: v }]).map((l, i) => ({ ...l, art: own(DEF + l.art, `${k}${i}`) }))])) as Record<FoeId, Layer[]>;
-export const FOE_ART = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, DEF + v])) as Record<FoeId, string>;
+export const FOE_LAYERS = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, (LAYERS[k as FoeId] ?? [{ art: v }]).map((l, i) => ({ ...l, art: own(hued(k, DEF + l.art), `${k}${i}`) }))])) as Record<FoeId, Layer[]>;
+export const FOE_ART = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, own(hued(k, DEF + v), `${k}p`)])) as Record<FoeId, string>;

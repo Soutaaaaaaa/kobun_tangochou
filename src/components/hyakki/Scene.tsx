@@ -1,10 +1,10 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import type { FoeId } from "@/lib/hyakki-data";
 import "./hyakki.css";
 import { CITY, CLOUDS_BACK, CLOUDS_FRONT, DEFS, SKY, SKY_RED } from "./art";
-import { FOE_ART, FOE_LAYERS } from "./foes";
+import { FOE_ART, FOE_LAYERS, HUE } from "./foes";
 
 export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
@@ -38,10 +38,19 @@ const Boss = memo(function Boss({ yokai }: { yokai: FoeId }) {
  * そこで動く物（雲・妖怪の部分）は1つずつ別の SVG にして、SVG そのものを動かす（描くのは最初の1回だけ）
  */
 export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage = false, gold = false }: { yokai: FoeId; pose?: Pose; poseKey?: number; rage?: boolean; gold?: boolean }) {
+  // 当たった瞬間だけ、目をつぶる
+  const [wince, setWince] = useState(false);
+  useEffect(() => {
+    if (pose !== "hit" && pose !== "gone") return setWince(false);
+    setWince(true);
+    const t = setTimeout(() => setWince(false), pose === "gone" ? 2000 : 420);
+    return () => clearTimeout(t);
+  }, [pose, poseKey]);
   return (
-    <div className={`hy-scene ${rage ? "hy-rage" : ""} ${gold ? "hy-kin" : ""}`} aria-hidden="true">
+    <div className={`hy-scene ${rage ? "hy-rage" : ""} ${gold ? "hy-kin" : ""} ${wince ? "hy-wince" : ""}`} aria-hidden="true">
       <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={back} />
       <svg className="hy-ground hy-red" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={red} />
+      <i className="hy-tint" style={{ "--c": HUE[yokai][3] } as React.CSSProperties} />
       <svg className="hy-cloud" viewBox="0 70 390 260" style={{ "--y": 70 } as React.CSSProperties} dangerouslySetInnerHTML={cloudsBack} />
       {/* 動きをやり直すために、奇数回と偶数回で同じ動きの別名を使う（絵を作り直さない） */}
       <div className={`hy-boss ${pose ? `hy-${pose}${pose === "gone" ? "" : poseKey % 2}` : ""}`}>

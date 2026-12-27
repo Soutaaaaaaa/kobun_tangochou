@@ -480,6 +480,8 @@ function trEdges({ tl }: Hold, c: EdgeAt): [string, number][] {
   if (tl.tamate && c.rest < 3 && !c.back) times("玉手箱", FX.tamate(tl.tamate));
   return out;
 }
+/** trEdges の説明の頭から、どの宝物かを引く（戦いの印の絵に使う） */
+const TR_OF: [string, TreasureId][] = [["硯箱", "suzuri"], ["夕顔", "yugao"], ["唐衣", "karagoromo"], ["連続", "tosa"], ["火打石", "hiuchi"], ["絵巻", "emaki"], ["玉手箱", "tamate"]];
 /** 護符の効果。いま効いていれば [説明, 倍率]（足し算で効くものは loadout、しかけは foeMul、連は missCombo） */
 function fuEdges({ fu }: Hold, c: EdgeAt): [string, number][] {
   const on = (ok: boolean, text: string, x: number): [string, number][] => (ok ? [[`「${charmOf(fu)?.name}」の護符　${text}`, x]] : []);
@@ -589,11 +591,11 @@ export function edgeOf(k: Hold & Pick<Kit, "duo">, c: EdgeAt): Edge {
 /** 武器封じのあいだの装備（宝物・護符・宿した語・相棒の技は、そのまま効く） */
 export const unarmed = <T extends Pick<Kit, "ids">>(k: T): T => ({ ...k, ids: [] });
 /** 次の1枚に、武器の強みがどう効くかを短く知らせる（saved＝大典太で戻る連） */
-export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: number): { text: string; good: boolean }[] {
+export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: number): { text: string; good: boolean; id?: ItemId | "duo" | "host" | "fu" }[] {
   const duo = k.met && duoNow(k, c);
-  return [...(duo ? [{ text: `相棒の技　${duo.name}`, good: true }] : []), ...(c.host > 1 && c.known && !c.back ? [{ text: `宿した語　${c.host}倍`, good: true }] : []), ...k.ids.flatMap((id) => {
-    const on = (text: string) => [{ text, good: true }];
-    const off = (text: string) => [{ text, good: false }];
+  return [...(duo ? [{ text: `相棒の技　${duo.name}`, good: true, id: "duo" as const }] : []), ...(c.host > 1 && c.known && !c.back ? [{ text: `宿した語　${c.host}倍`, good: true, id: "host" as const }] : []), ...k.ids.flatMap((id) => {
+    const on = (text: string) => [{ text, good: true, id }];
+    const off = (text: string) => [{ text, good: false, id }];
     switch (id) {
       case "onimaru": return c.weak && !c.back ? on("苦手の語　必ず会心") : [];
       case "nuboko": return !c.known && !c.back ? on("新しい語　1.8倍") : [];
@@ -645,7 +647,7 @@ export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: 
       case "makako": return c.crits > 0 ? on(`高まり　会心+${r1(0.3 * Math.min(6, c.crits))}`) : [];
       default: return [];
     }
-  }), ...[...trEdges(k, c), ...fuEdges(k, c)].map(([text]) => ({ text, good: true })), ...(k.fu === "nari" ? [{ text: "すばやく答えれば1.3倍", good: false }] : [])];
+  }), ...trEdges(k, c).map(([text]) => ({ text, good: true, id: TR_OF.find(([name]) => text.startsWith(name))?.[1] })), ...fuEdges(k, c).map(([text]) => ({ text, good: true, id: "fu" as const })), ...(k.fu === "nari" ? [{ text: "すばやく答えれば1.3倍", good: false, id: "fu" as const }] : [])];
 }
 
 /**
