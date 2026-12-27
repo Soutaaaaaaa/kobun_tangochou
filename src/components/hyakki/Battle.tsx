@@ -23,9 +23,10 @@ import { BOSS_Y, Portrait, Scene, sceneScale, type Pose } from "./Scene";
 import { makeFx, type Fx } from "./fx";
 import { useWarmAuto } from "./Arms";
 import TypePanel from "./TypePanel";
-import { ItemIcon, Keep, RankBar, calm } from "./parts";
+import { ItemIcon, Keep, RankBar, calm, rarity } from "./parts";
 import { Badges, edgeBadge, type Badge } from "./Badges";
 import { Onmyoji, type Act } from "./Onmyoji";
+import { GemCount, NextFoe, Ofuda } from "./Spoils";
 
 /** 戦い方：ふつう・苦手・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
 export type BattleKind = HandKind | "tower" | "raid" | BossId | DareKind;
@@ -882,11 +883,13 @@ function Result({
   // 1戦で武器が2つ以上手に入ったら、最後の1つを大きく出す
   const prizes = g.slain.flatMap((f) => (f.prize ? [WEAPONS[f.prize]] : []));
   const p = prizes.at(-1);
+  const sealed = g.slain.map((f) => ({ id: f.id, name: f.name.split("（")[0].split("・").at(-1)!, gold: !!f.then }));
   return (
-    <div className="hy-ui hy-result">
+    <div className={`hy-ui hy-result ${p ? "hy-got" : ""}`}>
       <div className="hy-sp" />
       {p ? (
-        <div className="hy-prize">
+        <div className={`hy-prize hy-r${rarity(p.id)}`}>
+          <i className="hy-rays" aria-hidden="true" />
           <ItemIcon id={p.id} />
           <p>武器を手に入れた</p>
           <h2 className="hy-brush">
@@ -908,30 +911,39 @@ function Result({
       ) : (
         win && <p className="hy-stamp hy-brush">{g.foe.dare === "ada" ? "本懐" : "退治"}</p>
       )}
+      {win && g.foe.dare !== "ada" && <Ofuda foes={sealed} />}
       <div className="hy-sp" />
       <div className="hy-foot">
         <h1 className="hy-brush hy-end">
           {dare ? dare.title : kind === "tower" ? (win ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${tower}話まで終えた`) : `第${g.foe.floor}話は越えられず`) : g.slain.length > 1 ? `${g.slain.length}体 退治した` : win ? `${first.name}を退治した` : `${g.foe.name}は逃げた`}
         </h1>
-        {g.slain.length > 1 && kind !== "tower" && <p>{g.slain.map((f) => f.name).join("・")}</p>}
-        {dare ? <p>{dare.text}</p> : <p>
-          {win && `次は${g.foe.floor ? `第${g.foe.floor}話、` : ""}${g.foe.name}。`}体力は残り {g.hp}/{g.foe.max}。
-          {g.foe.floor
-            ? `次に挑むときは、第${g.foe.floor}話の最初から。${WEAK[g.foe.id].name}が弱点。`
-            : g.foe.boss
-              ? "武器の強化や宝物で、もっと強くなってから挑もう。"
-              : g.foe.raid
-                ? "今週のあいだは、傷が残ります。毎日の1戦目は攻撃2倍です。"
-                : !win && "傷はそのまま残るので、次は続きから戦えます。"}
-        </p>}
+        {dare ? (
+          dare.text && <p>{dare.text}</p>
+        ) : (
+          <>
+            <NextFoe id={g.foe.id} name={g.foe.name} hp={g.hp} max={g.foe.max} label={win ? `次の相手${g.foe.floor ? `　第${g.foe.floor}話` : ""}` : "倒しきれなかった"} />
+            {(!win || g.foe.floor || g.foe.boss || g.foe.raid) && (
+              <p>
+                {g.foe.floor
+                  ? `次に挑むときは、第${g.foe.floor}話の最初から。${WEAK[g.foe.id].name}が弱点。`
+                  : g.foe.boss
+                    ? "武器の強化や宝物で、もっと強くなってから挑もう。"
+                    : g.foe.raid
+                      ? "今週のあいだは、傷が残ります。毎日の1戦目は攻撃2倍です。"
+                      : "傷はそのまま残るので、次は続きから戦えます。"}
+              </p>
+            )}
+          </>
+        )}
         {g.notes.map((x) => (
           <p key={x} className="hy-promo">{x}</p>
         ))}
         {g.freed.length > 0 && <p className="hy-promo">{g.freed.map((x) => x.word).join("・")}が成仏した</p>}
         {g.found && <p className="hy-promo">相棒の技「{g.found}」を見つけた（霊玉+{DUO_GEM}）</p>}
         {g.quests.map((q) => (
-          <p key={q} className="hy-promo hy-done">
-            依頼「{q}」を果たした
+          <p key={q} className="hy-hanko">
+            依頼「{q}」
+            <b className="hy-brush">済</b>
           </p>
         ))}
         {free && <p className="hy-promo">今日のおみくじが1回無料で引けます</p>}
@@ -946,11 +958,20 @@ function Result({
           </div>
           <div>
             <dt>霊玉</dt>
-            <dd>+{g.gems}</dd>
+            <GemCount n={g.gems} sealed={sealed.length} />
           </div>
         </dl>
-        {g.lost.length > 0 && <p>まだの語：{g.lost.map((x) => x.word).join("・")}</p>}
-        {r.i > rank0 && <p className="hy-promo">{r.name}に昇進した</p>}
+        {g.lost.length > 0 && (
+          <p className="hy-yetwords">
+            まだの語
+            {g.lost.map((x) => (
+              <b key={x.n} className="font-word">
+                {x.word}
+              </b>
+            ))}
+          </p>
+        )}
+        {r.i > rank0 && <p className="hy-promo hy-rankup">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
         <button className="hy-big" onClick={dare ? (dare.back ? onClose : onAgain) : kind === "ghost" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
           {dare ? dare.go : kind === "ghost" ? "挑戦にもどる" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
