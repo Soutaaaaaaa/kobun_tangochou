@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LAMPS, LATE, PERIL, bossCap, dareCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
   ASK, GOLD, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
-  isWeakTo, kiAfter, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
+  canHold, guess, isWeakTo, kiAfter, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
 import { DUO_GEM, type DareKind, type Rule } from "@/lib/hyakki-data";
@@ -238,6 +238,8 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       atk: kit.atk * style.power * (kind === "ex" ? EX_BOOST : kind === "recall" ? RECALL_BOOST : 1),
       rank: from ? from.start.rank : rankOf(learnedTotal(progress)).i,
       ougi: ougiOf(gear.eq, awake(s, gear.eq)),
+      // 気が満ちているあいだ強い武器で、奥義を出すと弱くなるか（取り返す番では、出したほうがよい）
+      hold: canHold(kit) && guess(s, aim, style, gear).hold,
       beaten: boss0 ? s.boss[boss0] : 0,
       sharp: (id: FoeId) => isWeakTo(gear, id),
     };
@@ -695,8 +697,9 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     ...(soul !== undefined && !g.busy ? [{ icon: "onryo", name: "怨霊", dots: [soul, GHOST.days], text: `怨霊の語。${GHOST.days}日「覚えた」にすると成仏する（いま${soul}日）`, tone: "off" } as Badge] : []),
   ];
   const mine: Badge[] = [...(y.raid && start.boost > 1 ? [{ icon: "hatsu", name: "初戦", big: `×${start.boost}`, text: `今日の初戦なので、攻撃が${start.boost}倍`, tone: "good" } as Badge] : []), ...edges.map(edgeBadge)];
+  const hold = start.hold && g.phase === 1;
   const ougi = y.unit ? null : (
-    <Keep className={`hy-ougi ${!noart && (g.ki >= KI || g.art) ? "hy-full" : ""}`} onTap={unleash} disabled={noart || g.ki < KI || g.busy || g.flipped}>
+    <Keep className={`hy-ougi ${!noart && ((g.ki >= KI && !hold) || g.art) ? "hy-full" : ""}`} onTap={unleash} disabled={noart || g.ki < KI || g.busy || g.flipped}>
       {noart ? (
         <>
           <b>奥義</b>
@@ -710,7 +713,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       ) : g.ki >= KI ? (
         <>
           <b>奥義</b>
-          <small>{start.ougi.name}</small>
+          <small>{hold ? "出すと弱まる" : start.ougi.name}</small>
         </>
       ) : (
         <>

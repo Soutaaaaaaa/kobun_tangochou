@@ -29,12 +29,12 @@ export function Bars({ look, now }: { look: Look; now?: Look }) {
     <div
       className="hy-bars"
       role="img"
-      aria-label={`1枚ごとのダメージ。${look.blows.map((b, i) => `${b.back ? "取り返し" : `${i + 1}枚目`}${b.miss ? "まだ" : `${b.dmg}${b.big ? "会心" : ""}`}`).join("、")}`}
+      aria-label={`1枚ごとのダメージ。${look.blows.map((b, i) => `${b.back ? "取り返し" : `${i + 1}枚目`}${b.dmg}${b.big ? "会心" : ""}`).join("、")}`}
     >
       {look.blows.map((b, i) => (
         <span key={i} className={i === n ? "hy-gap" : ""}>
           {now && <i className="hy-ghost" style={{ height: tall(now.blows[i]) }} />}
-          {b.miss ? <em>×</em> : <i className={b.big ? "hy-crit" : ""} style={{ height: tall(b) }} />}
+          <i className={b.big ? "hy-crit" : ""} style={{ height: tall(b) }} />
           {i === peak && <b style={{ bottom: tall(b) }}>{b.dmg}</b>}
         </span>
       ))}
@@ -46,8 +46,7 @@ export function BarKey({ ghost }: { ghost?: boolean }) {
   return (
     <p className="hy-key">
       <span><i />ふつう</span>
-      <span><i className="hy-crit" />会心など</span>
-      <span>× まだ</span>
+      <span><i className="hy-crit" />会心が多い</span>
       {ghost && <span><i className="hy-ghost" />今の装備</span>}
     </p>
   );

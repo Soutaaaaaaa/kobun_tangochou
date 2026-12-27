@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
+  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, canHold, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
   type EdgeAt, type Ougi, type QuestId,
 } from "@/lib/hyakki";
 import { alike } from "@/lib/answer-match";
@@ -213,7 +213,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       let { ki, art, guard, combo } = c;
       let name = "";
       // 気が満ちていれば、受け返すときに奥義が出る（忠盛の木太刀は、気をためたままにすると強い）
-      if (ki >= KI && !art && !start.ids.includes("tadamori")) {
+      if (ki >= KI && !art && !canHold(start)) {
         art = start.ougi;
         name = art.name;
         ki = kiAfter(start);

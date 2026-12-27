@@ -99,7 +99,7 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
   const [done, setDone] = useState(false);
   // トップにいるあいだに、挑戦の相手の強さも少しずつ計算しておく（挑戦を開いた瞬間に止まらないように）
   useEffect(() => (list && !kind ? warmPower(s, st, dayKey()) : undefined), [list, kind, s, st]);
-  const better = !!best && (best.dmg > now.dmg * 1.05 || (!!kind && best.slain > 0 && !now.slain));
+  const better = !!best && (best.dmg > now.dmg * 1.05 || (!!kind && best.win > now.win + 0.2));
   const gear = s.auto && best ? best.gear : s;
   const dmg = s.auto && best ? best.dmg : now.dmg;
   return (
@@ -283,7 +283,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             <span>
               1戦で約<strong key={now.dmg} className="hy-up">{now.dmg}</strong>
             </span>
-            <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : now.slain ? "倒しきれそう" : foe.kind === "raid" ? "傷は1週間残る" : foe.kind === "otake" ? "傷は倒すまで残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
+            <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : foe.kind && now.win > 0.95 ? "倒しきれそう" : foe.kind && now.win > 0 ? `倒せる見こみ${Math.min(9, Math.max(1, Math.round(now.win * 10)))}割` : foe.kind === "raid" ? "傷は1週間残る" : foe.kind === "otake" ? "傷は倒すまで残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
           </p>
           <div className="hy-marks">{below && <Badges list={marksOf(s, s, foe, kind ? undefined : (foe.id as YokaiId))} />}</div>
           {kit.met && kit.duo && (
@@ -331,7 +331,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
         <Panel title="1枚ごとのダメージ" sub={`${foe.name}と戦うとき`} onShut={onClose}>
           <Bars look={now} />
           <BarKey />
-          <p className="hy-src">10語のうち8語を正解したときの目安です。すき間の右は、「まだ」にした語を取り返したとき。</p>
+          <p className="hy-src">出る語や「まだ」の位置を変えた8通りの戦いの平均です（10語のうち8語が正解）。戦いによって、合計{now.low}〜{now.high}くらいの幅があります。すき間の右は、「まだ」にした語を取り返したとき。</p>
           <p>
             攻撃 <b>{kit.atk}</b>
           </p>
@@ -410,7 +410,7 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
         })}
       </ul>
       <p className="hy-hint">
-        持っている武器2本と宝物2つの組み合わせから、上で選んだ相手にいちばん合うものを探しています。ダメージは、10語のうち8語を正解したときの目安です。霊玉は、1本目の武器の強化に使うと攻撃が上がります。
+        持っている武器2本と宝物2つの組み合わせから、上で選んだ相手にいちばん合うものを探しています。ダメージは、10語のうち8語を正解したときの平均の目安です。霊玉は、1本目の武器の強化に使うと攻撃が上がります。
       </p>
     </>
   );

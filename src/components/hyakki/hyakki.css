@@ -474,7 +474,6 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-bars i { position: relative; width: 62%; max-width: 20px; min-height: 2px; border-radius: 4px 4px 0 0; background: #8d7fe6; }
 .hy-bars i.hy-crit, .hy-key i.hy-crit { background: #cc8a10; }
 .hy-bars i.hy-ghost { position: absolute; bottom: 0; width: 100%; max-width: 30px; background: rgba(255, 255, 255, .2); }
-.hy-bars em { font-style: normal; font-size: 13px; line-height: 18px; color: #cbbfd9; }
 .hy-bars b { position: absolute; left: 50%; translate: -50%; font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .hy-key { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 0; font-size: 12px; color: #cbbfd9; }
 .hy-picks .hy-key span { margin: 0; font-size: 12px; font-weight: 500; }

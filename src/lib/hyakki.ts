@@ -1069,51 +1069,75 @@ function nextOf(t: Target): Target {
 /** 戦い方：power＝タイプ・一発勝負などの倍率、streak＝学習の連続日数 */
 export type Style = { typed: boolean; power: number; streak: number };
 export const styleOf = (typed: boolean, once: boolean, streak: number): Style => ({ typed, power: typed ? (once ? ONCE_BOOST : TYPE_BOOST) : 1, streak });
-// 目安の計算で使う、10語の例（苦手3・まだ5・覚えた2。意味の数もまぜる）
-const SAMPLE = "wffkwffwkf";
-const SAMPLE_MEANS = [2, 1, 3, 2, 1, 4, 2, 3, 1, 2];
-/** 宿した語が出る所（覚えた語のうち、まちがえないほう） */
-const HOST_AT = 3;
-/** 10語のうち何枚目が「まだ」か：ふつうは2語、まちがえやすいときは5語 */
-const SLIPS = { usual: [4, 8], often: [1, 3, 5, 7, 8] };
+/**
+ * 目安の計算で使う、10語の例。1文字・1つが1語ぶん（強敵の15語は、はじめに戻ってくり返す）。
+ * kinds＝w 苦手・f まだ・k 覚えた・K 覚えたけれど前にまちがえた、means＝意味の数、fast＝すばやく答えた（1）、
+ * slips＝「まだ」になる所（ふつうは2語）、often＝まちがえやすいときの「まだ」（5語）、host＝宿した語の出る所
+ */
+export type Deal = { kinds: string; means: string; fast: string; slips: readonly number[]; often: readonly number[]; host: number };
+/**
+ * 目安は、この8通りの戦いの平均。1通りだけだと「ちょうど倒しきれた」のような偶然で、半分くらいの装備が2割より大きくずれた。
+ * 実際の語の選び方（pickHand）で何百戦もしたときの平均に、いちばん近くなる組み合わせを選んである（先頭の3つだけでも、だいたい近い）
+ */
+export const DEALS: readonly Deal[] = [
+  { kinds: "kkfwwwfwkf", means: "3142132231", fast: "1100101110", slips: [8, 9], often: [1, 2, 5, 6, 9], host: 0 },
+  { kinds: "wkfwwfKwfK", means: "1121132221", fast: "0000111111", slips: [2, 3], often: [3, 4, 5, 8, 9], host: 1 },
+  { kinds: "kwkwKKkKwk", means: "2211123121", fast: "0010001101", slips: [5, 6], often: [0, 2, 6, 8, 9], host: 5 },
+  { kinds: "KKKwwwkkkw", means: "2222323333", fast: "1110110110", slips: [6, 9], often: [2, 3, 4, 6, 7], host: 7 },
+  { kinds: "kfkwwfwKwf", means: "4321122322", fast: "0111001100", slips: [2, 5], often: [0, 1, 3, 5, 9], host: 2 },
+  { kinds: "kwwKkkKwkk", means: "1221222413", fast: "0011011101", slips: [2, 8], often: [0, 3, 4, 5, 7], host: 4 },
+  { kinds: "fKkfwKwkfw", means: "2223111423", fast: "1001001011", slips: [3, 5], often: [1, 2, 7, 8, 9], host: 2 },
+  { kinds: "wwwfkkwfkf", means: "2134121211", fast: "0101101111", slips: [5, 7], often: [0, 2, 4, 5, 8], host: 4 },
+];
+/** おすすめを探すとき、はじめにざっと比べる分 */
+const ROUGH = DEALS.slice(0, 3);
 /** 目安の1枚ぶん（装備画面の棒グラフ用） */
 export type Blow = { dmg: number; big: boolean; miss: boolean; back: boolean };
+/** hold＝取り返す番まで、奥義を出さずに気をためておく */
+type Play = { slips: readonly number[]; hold?: boolean; log?: Blow[] };
 /**
- * その装備で1戦したときの目安。dmg＝与えるダメージ、gem＝武器・宝物で増える霊玉、slain＝倒せる数。
- * often＝まちがえやすいとき（何枚目が「まだ」かを、0から数えて並べてもよい）。
- * 実際の戦いと同じ計算を、決まった10語（強敵は15語）でなぞる。くじの要素はないので、同じ装備ならいつも同じ数字になる
+ * その装備で、deal の語と1戦したときの結果。dmg＝与えるダメージ、gem＝武器・宝物で増える霊玉、slain＝倒せる数。
+ * 実際の戦いと同じ計算をなぞる。くじの要素はないので、いつも同じ数字になる
  */
-export function trial(k: Kit, gear: Gear, first: Target, st: Style, often: boolean | readonly number[] = false, log?: Blow[]): { dmg: number; gem: number; slain: number } {
-  const slips = typeof often === "object" ? often : often ? SLIPS.often : SLIPS.usual;
+export function trial(k: Kit, gear: Gear, first: Target, st: Style, deal: Deal, { slips, hold = false, log }: Play): { dmg: number; gem: number; slain: number } {
   const atk = k.atk * st.power;
   let foe = first;
   let weak = isWeakTo(gear, foe.id);
   let js = jutsuOn(k, foe.js);
-  // 生霊は、このあと最初に出る苦手な語に取り憑くものとする（語の番号のかわりに、何枚目か＋1を使う）
-  const wf = (from: number) => !js.includes("ikiryo") ? [] : Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k + 1).filter((n) => SAMPLE[(n - 1) % 10] === "w");
+  const turn = deal.kinds.length;
+  const missed = (i: number) => "wK".includes(deal.kinds[i % turn]);
+  // 生霊は、このあと最初に出る、前にまちがえた語に取り憑く（語の番号のかわりに、何枚目か＋1を使う）。「まだ」だった語も、取り返す番にまた出る
+  const lost: number[] = [];
+  const wf = (from: number, left: readonly number[] = lost) => (js.includes("ikiryo") ? [...Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k), ...left].filter(missed).map((i) => i + 1) : []);
   let sp = spellOf(js, wf(0));
   let [dmg, gem, combo, saved, guard, right, hits, ki, crits, slain, hp] = [0, k.gem, 0, 0, k.weapon.guard, 0, 0, 0, 0, 0, foe.hp];
   ki = kiFrom(k.up);
-  let [lastCrit, broke] = [false, foe.id === "kitsune"];
+  // broke＝土蜘蛛の糸を断ったか・九尾の狐の問いを見破ったか。asked＝もう問われたか
+  let [lastCrit, broke, asked] = [false, false, false];
   // 宿した語は、1戦に1語出るものとする。相棒の技は、もう見つけたものだけ数える
   const hosts = [...k.em.values()];
   const host = hosts.length ? hosts.reduce((a, b) => a + b, 0) / hosts.length : 0;
   let duo = !k.met;
   let art: Ougi | null = null;
-  const lost: number[] = [];
-  const play = (i: number, idx: number, rest: number, back: boolean) => {
-    const kind = SAMPLE[i % 10];
-    // 忠盛の木太刀は、奥義を出さずに気をためておくものとする
-    if (ki >= KI && !art && foe.rule !== "noart" && !k.ids.includes("tadamori")) {
+  // left＝取り返す番で、このあとに残っている語
+  const play = (i: number, idx: number, rest: number, back: boolean, left?: readonly number[]) => {
+    const kind = deal.kinds[i % turn];
+    if (ki >= KI && !art && foe.rule !== "noart" && !(hold && !back)) {
       art = ougiOf(k.weapon.id, k.up);
       ki = kiAfter(k);
       combo += art.now?.combo ?? 0;
       guard += art.now?.guard ?? 0;
     }
-    if (!back && slips.includes(i % 10)) {
+    // なりすましの問いは、見抜けるものとする
+    if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: lensOf(k, true), ask: ASK };
+    if (!back && slips.includes(i % turn)) {
       lost.push(i);
-      if (combo > 0 && art?.keep) art = art.left > 1 ? { ...art, left: art.left - 1 } : null;
-      else if (combo > 0 && guard > 0) guard--;
+      const now = art;
+      // 回数で切れる奥義のうち、連を守るものと必ず会心になるものは、「まだ」でも1回分減る
+      if (art && (art.keep || art.sure) && art.left < TO_END && art.crit <= 1) art = art.left > 1 ? { ...art, left: art.left - 1 } : null;
+      if (combo > 0 && now?.keep) {
+        // 奥義が連を守る
+      } else if (combo > 0 && guard > 0) guard--;
       else {
         saved = Math.max(combo, saved);
         combo = missCombo(k, combo);
@@ -1134,12 +1158,10 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often: boole
     saved = 0;
     right++;
     hits++;
-    if (combo >= 3) broke = true;
-    const fast = i % 2 === 0;
-    const at: EdgeAt = { host: i === HOST_AT ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "" && !DARES.includes(foe.kind as DareKind), weak: kind === "w", known: kind === "k", fast, slain, crits, lastCrit, clean: lost.length === 0, means: SAMPLE_MEANS[i % 10], missed: kind === "w", idx, rest, streak: st.streak, typed: st.typed, spells: foe.js.length, vital: js.includes("kyusho"), full: ki >= KI && !art };
+    if (foe.id === "tsuchigumo" && combo >= 3) broke = true;
+    const fast = deal.fast[i % turn] === "1";
+    const at: EdgeAt = { host: i === deal.host ? host : 0, duo, combo, right, hits, hp: hp / foe.max, back, large: foe.kind !== "" && !DARES.includes(foe.kind as DareKind), weak: kind === "w", known: kind === "k" || kind === "K", fast, slain, crits, lastCrit, clean: lost.length === 0, means: Number(deal.means[i % turn]), missed: missed(i), idx, rest, streak: st.streak, typed: st.typed, spells: foe.js.length, vital: js.includes("kyusho"), full: ki >= KI && !art };
     const angry = foe.armor && hp <= foe.max / 2;
-    // なりすましの問いは、見抜けるものとする
-    if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: lensOf(k, true), ask: ASK };
     const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(k, js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
     const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
     if (foe.kind === "otake" && !back) past.dmg = Math.min(past.dmg, swordCap(foe.max, Math.floor(i / OTAKE.cuts)));
@@ -1170,17 +1192,18 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often: boole
       const over = -hp;
       foe = after(foe);
       weak = isWeakTo(gear, foe.id);
-      broke = foe.id === "kitsune";
+      broke = asked = false;
       js = jutsuOn(k, foe.js);
-      sp = spellOf(js, back ? [] : wf(i + 1));
-      hp = Math.max(1, foe.hp - spill(js, carry(k, over), foe.max));
+      sp = spellOf(js, wf(back ? first.size : i + 1, left));
+      // 次の相手に入る分は、実際の戦いと同じく、装備で消す前の妖術で決まる
+      hp = Math.max(1, foe.hp - spill(foe.js, carry(k, over), foe.max));
       // 余りのうち、武器の力で増えた分だけを足す（もとの余りは、もう dmg に入っている）
       dmg += Math.max(0, Math.min(carry(k, over) - over, foe.hp - hp - over));
     } else {
       if (whole && turned(js, hp, foe.max)) {
         foe = { ...foe, id: turnInto(foe.id) };
         weak = isWeakTo(gear, foe.id);
-        broke = foe.id === "kitsune";
+        broke = asked = false;
       }
       if (om.bit) combo = saved = 0;
       if (om.smash) ki = -1;
@@ -1192,20 +1215,61 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often: boole
     lastCrit = hit.crit;
     ki = Math.min(KI, Math.max(0, ki) + (ki < 0 ? 0 : k.ids.includes("futsu") ? 2 : 1));
   };
-  for (let i = 0; i < first.size; i++) play(i, i, first.size - 1 - i, false);
+  for (let i = 0; i < first.size; i++) {
+    const n = slain;
+    play(i, i, first.size - 1 - i, false);
+    // 九尾の狐は、3枚目のあとから1体につき1回だけ問うてくる。見破れるものとする
+    if (foe.id === "kitsune" && !asked && n === slain && i >= 2 && i + 1 < first.size) asked = broke = true;
+  }
   combo = saved = 0;
-  lost.slice().forEach((i, n) => play(i, 99, lost.length - 1 - n, true));
+  lost.slice().forEach((i, n, all) => play(i, 99, all.length - 1 - n, true, all.slice(n + 1)));
   return { dmg: Math.round(dmg), gem: Math.round(gem), slain };
 }
 /** その相手と戦うときの持ち物。宝物なしの難題では、宝物を外す */
 export const kitFor = (s: HyakkiSave, gear: Gear, foe: { rule?: Rule }, basis?: ReturnType<typeof kitBase>) => loadout(s, foe.rule === "notr" ? { ...gear, tq: "", tq2: "" } : gear, basis);
+/** 目安：DEALS の平均。win＝倒しきれる割合（0〜1）、hold＝奥義を出さないほうが強い */
+export type Guess = { dmg: number; gem: number; slain: number; win: number; hold: boolean };
+/** 気が満ちているあいだ強くなる武器は、奥義を出さないほうが強いことがある */
+export const canHold = (k: Pick<Kit, "ids">) => k.ids.includes("tadamori");
+/** deals の戦いの平均。奥義を出すか出さないかは、強いほうにする。often＝まちがえやすいとき */
+function average(k: Kit, gear: Gear, foe: Target, st: Style, deals: readonly Deal[] = DEALS, often = false): Guess {
+  const of = (hold: boolean): Guess => {
+    const sum = { dmg: 0, gem: 0, slain: 0, win: 0 };
+    for (const d of deals) {
+      const r = trial(k, gear, foe, st, d, { slips: often ? d.often : d.slips, hold });
+      sum.dmg += r.dmg;
+      sum.gem += r.gem;
+      sum.slain += r.slain;
+      sum.win += r.slain > 0 ? 1 : 0;
+    }
+    const n = deals.length;
+    return { dmg: Math.round(sum.dmg / n), gem: Math.round(sum.gem / n), slain: Math.round(sum.slain / n), win: sum.win / n, hold };
+  };
+  if (!canHold(k)) return of(false);
+  const b = of(true);
+  // 大嶽丸との戦いでは、いつも気をためておく（Otake.tsx）
+  if (foe.kind === "otake") return b;
+  const a = of(false);
+  return b.dmg > a.dmg ? b : a;
+}
 /** 今の装備（gear を渡せばその装備）での目安 */
-export const guess = (s: HyakkiSave, foe: Target, st: Style, gear: Gear = s) => trial(kitFor(s, gear, foe), gear, foe, st);
-/** 目安に、1枚ごとのダメージを付けたもの */
-export type Look = ReturnType<typeof trial> & { blows: Blow[] };
+export const guess = (s: HyakkiSave, foe: Target, st: Style, gear: Gear = s) => average(kitFor(s, gear, foe), gear, foe, st);
+/** 目安に、1枚ごとのダメージの平均（blows。たすと、だいたい dmg になる）と、いちばん少ない・多い戦いのダメージ（low・high）を付けたもの */
+export type Look = Guess & { blows: Blow[]; low: number; high: number };
 export function lookAt(s: HyakkiSave, foe: Target, st: Style, gear: Gear = s): Look {
-  const blows: Blow[] = [];
-  return { ...trial(kitFor(s, gear, foe), gear, foe, st, false, blows), blows };
+  const k = kitFor(s, gear, foe);
+  const g = average(k, gear, foe, st);
+  const logs: Blow[][] = [];
+  const all = DEALS.map((d) => {
+    const log: Blow[] = [];
+    logs.push(log);
+    return trial(k, gear, foe, st, d, { slips: d.slips, hold: g.hold, log }).dmg;
+  });
+  const blows = Array.from({ length: Math.max(...logs.map((l) => l.length)) }, (_, i): Blow => {
+    const at = logs.flatMap((l) => l[i] ?? []);
+    return { dmg: Math.round(at.reduce((t, b) => t + b.dmg, 0) / DEALS.length), big: at.filter((b) => b.big).length * 2 >= at.filter((b) => !b.miss).length && at.some((b) => b.big), miss: false, back: i >= foe.size };
+  });
+  return { ...g, blows, low: Math.min(...all), high: Math.max(...all) };
 }
 
 export type Goal = "max" | "safe" | "gem";
@@ -1218,7 +1282,10 @@ export const GOALS: Record<Goal, { name: string; text: string }> = {
 const KEEP_W = 22;
 const BEAM = 6;
 const KEEP = 12;
-export type Advice = { goal: Goal; gear: Gear; dmg: number; gem: number; slain: number };
+/** ざっと比べたあと、全部の戦いで比べ直す数（宝物の組・武器の組） */
+const FINE = 8;
+const FINE_W = 40;
+export type Advice = Guess & { goal: Goal; gear: Gear };
 /**
  * 持っている物の中から、その相手にいちばん合う装備を探す。
  * 武器と宝物をいっぺんに全部試すと遅いので、武器の組と宝物の組をかわるがわる選び直す。
@@ -1228,44 +1295,40 @@ function* search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Generator<v
   const basis = kitBase(s);
   const ws = WEAPON_IDS.filter((id) => s.lv[id] > 0);
   const ts = TREASURE_IDS.filter((id) => s.tr[id] > 0);
-  const run = (g: Gear, often: boolean) => trial(kitFor(s, g, foe, basis), g, foe, st, often);
-  const point = (g: Gear) => {
-    const r = run(g, goal === "safe");
+  const point = (g: Gear, deals: readonly Deal[]) => {
+    const r = average(kitFor(s, g, foe, basis), g, foe, st, deals, goal === "safe");
     // 霊玉は、倒した数の分（いつもの妖怪だけ）も入れて比べる。同じなら強いほう
     if (goal === "gem") return r.gem + (foe.kind ? 0 : (GEM.kill + JUTSU_GEM * foe.js.length) * r.slain) + r.dmg / 1e7;
     // 強敵などは、まず倒しきれることを大事にする
-    return r.dmg + (foe.kind && r.slain ? 1e7 : 0);
+    return r.dmg + (foe.kind ? r.win * 1e7 : 0);
   };
   let best = gearOf(s);
-  let top = point(best);
-  const look = (g: Gear) => {
-    const p = point(g);
-    if (p > top) [best, top] = [g, p];
-    return p;
+  let top = point(best, DEALS);
+  /** list を少ない戦いでざっと比べて、上位 n 個だけ全部の戦いで比べ直す。良かった順に返す */
+  const rank = function* (list: Gear[], n: number): Generator<void, Gear[]> {
+    const rough: [Gear, number][] = [];
+    for (const [i, g] of list.entries()) {
+      rough.push([g, point(g, ROUGH)]);
+      if (i % 40 === 39) yield;
+    }
+    const fine: [Gear, number][] = [];
+    for (const [i, [g]] of rough.sort((a, b) => b[1] - a[1]).slice(0, n).entries()) {
+      const p = point(g, DEALS);
+      fine.push([g, p]);
+      if (p > top) [best, top] = [g, p];
+      if (i % 10 === 9) yield;
+    }
+    return fine.sort((a, b) => b[1] - a[1]).map(([g]) => g);
   };
   /** 武器はそのままで、宝物を選び直す。1つずつつけてみて良かった順に KEEP 個を残し、その中の組み合わせを試す */
   const tuneT = function* (w: Gear) {
-    const cs = ts.map((id) => [id, look({ ...w, tq: id, tq2: "" })] as const).sort((a, b) => b[1] - a[1]).slice(0, KEEP).map(([id]) => id);
-    yield;
-    for (const [i, a] of cs.entries()) {
-      for (const b of cs.slice(i + 1)) look({ ...w, tq: a, tq2: b });
-      yield;
-    }
+    const cs = (yield* rank(ts.map((id) => ({ ...w, tq: id, tq2: "" as const })), KEEP)).map((g) => g.tq);
+    yield* rank(cs.flatMap((a, i) => cs.slice(i + 1).map((b) => ({ ...w, tq: a, tq2: b }))), FINE);
   };
   /** 宝物はそのままで、武器の組を全部試し、良かった順に返す */
-  const tuneW = function* ({ tq, tq2 }: Gear, arms: WeaponId[]) {
-    const all: [Gear, number][] = [];
+  const tuneW = ({ tq, tq2 }: Gear, arms: WeaponId[]) =>
     // もろ矢の弓は、2本目を持たないほうが強い
-    for (const eq of arms) {
-      for (const eq2 of ws.length < 2 ? ([""] as const) : eq === "moroya" ? ([...arms, ""] as const) : arms)
-        if (eq !== eq2) {
-          const g = { eq, eq2, tq, tq2 };
-          all.push([g, look(g)]);
-        }
-      yield;
-    }
-    return all.sort((a, b) => b[1] - a[1]).map(([g]) => g);
-  };
+    rank(arms.flatMap((eq) => (ws.length < 2 ? ([""] as const) : eq === "moroya" ? ([...arms, ""] as const) : arms).filter((eq2) => eq !== eq2).map((eq2) => ({ eq, eq2, tq, tq2 }))), FINE_W);
   // いちばん良い組だけを追うと、宝物との組み合わせで化ける武器を見のがすので、上位のいくつかで宝物を選び直す
   yield* tuneT(best);
   let arms = ws;
@@ -1283,7 +1346,7 @@ function* search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Generator<v
       if (tried.size >= BEAM) break;
     }
   }
-  return { goal, gear: best, ...run(best, false) };
+  return { ...average(kitFor(s, best, foe, basis), best, foe, st), goal, gear: best };
 }
 const found = new Map<string, Advice>();
 const adviceKey = (s: HyakkiSave, foe: Target, st: Style) => JSON.stringify([s.lv, s.wd, s.aw, s.tr, s.vr, s.fu, [...dwellers(s, 2).values()], foe, st, s.lv.nata ? kitBase(s).gold : 0]);
@@ -1295,7 +1358,7 @@ function remember(key: string, a: Advice) {
 function orNow(a: Advice, s: HyakkiSave, foe: Target, st: Style): Advice {
   if (a.goal !== "max" || sameGear(a.gear, s)) return a;
   const now = guess(s, foe, st);
-  return now.dmg >= a.dmg && now.slain >= a.slain ? { goal: a.goal, gear: gearOf(s), ...now } : a;
+  return now.dmg >= a.dmg && now.win >= a.win ? { ...now, goal: a.goal, gear: gearOf(s) } : a;
 }
 /** おすすめの装備。同じ持ち物・相手・戦い方なら、前の答えを使う。その場で全部計算するので、画面を出すときは adviseSoon を使う */
 export function advise(s: HyakkiSave, foe: Target, st: Style, goals: Goal[] = ["max", "safe", "gem"]): Advice[] {
