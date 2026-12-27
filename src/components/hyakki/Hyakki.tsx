@@ -12,7 +12,7 @@ import { useFight } from "@/lib/hyakki-fight";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
-import { headwords, type BookId } from "@/lib/words";
+import { isKeigo, headwords, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Arms, { GearTip, useWarmPower } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
@@ -26,7 +26,7 @@ import { Portrait, Scene, Token, type Pose } from "./Scene";
 import Zukan from "./Zukan";
 
 /** 戦いの画面の名前（?v=…）と、戦い方 */
-const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
+const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", keigo: "keigo", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
 
 /** 百鬼夜行モードのトップ。戦い・武器・図鑑・出題範囲も、この中で切り替える（端末の「戻る」で一つ前に戻る） */
 export default function Hyakki() {
@@ -140,6 +140,7 @@ function Home({ open }: { open: (v: string) => void }) {
   // 変身しているときは、その姿としかけを見せる
   const y = { ...y0, id: turned(yokaiJutsu(s.stage), left, y0.max) ? (turnInto(y0.id) as typeof y0.id) : y0.id };
   const weak = useMemo(() => headwords(currentBook).filter((x) => (hyakkiType ? typable(x) : x.means.length > 0) && progress.get(x.n)?.is_weak).length, [currentBook, hyakkiType, progress]);
+  const keigo = useMemo(() => headwords(currentBook).filter((x) => isKeigo(x) && (hyakkiType ? typable(x) : x.means.length > 0)).length, [currentBook, hyakkiType]);
   const streak = days ? computeStreak(days).current : 0;
   const goal = prefs?.daily_goal ?? 0;
   const today = dayKey();
@@ -227,7 +228,7 @@ function Home({ open }: { open: (v: string) => void }) {
               退治に行く<small>10語</small>
             </button>
           )}
-          <div className="hy-two hy-from">
+          <div className={`hy-two hy-from ${keigo ? "hy-from4" : ""}`}>
             <button onClick={() => open("range")}>{BOOKS.find((b) => b.id === currentBook)?.name}</button>
             <button disabled={loading || weak === 0} onClick={() => open("weak")}>
               苦手<small>{loading ? "" : weak > 0 ? `${weak}語` : "なし"}</small>
@@ -235,6 +236,11 @@ function Home({ open }: { open: (v: string) => void }) {
             <button disabled={due === 0} onClick={() => open("recall")}>
               忘れかけ<small>{loading || !recall ? "" : due > 0 ? `${due}語` : "なし"}</small>
             </button>
+            {keigo > 0 && (
+              <button disabled={loading} onClick={() => open("keigo")}>
+                敬語<small>{keigo}語</small>
+              </button>
+            )}
           </div>
           <nav className="hy-nav">
             <button onClick={() => open("arms")}>

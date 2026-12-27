@@ -30,7 +30,7 @@ import { useFuse } from "./useFuse";
 import { useKeyFit } from "./useKeyFit";
 import { GemCount, NextFoe, Ofuda } from "./Spoils";
 
-/** 戦い方：ふつう・苦手・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
+/** 戦い方：ふつう・苦手・敬語・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
 export type BattleKind = HandKind | "tower" | "raid" | BossId | DareKind;
 /**
  * 戦う相手。boss（強敵）と floor（百物語の何話目か）は、倒しきれないと体力が元に戻る。
@@ -167,7 +167,7 @@ export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: 
       const at = progress.get(n)?.last_studied_at;
       return at && dayKey(new Date(at)) === today ? [] : wordsOf([n]);
     });
-    const pick = (size: number) => pickHand(currentBook, progress, { kind: kind === "weak" || kind === "ghost" || kind === "ex" || kind === "recall" ? kind : "", size, typed, souls, due: recallIn(currentBook, includeRelated, progress, recall, today, typed), hosts });
+    const pick = (size: number) => pickHand(currentBook, progress, { kind: kind === "weak" || kind === "ghost" || kind === "ex" || kind === "recall" || kind === "keigo" ? kind : "", size, typed, souls, due: recallIn(currentBook, includeRelated, progress, recall, today, typed), hosts });
     hand.current = isDare(kind) ? dareHand(s, kind, currentBook, progress, today, pick) : pick(boss ? BOSS_HAND : HAND);
   }
   if (!hand.current) return <p className="hy-wait">読み込み中</p>;

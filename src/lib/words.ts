@@ -440,7 +440,8 @@ export function shuffle<T>(a: readonly T[]): T[] {
  */
 const keyList = (w: Word) => w.word.split("・");
 const posHead = (p: string) => p.replace(/^敬/, "").replace(/[・／].*$/, "");
-const isKeigo = (x: Word) => catOf(x.n).id === 3 || x.pos.startsWith("敬");
+/** 敬語の語（古文単語400の敬語の章・315の敬語動詞） */
+export const isKeigo = (x: Word) => catOf(x.n).id === 3 || x.pos.startsWith("敬");
 const HINTS = new Map<number, string | null>();
 export function homographHint(w: Word): string | null {
   // 描き直すたびに呼ばれるので、一度調べたら覚えておく
