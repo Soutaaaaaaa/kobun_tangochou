@@ -289,7 +289,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           集めた物<small>{have}/{ITEM_IDS.length}</small>
         </h2>
         <p className="hy-hint">
-          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />（攻撃+{VARIANTS[1].atk}）、{VARIANTS[2].rate}%で<VBadge v={2} />（攻撃+{VARIANTS[2].atk}）の特別な版になります。
+          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />、{VARIANTS[2].rate}%で<VBadge v={2} />の特別な版になります。武器の攻撃は金で{VARIANTS[1].mul}倍、ダイヤで{VARIANTS[2].mul}倍。宝物は攻撃+{VARIANTS[1].atk}と+{VARIANTS[2].atk}。
         </p>
         <section className="hy-tier hy-r5">
           <h3>

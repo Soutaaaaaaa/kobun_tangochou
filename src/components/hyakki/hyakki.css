@@ -899,3 +899,58 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 .hy-rankup { animation: hy-pop .5s 1.6s backwards; }
 @media (max-height: 700px) { .hy-result .hy-foot > .hy-big { box-shadow: 0 4px 0 #8a1024, 0 6px 0 14px #12071f; } .hy-stamp { font-size: 46px; } .hy-sealed { gap: 6px; } .hy-sealed li, .hy-sealed.hy-many li { width: 52px; } .hy-sealed.hy-lone li { width: 92px; } .hy-sealed li > span { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { .hy-sealed li, .hy-fly, .hy-hanko b, .hy-stamp { animation: none; } }
+
+/* ---------- 強敵の持ち時間と、札のしかけ ---------- */
+.od-time { position: relative; flex: none; margin: 6px 0 0; z-index: 3; }
+.od-time i { transform: scaleX(0); transition: none; animation: od-fuse 1s linear; background: linear-gradient(90deg, #ff3d55, #ffd9a0 45%); }
+.od-time:has(b) { height: auto; background: none; font-size: 14px; }
+@keyframes od-fuse { from { transform: none; } to { transform: scaleX(0); } }
+.od-nue :is(.hy-front, .hy-paper) b.font-word { opacity: .05; animation: od-fog 3.6s linear; }
+@keyframes od-fog { from, 78% { opacity: 1; } }
+.od-nue .hy-f .hy-front b.font-word { opacity: 1; animation: none; }
+.od-shuten :is(.hy-front, .hy-paper) b.font-word { rotate: 180deg; }
+.od-peril { padding-left: 9px; border-left: 3px solid #ff3d55; } .od-peril b { margin-right: 8px; color: #ffb199; }
+
+/* ---------- 大嶽丸 ---------- */
+.od-fight .hy-sublin { align-items: center; }
+.od-lives { display: flex; gap: 4px; }
+.od-lives svg { width: 20px; height: 24px; fill: #fffafa; stroke: #c81a3e; stroke-width: 1.5; stroke-linejoin: round; transition: opacity .3s, transform .3s; }
+.od-lives .od-off { opacity: .25; transform: rotate(24deg) scale(.8); }
+.od-steps { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.od-steps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; padding: 3px 4px; border-radius: 10px; background: rgba(14, 6, 28, .78); font-size: 12px; color: #cbbfd9; }
+.od-steps .od-on { color: #fff; box-shadow: inset 0 0 0 1.5px #c9d4ff; }
+.od-steps span { display: flex; gap: 3px; } .od-steps i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .25); } .od-steps .hy-lit { background: #ffd63a; }
+/* 剣は、鬼のまわりに浮いていて、番が来ると自分のほうへ落ちてくる */
+.od-swords { --u: min(100cqw / 390, 100cqh / 800); position: absolute; left: 50%; top: calc(150 * var(--u)); z-index: 3; pointer-events: none; }
+.od-sword { position: absolute; left: -18px; top: -40px; width: 36px; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+.od-sword svg { display: block; width: 100%; }
+.od-s0 { --x: calc(-160 * var(--u)); --y: calc(48 * var(--u)); --r: 12deg; } .od-s1 { --x: calc(160 * var(--u)); --y: calc(48 * var(--u)); --r: -12deg; } .od-s2 { --x: 0px; --y: calc(128 * var(--u)); --r: 0deg; }
+.od-draw { animation: od-draw 1.4s ease-out; }
+@keyframes od-draw { 30%, 60% { transform: translate(var(--x), calc(var(--y) - 18px)) rotate(calc(var(--r) * -.4)) scale(1.35); } }
+.od-fall { animation: od-fall 5s linear forwards; }
+@keyframes od-fall { 12% { transform: translate(calc(var(--x) * .8), calc(var(--y) - 40px)) rotate(calc(var(--r) * -2)) scale(1.4); animation-timing-function: cubic-bezier(.4, .2, .9, .8); } to { transform: translate(-84px, calc(27cqh + 20px)) rotate(30deg) scale(3); } }
+.od-back { animation: od-back .55s ease-out; }
+@keyframes od-back { from { transform: translate(-60px, 20cqh) rotate(38deg) scale(2.2); } 45% { transform: translate(60px, -30px) rotate(-320deg) scale(1.1); } }
+.od-cut { opacity: 0; animation: od-cut .5s; }
+@keyframes od-cut { from { transform: translate(-84px, 26cqh) rotate(34deg) scale(3); opacity: 1; } 40% { transform: translate(-130px, 36cqh) rotate(80deg) scale(3.2); opacity: 1; } to { transform: translate(-150px, 38cqh) rotate(90deg) scale(3.2); opacity: 0; } }
+.od-gone { opacity: .3; }
+.od-broken { opacity: 0; animation: od-broken .8s ease-in; }
+@keyframes od-broken { from { opacity: 1; } to { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30cqh)) rotate(200deg) scale(.7); } }
+.od-call { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 6; display: grid; justify-items: center; gap: 2px; padding: 16px; border-radius: 14px; background: rgba(14, 10, 40, .9); box-shadow: inset 0 0 0 2px #8ea2ff; text-align: center; animation: hy-pop .3s; }
+.od-call h2 { font-size: 46px; line-height: 1.15; } .od-call p { font-size: 17px; font-weight: 700; color: #ffd9a0; } .od-call small { font-size: 13px; color: #cbbfd9; }
+.od-ask { animation: none; padding-top: 10px; }
+.od-ask .od-time { margin: 0 0 8px; background: #e6dcea; } .od-ask .od-time i { background: linear-gradient(90deg, #e0263f, #ff9a42); }
+.od-ask .od-word { font-size: 30px; font-weight: 900; }
+.od-ask button { font-size: 16px; } .od-ask button.font-word { font-size: 20px; }
+.od-last { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 6; display: grid; justify-items: center; gap: 4px; padding: 14px; border-radius: 14px; background: rgba(14, 10, 40, .9); box-shadow: inset 0 0 0 2px #ffd63a; text-align: center; animation: hy-pop .3s; }
+.od-last > span { position: relative; display: grid; place-items: center; width: 170px; height: 170px; }
+.od-last i { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+.od-aim { width: 92px; height: 92px; margin: -46px; background: rgba(255, 214, 58, .2); box-shadow: 0 0 0 3px #ffd63a; }
+.od-ring { width: 92px; height: 92px; margin: -46px; box-shadow: 0 0 0 4px #fff; animation: od-ring .95s linear infinite alternate; }
+@keyframes od-ring { from { transform: scale(1.8); } to { transform: scale(.3); } }
+.od-last b { font-size: 34px; color: #ffd63a; } .od-last p { font-size: 17px; font-weight: 700; } .od-last small { color: #cbbfd9; }
+.od-miss { display: grid; gap: 5px; } .od-miss li { padding: 5px 10px; border-radius: 9px; background: rgb(255 255 255 / .1); line-height: 1.45; } .od-miss b { margin-right: 10px; font-size: 16px; }
+.od-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .od-how li { display: grid; justify-items: center; align-content: start; padding: 8px 4px; border-radius: 10px; background: rgb(255 255 255 / .09); font-size: 12px; line-height: 1.4; text-align: center; } .od-how b { font-size: 20px; }
+/* 覚醒のボタン */
+.od-awaken { display: grid; justify-items: center; gap: 2px; padding: 8px 14px; } .od-awaken > span { display: flex; gap: 14px; } .od-awaken small { display: inline-flex; align-items: center; gap: 3px; margin: 0; } .od-awaken svg { width: 16px; height: 16px; } .od-awaken .od-short { color: #ff9aa8; }
+@media (max-height: 640px) { .od-last > span { width: 128px; height: 116px; } .od-call { padding: 10px; } .od-call h2 { font-size: 36px; } .od-ask .od-word { font-size: 24px; } }

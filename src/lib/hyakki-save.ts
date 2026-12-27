@@ -63,6 +63,8 @@ export type HyakkiSave = {
   /** 週がわりの大妖怪：倒した回数と、今週の分（w＝週の始まりの日、lv＝その週の強さ、dmg＝与えたダメージ、day＝最後に挑んだ日） */
   rk: number;
   raid: { w: string; lv: number; dmg: number; day: string };
+  /** 大嶽丸：倒した数・今の傷（倒すまで残る）。g＝鬼神の角が要るようになる前に覚醒した武器の数（その分の角は数えない） */
+  od: { n: number; dmg: number; g: number };
   /** 今日の依頼の進みぐあい（d の日の分だけ） */
   q: { d: string; c: Record<QuestId, number> };
   /** 怨霊（単語の番号ごと） */
@@ -185,7 +187,8 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   const has = (id: unknown): id is WeaponId => WEAPON_IDS.includes(id as WeaponId) && lv[id as WeaponId] > 0;
   const eq = has(r.eq) ? r.eq : "yumi";
   const aw = nums(WEAPON_IDS, r.aw);
-  for (const id of WEAPON_IDS) aw[id] = lv[id] > 0 ? Math.min(1, aw[id]) : 0;
+  for (const id of WEAPON_IDS) aw[id] = lv[id] > 0 ? Math.min(2, aw[id]) : 0;
+  const od = obj(r.od);
   const raid = obj(r.raid);
   const q = obj(r.q);
   const ch = names(r.ch);
@@ -203,6 +206,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     tower: num(r.tower, TOWER_TOP),
     rk: num(r.rk, 99),
     raid: { w: day(raid.w), lv: num(raid.lv, 99), dmg: num(raid.dmg), day: day(raid.day) },
+    od: { n: num(od.n, 999), dmg: num(od.dmg), g: r.od ? num(od.g, 999) : WEAPON_IDS.filter((id) => aw[id] > 0).length },
     q: { d: day(q.d), c: nums(QUEST_IDS, q.c) },
     gh: ghosts(r.gh),
     yd: dwells(r.yd),
@@ -282,6 +286,7 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     tower: Math.max(a.tower, b.tower),
     rk: Math.max(a.rk, b.rk),
     raid,
+    od: { n: Math.max(a.od.n, b.od.n), dmg: a.od.n === b.od.n ? Math.max(a.od.dmg, b.od.dmg) : a.od.n > b.od.n ? a.od.dmg : b.od.dmg, g: Math.max(a.od.g, b.od.g) },
     q,
     gh,
     yd,

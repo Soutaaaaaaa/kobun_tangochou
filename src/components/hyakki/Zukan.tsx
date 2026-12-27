@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useState } from "react";
 import {
-  BOSSES, BOSS_IDS, GOLD, JUTSU, JUTSU_GEM, JUTSU_IDS, RAIDS, RANKS, TOWER_TOP, TRICK, WEAK, WEAK_MUL, YOKAI, breakers, defeats, foeInfo, itemOf, learnedTotal, ownItem, rankOf, useHyakki, vrOf,
+  BOSSES, BOSS_IDS, GOLD, JUTSU, JUTSU_GEM, JUTSU_IDS, OTAKE, RAIDS, RANKS, TOWER_TOP, TRICK, WEAK, WEAK_MUL, YOKAI, breakers, defeats, foeInfo, itemOf, learnedTotal, ownItem, rankOf, useHyakki, vrOf,
   type FoeId, type ItemId, type JutsuId, type YokaiId,
 } from "@/lib/hyakki";
 import { useProgress } from "../ProgressProvider";
@@ -30,6 +30,7 @@ export default function Zukan({ at, open, onClose }: { at: string; open: (v: str
   const list: Entry[] = [
     ...YOKAI.map((y, k) => ({ id: y.id, kind: "いつもの妖怪", met: s.stage >= k, n: defeats(s.stage, k), how: `${YOKAI[Math.max(0, k - 1)].name}を倒すと現れる` })),
     ...BOSS_IDS.map((b) => ({ id: b, kind: "強敵", met: s.stage >= BOSSES[b].from, n: s.boss[b], how: `妖怪を${BOSSES[b].from}体倒すと現れる` })),
+    { id: "otake", kind: "鬼神", met: s.stage >= OTAKE.from, n: s.od.n, how: `妖怪を${OTAKE.from}体倒すと現れる` },
     ...RAIDS.map((x) => ({ id: x.id, kind: "大妖怪", met: true, n: null, how: "" })),
     { id: "andon", kind: "百物語", met: s.tower >= TOWER_TOP - 1, n: s.tower >= TOWER_TOP ? 1 : 0, how: `百物語の第${TOWER_TOP}話に現れる` },
   ];

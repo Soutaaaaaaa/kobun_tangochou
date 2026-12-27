@@ -7,12 +7,13 @@ import type { FoeId } from "@/lib/hyakki-data";
 
 /** 挑戦の場所。on＝今日まだ挑んでいない（灯がともる）、off＝今は挑めない（暗くする） */
 export type Spot = { id: SpotId; name: string; state: string; on?: boolean; off?: boolean; face?: FoeId; body: () => React.ReactNode };
-export type SpotId = "boss" | "soudori" | "nest" | "tower" | "kimo" | "ex" | "ghost" | "kaguya" | "ada" | "raid" | "tabi";
+export type SpotId = "otake" | "boss" | "soudori" | "nest" | "tower" | "kimo" | "ex" | "ghost" | "kaguya" | "ada" | "raid" | "tabi";
 
 const W = 390;
 const H = 1010;
 /** 地図の中の場所（絵のまん中）と、絵の大きさ */
 const AT: Record<SpotId, [x: number, y: number, k: number]> = {
+  otake: [276, 84, 1.2],
   boss: [98, 172, 1.2], soudori: [294, 214, 1.05], nest: [76, 336, 0.98], tower: [304, 372, 0.98], kimo: [190, 478, 1.3],
   ex: [68, 574, 0.92], ghost: [322, 578, 0.95], kaguya: [84, 720, 1.05], ada: [290, 734, 1.05], raid: [276, 886, 1.1], tabi: [92, 904, 1.05],
 };
@@ -22,6 +23,7 @@ const eye = (x: number, y: number, k = 1) => `<path ${l} d="M${x - 6 * k} ${y - 
 const cedar = (x: number, y: number, k: number) => `<path d="M${x} ${y - 46 * k}L${x + 10 * k} ${y - 24 * k}H${x + 6 * k}L${x + 14 * k} ${y - 6 * k}H${x + 3 * k}V${y}H${x - 3 * k}V${y - 6 * k}H${x - 14 * k}L${x - 6 * k} ${y - 24 * k}H${x - 10 * k}Z"/>`;
 const stalk = (x: number, top: number, lit = "") => `<path d="M${x} 96V${top}" stroke-width="7" stroke="#8a5bb0"/><path d="M${x} 96V${top + 1}" stroke-width="4.5" stroke="#1d0b2e"/><path d="M${x - 4} ${top + 24}H${x + 4}M${x - 4} ${top + 48}H${x + 4}" stroke-width="1.5"/>${lit}<path d="M${x} ${top + 6}L${x + 18} ${top - 4}L${x + 6} ${top + 10}ZM${x} ${top + 14}L${x - 18} ${top + 8}L${x - 5} ${top + 20}Z"/>`;
 const ART: Record<SpotId, string> = {
+  otake: `<path d="M-6 96L22 58 34 66 58 10 66 28 74 14 98 68 108 60 126 96Z"/><path d="M58 10L46 44 58 38 64 54 72 34 82 40 74 14 66 28Z" fill="#4a2a66" stroke="none"/><path d="M-8 44Q-6 30 10 32 18 18 34 26 46 20 50 34 54 46 40 48H4Q-8 52-8 44ZM74 40Q76 24 92 28 104 18 114 30 128 32 126 44 124 50 114 48H84Q74 48 74 40Z" fill="#1c1a40" stroke="#8ea2ff"/><path ${l} d="M24 46L12 70H20L14 90 32 64H24L30 46ZM102 46L92 66H99L94 84 110 60H102L108 46Z"/>${eye(52, 76, 1.1)}<g transform="translate(130 0) scale(-1 1)">${eye(52, 76, 1.1)}</g>`,
   boss: `<path d="M-4 96L24 44L36 56L62 4L84 46L96 36L124 96Z"/><path d="M62 4L52 34 60 30 66 42 72 26Z" fill="#4a2a66" stroke="none"/><path d="M38 96V74Q60 52 82 74V96Z" fill="#0d0418"/>${eye(51, 80)}<g transform="translate(120 0) scale(-1 1)">${eye(51, 80)}</g>`,
   soudori: `<path d="M-6 96Q20 50 46 34Q64 24 78 42Q104 62 126 96Z"/>${cedar(18, 94, 1)}${cedar(102, 94, 0.95)}${cedar(36, 72, 0.8)}${cedar(86, 66, 0.75)}<path d="M42 58H80L78 64H44ZM46 69H76V73H46ZM49 64H54V96H49ZM68 64H73V96H68Z" fill="#c9304a" stroke="none"/><circle ${l} cx="61" cy="84" r="5"/>`,
   nest: `<path d="M-2 96Q2 46 32 34Q50 10 76 28Q112 36 122 96Z"/><path d="M22 96Q22 52 60 50Q98 52 98 96Z" fill="#0d0418"/>${eye(44, 72, 0.9)}${eye(60, 72, 0.9)}${eye(74, 84, 0.7)}${eye(86, 84, 0.7)}${eye(38, 88, 0.6)}${eye(49, 88, 0.6)}`,

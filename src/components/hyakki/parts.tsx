@@ -19,6 +19,14 @@ export const GemMark = () => (
     <circle cx="10" cy="13.500" r="1.800" fill="#fff" />
   </svg>
 );
+/** 鬼神の角（覚醒の素材）の絵 */
+export const HornMark = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 21C3 10 9 3 22 2 17 6 15 10 14 21Z" fill="#dfe6ff" stroke="#5a6bd0" strokeWidth="1.400" strokeLinejoin="round" />
+    <path d="M14 21C14.500 12 17 6 22 2 14 5 10.500 11 10 21Z" fill="#9fb4ff" />
+    <path d="M4 16.500L14 17.500M6 11.500L14.800 13" stroke="#5a6bd0" strokeWidth="1.300" />
+  </svg>
+);
 /** 持っている霊玉 */
 export const Gems = ({ n }: { n: number }) => (
   <b className="hy-gems" role="img" aria-label={`霊玉 ${n}`}>
@@ -87,19 +95,20 @@ export function Sheet({ title, right, inert, onClose, children }: { title: strin
   );
 }
 
-/** 覚醒した武器の後ろに出す光 */
+/** 覚醒した武器の後ろに出す光。2段階目は、青白い光を内側に重ねる */
 const AURA = `${Array.from({ length: 12 }, (_, k) => `<path transform="rotate(${k * 30} 60 60)" d="M56 26L60 ${k % 2 ? -4 : 6} 64 26Z" fill="${k % 2 ? "#ffe08a" : "#ff7a4d"}"/>`).join("")}<circle cx="60" cy="60" r="40" fill="#ff7a4d" opacity=".28"/>`;
+const AURA2 = `${Array.from({ length: 16 }, (_, k) => `<path transform="rotate(${k * 22.5} 60 60)" d="M${k % 2 ? 57 : 55} 26L60 ${k % 2 ? 4 : -6} ${k % 2 ? 63 : 65} 26Z" fill="${k % 2 ? "#ff8ae0" : "#8fd0ff"}"/>`).join("")}<circle cx="60" cy="60" r="44" fill="#7a8cff" opacity=".4"/><circle cx="60" cy="60" r="50" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 9"/>`;
 /** 絵の枠（-6〜126）の中の位置を、％に直す */
 const pc = (x: number) => `${(x / 132) * 100}%`;
 const FULL = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
 /** 武器・宝物の絵。v＝1は金、2はダイヤの版 */
-export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up }: { id: ItemId; v?: Variant; dark?: boolean; up?: boolean }) {
+export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up = 0 }: { id: ItemId; v?: Variant; dark?: boolean; /** 覚醒の段階 */ up?: number }) {
   const art = v && !dark ? variantArt(ITEM_ART[id], v) : ITEM_ART[id];
   if (dark || (!v && !up)) return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
   // 回る光とまたたく星は、1つずつ別の SVG にして、その SVG ごと動かす（1枚の SVG の中で動かすと、毎コマ絵が描き直しになって重い）
   return (
     <span className="hy-icon hy-live" aria-hidden="true">
-      {up && <svg className="hy-aura" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: AURA }} />}
+      {up > 0 && <svg className="hy-aura" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: up > 1 ? AURA2 : AURA }} />}
       <svg className="hy-art" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: art }} />
       {v > 0 &&
         STARS[v as 1 | 2].map(([x, y, r], k) => (

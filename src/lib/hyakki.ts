@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CLOUD_SYNCED, cloudMirror } from "./cloud-store";
 import { judgeAnswer } from "./answer-match";
-import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
+import { BREAK, UNHAUNT, breakers, CHARMS, DARES, DUOS, DUO_AT, JUTSU, JUTSU_GEM, JUTSU_IDS, GOLD, KI, LIMIT_PITY, LIMIT_RATE, bossCap, QUESTS, QUEST_ALL, QUEST_DAY, QUEST_GEMS, RAIDS, SETS, TALES, TALE_RATE, TO_END, WEAK, WEAK_MUL, ougiOf, type Duo, type DareKind, type Rule, type FoeId, type JutsuId, type Ougi, type Power, type Quest, type SetDef, type Charm, type Tale } from "./hyakki-data";
 import { BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, DWELL, ITEM_IDS, LIMITED, MAX_LV, STAGE_WEAPONS, TOWER_TOP, TREASURE_IDS, WEAPON_IDS, cleanHyakki, type BossId, type HyakkiSave, type ItemId, type QuestId, type TreasureId, type WeaponId, type YokaiId } from "./hyakki-save";
 import { distractors } from "./distractors";
 import { quizMeans } from "./quiz-mean";
@@ -164,19 +164,34 @@ export const lvOf = (s: HyakkiSave, id: WeaponId) => Math.min(MAX_LV, s.lv[id] +
 
 /* ---------- 金とダイヤ：どの武器・宝物にも、低い割合で出る特別な版 ---------- */
 export type Variant = 0 | 1 | 2;
-export const VARIANTS = { 1: { name: "金", rate: 4, atk: 3, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, atk: 8, color: "#a5f3ff" } } as const;
+/** mul＝武器の攻撃の倍率（段と覚醒の分もふくめて掛ける）、atk＝宝物に足す攻撃 */
+export const VARIANTS = { 1: { name: "金", rate: 4, mul: 1.5, atk: 10, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, mul: 2, atk: 25, color: "#a5f3ff" } } as const;
 /** 持っている中でいちばん上の版 */
 export const vrOf = (s: HyakkiSave, id: ItemId): Variant => (s.vr[id] & 2 ? 2 : s.vr[id] & 1 ? 1 : 0);
-const vAtk = (v: Variant) => (v ? VARIANTS[v].atk : 0);
-/** 覚醒：最高の段の武器を、霊玉でもう一段変える */
-export const AWAKE = { cost: 300, atk: 10, crit: 0.5 };
-export const awake = (s: HyakkiSave, id: WeaponId) => s.aw[id] > 0;
-export const weaponName = (s: HyakkiSave, id: WeaponId) => (awake(s, id) ? `真・${WEAPONS[id].name}` : WEAPONS[id].name);
-export const weaponAtk = (s: HyakkiSave, id: WeaponId) => atkOf(id, lvOf(s, id)) + vAtk(vrOf(s, id)) + (awake(s, id) ? AWAKE.atk : 0);
+/**
+ * 覚醒：最高の段の武器を、霊玉と鬼神の角（大嶽丸が落とす）で2回まで変える。
+ * cost・horn＝その段階にするのに要る分、atk・crit＝その段階で足される合計。2段階目は、気が満ちた状態で戦いが始まる
+ */
+export const AWAKE = [
+  { name: "", pre: "", cost: 0, horn: 0, atk: 0, crit: 0 },
+  { name: "覚醒", pre: "真・", cost: 300, horn: 1, atk: 10, crit: 0.5 },
+  { name: "極覚醒", pre: "極・", cost: 700, horn: 2, atk: 30, crit: 1.5 },
+] as const;
+export const MAX_AW = AWAKE.length - 1;
+/** 覚醒の段階（0〜2） */
+export const awake = (s: HyakkiSave, id: WeaponId) => s.aw[id];
+/** 戦いを始めるときの気 */
+export const kiFrom = (up: number) => (up >= MAX_AW ? KI : 0);
+const awSum = (n: number, k: "cost" | "horn") => AWAKE.slice(1, n + 1).reduce((a, x) => a + x[k], 0);
+export const weaponName = (s: HyakkiSave, id: WeaponId) => AWAKE[awake(s, id)].pre + WEAPONS[id].name;
+export const weaponAtk = (s: HyakkiSave, id: WeaponId, up = awake(s, id), lv = lvOf(s, id)) => {
+  const v = vrOf(s, id);
+  return Math.round((atkOf(id, lv) + AWAKE[up].atk) * (v ? VARIANTS[v].mul : 1));
+};
 /** 次の段へ強化するのに要る霊玉 */
 export const upCost = (lv: number) => 30 * lv;
 const spentOn = (lv: number) => (30 * lv * (lv - 1)) / 2;
-export const gemsOf = (s: HyakkiSave) => Math.max(0, s.got - WEAPON_IDS.reduce((a, id) => a + spentOn(s.lv[id]) + s.aw[id] * AWAKE.cost, 0) - s.paid * DRAW_COST);
+export const gemsOf = (s: HyakkiSave) => Math.max(0, s.got - WEAPON_IDS.reduce((a, id) => a + spentOn(s.lv[id]) + awSum(s.aw[id], "cost"), 0) - s.paid * DRAW_COST);
 
 /* ---------- おみくじと宝物 ---------- */
 export type Luck = "超大吉" | "大吉" | "吉" | "小吉";
@@ -249,7 +264,8 @@ const FX = {
 /** 宝物の今の力（段と、金・ダイヤの分） */
 export function trPower(s: HyakkiSave, id: TreasureId): Power {
   const p = TREASURES[id].at(trLv(s, id));
-  return { ...p, atk: (p.atk ?? 0) + vAtk(vrOf(s, id)) };
+  const v = vrOf(s, id);
+  return { ...p, atk: (p.atk ?? 0) + (v ? VARIANTS[v].atk : 0) };
 }
 export const trLv = (s: HyakkiSave, id: TreasureId) => Math.min(MAX_TR, s.tr[id]);
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -341,7 +357,7 @@ export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   const ps: Power[] = [...worn.map((id) => trPower(s, id)), basis.sets, charmOf(fu)?.power ?? {}];
   const sum = (k: keyof Power) => ps.reduce((a, p) => a + (p[k] ?? 0), 0);
   const v = vrOf(s, eq);
-  const up = (id: WeaponId | "") => (id && awake(s, id) ? AWAKE.crit : 0);
+  const up = (id: WeaponId | "") => (id ? AWAKE[awake(s, id)].crit : 0);
   const weapon: Weapon = {
     ...w,
     color: v ? VARIANTS[v].color : w.color,
@@ -761,7 +777,7 @@ export function towerAt(n: number): { id: FoeId; max: number; armor: boolean } {
 }
 const ANDON = { name: "青行灯", yomi: "あおあんどん", src: "百物語が終わると現れるという。鳥山石燕『今昔百鬼拾遺』" };
 export const foeInfo = (id: FoeId): { name: string; yomi: string; src: string } =>
-  id === "andon" ? ANDON : ((BOSSES as Partial<Record<FoeId, Boss>>)[id] ?? RAIDS.find((r) => r.id === id) ?? YOKAI.find((y) => y.id === id)!);
+  id === "andon" ? ANDON : id === "otake" ? OTAKE_FOE : ((BOSSES as Partial<Record<FoeId, Boss>>)[id] ?? RAIDS.find((r) => r.id === id) ?? YOKAI.find((y) => y.id === id)!);
 
 /* ---------- 週がわりの大妖怪：1週間のあいだ、減らした体力がそのまま残る ---------- */
 export const RAID = { quarter: 40, kill: 150, first: 2 };
@@ -959,12 +975,42 @@ export const spill = (js: readonly JutsuId[], over: number, max: number) => (["k
 
 /** 「まだ」で切れたあとの連（飛梅の枝があれば半分、「る」の護符があれば2連まで残る）と、次の正解が数えはじめる連（大典太なら元に戻る） */
 export const missCombo = ({ tl, fu }: Hold, combo: number) => Math.max(tl.tobiume ? Math.floor(combo / 2) : 0, fu === "ru" ? Math.min(2, combo) : 0);
+/* ---------- 大嶽丸：覚醒に要る「鬼神の角」を落とす。戦い方は Otake.tsx ---------- */
+const OTAKE_FOE = { name: "大嶽丸", yomi: "おおたけまる", src: "鈴鹿山にこもり、黒雲と雷で姿をかくした鬼神。三本の宝剣に守られていたが、田村丸と鈴鹿御前に討たれた。『田村の草子』" };
+export type Sword = { name: string; yomi: string; ask: string; sec: number };
+/** 三本の宝剣（順に、語→意味、意味→語、本物か幻か）。sec＝剣が届くまでの時間 */
+export const SWORDS: Sword[] = [
+  { name: "大通連", yomi: "だいとうれん", ask: "語の意味を選べ", sec: 9 },
+  { name: "小通連", yomi: "しょうとうれん", ask: "意味に合う語を選べ", sec: 8 },
+  { name: "顕明連", yomi: "けんみょうれん", ask: "本物か幻か見抜け", sec: 6 },
+];
+/** from＝現れるまでに倒す妖怪の数、cuts＝剣1本が斬りかかる回数、need＝剣を折るのに受け返す回数、lives＝身代わりの数 */
+export const OTAKE = { from: 10, hp: 10000, grow: 1.25, cap: 10, gem: 200, cuts: 5, need: 4, lives: 4 };
+export const otakeMax = (n: number) => Math.round((OTAKE.hp * OTAKE.grow ** Math.min(n, OTAKE.cap)) / 100) * 100;
+/** 剣の守り：1回の攻撃で減らせる体力の上限。残っている剣が多いほど固い（とどめには効かない） */
+export const swordCap = (max: number, broken: number) => Math.round(max * [0.05, 0.08, 0.12, 0.12][broken]);
+/** 剣が届くまでの秒。倒すほど、また体力が半分を切ると速くなる */
+export const swordSec = (k: number, n: number, angry: boolean) => Math.max(3, (SWORDS[k].sec - 0.25 * Math.min(n, OTAKE.cap)) * (angry ? 0.85 : 1));
+/** n 回倒したあと、次に倒すともらえる角の数 */
+export const hornsFor = (n: number) => 1 + Math.floor(Math.min(n, OTAKE.cap) / 4);
+/** 持っている鬼神の角。使った分は、覚醒した武器の数から計算する */
+export const hornsOf = (s: HyakkiSave) => Math.max(0, Array.from({ length: s.od.n }, (_, k) => hornsFor(k)).reduce((a, b) => a + b, 0) - Math.max(0, WEAPON_IDS.reduce((a, id) => a + awSum(s.aw[id], "horn"), 0) - s.od.g));
+export function otakeNow(s: HyakkiSave) {
+  const max = otakeMax(s.od.n);
+  return { n: s.od.n, max, hp: Math.max(1, max - s.od.dmg), open: s.stage >= OTAKE.from };
+}
+/** hp＝攻撃したあとの残り体力。n＝戦いを始めたときの倒した数（ほかの端末で先に倒していたら、何もしない） */
+export function hitOtake(s: HyakkiSave, n: number, hp: number): { patch: Partial<HyakkiSave>; gain: number } {
+  if (s.od.n !== n) return { patch: {}, gain: 0 };
+  return hp <= 0 ? { patch: { od: { ...s.od, n: n + 1, dmg: 0 } }, gain: OTAKE.gem } : { patch: { od: { ...s.od, dmg: Math.max(s.od.dmg, otakeMax(n) - hp) } }, gain: 0 };
+}
+
 export const comboFrom = ({ ids }: Hold, combo: number, saved: number) => (ids.includes("odenta") ? Math.max(combo, saved) : combo);
 /** 奥義を出したあとに残る気 */
 export const kiAfter = ({ tl }: Hold) => (tl.nyoi ? 2 : 0);
 
-/** 相手の選び方：""＝いつもの妖怪、tower＝百物語、raid＝今週の大妖怪、ほかは強敵 */
-export type FoeKind = "" | "tower" | "raid" | BossId | DareKind;
+/** 相手の選び方：""＝いつもの妖怪、tower＝百物語、raid＝今週の大妖怪、otake＝大嶽丸、ほかは強敵 */
+export type FoeKind = "" | "tower" | "raid" | "otake" | BossId | DareKind;
 export type Target = { kind: FoeKind; id: FoeId; name: string; hp: number; max: number; heal: number; armor: boolean; boost: number; size: number; js: JutsuId[]; rule?: Rule;
   /** 倒したあとに出てくる、いつもの妖怪の番号と残り体力。百物語は何話目か */
   stage: number; rest: number; floor: number };
@@ -979,6 +1025,10 @@ export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
   if (kind === "raid") {
     const r = raidNow(s, today);
     return r.dead ? usual : { ...usual, kind, id: r.foe.id, name: r.foe.name, hp: r.max - r.dmg, max: r.max, boost: r.day === today ? 1 : RAID.first, js: raidJutsu(r.foe.id, r.lv) };
+  }
+  if (kind === "otake") {
+    const o = otakeNow(s);
+    return { ...usual, kind, id: "otake", name: OTAKE_FOE.name, hp: o.hp, max: o.max, size: SWORDS.length * OTAKE.cuts, js: [] };
   }
   if (kind && kind in BOSSES) {
     const b = BOSSES[kind as BossId];
@@ -1033,6 +1083,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
   const wf = (from: number) => !js.includes("ikiryo") ? [] : Array.from({ length: Math.max(0, first.size - from) }, (_, k) => from + k + 1).filter((n) => SAMPLE[(n - 1) % 10] === "w");
   let sp = spellOf(js, wf(0));
   let [dmg, gem, combo, saved, guard, right, hits, ki, crits, slain, hp] = [0, k.gem, 0, 0, k.weapon.guard, 0, 0, 0, 0, 0, foe.hp];
+  ki = kiFrom(k.up);
   let [lastCrit, broke] = [false, foe.id === "kitsune"];
   // 宿した語は、1戦に1語出るものとする。相棒の技は、もう見つけたものだけ数える
   const hosts = [...k.em.values()];
@@ -1081,6 +1132,8 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, often = fals
     if (js.includes("narisumashi") && sp.ask === 0 && !back) sp = { ...sp, lens: lensOf(k, true), ask: ASK };
     const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(k, js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
     const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
+    if (foe.kind === "otake" && !back) past.dmg = Math.min(past.dmg, swordCap(foe.max, Math.floor(i / OTAKE.cuts)));
+    else if (foe.kind in BOSSES) past.dmg = Math.min(past.dmg, bossCap(foe.max, !!art));
     const hit = { ...raw, dmg: (foe.rule === "fast" && !fast) || (foe.rule === "combo" && combo < 3) ? 0 : past.dmg };
     const om = omen(js, past.sp, hit.big || !!art);
     sp = om.sp;
@@ -1334,13 +1387,15 @@ export function updateHyakki(fn: (s: HyakkiSave) => Partial<HyakkiSave>) {
   cloudMirror(KEY, cache);
   listeners.forEach((l) => l());
 }
+/** 次の段階へ覚醒できるか */
+export const canAwake = (s: HyakkiSave, id: WeaponId) => awake(s, id) < MAX_AW && lvOf(s, id) >= MAX_LV && gemsOf(s) >= AWAKE[awake(s, id) + 1].cost && hornsOf(s) >= AWAKE[awake(s, id) + 1].horn;
 /** 1本目を id にしたときの2本目：入れかえになるときは、今の1本目。もろ矢の弓は1本だけで使うので外す */
 export const nextSecond = ({ eq, eq2 }: Pick<Gear, "eq" | "eq2">, id: WeaponId) => (id === "moroya" ? "" : eq2 === id ? eq : eq2);
 export function useHyakki() {
   const s = useSyncExternalStore(subscribe, read, () => EMPTY);
   const equip = useCallback((id: WeaponId) => updateHyakki((x) => ({ eq: id, eq2: nextSecond(x, id), auto: 0, eqAt: Date.now() })), []);
   const second = useCallback((id: WeaponId) => updateHyakki((x) => ({ eq2: x.eq2 === id ? "" : id, auto: 0, eqAt: Date.now() })), []);
-  const awaken = useCallback((id: WeaponId) => updateHyakki((x) => (!awake(x, id) && lvOf(x, id) >= MAX_LV && gemsOf(x) >= AWAKE.cost ? { aw: { ...x.aw, [id]: 1 } } : {})), []);
+  const awaken = useCallback((id: WeaponId) => updateHyakki((x) => (canAwake(x, id) ? { aw: { ...x.aw, [id]: x.aw[id] + 1 } } : {})), []);
   const forge = useCallback(
     (id: WeaponId) =>
       updateHyakki((x) => (x.lv[id] > 0 && lvOf(x, id) < MAX_LV && gemsOf(x) >= upCost(x.lv[id]) ? { lv: { ...x.lv, [id]: x.lv[id] + 1 } } : {})),

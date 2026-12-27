@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  LAMPS, OTAKE, PERIL, SWORDS, hornsFor, hornsOf, otakeNow, perilSec, BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNow } from "@/lib/hyakki-dare";
 import { useFight } from "@/lib/hyakki-fight";
@@ -19,6 +19,7 @@ import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
 import { AdaBox, KaguyaBox, KimoBox, KimoScreen, NestBox, NestScreen, SoudoriBox, TabiBox } from "./Dares";
 import ChallengeMap, { Loot, Rules, type Spot } from "./ChallengeMap";
 import Omikuji from "./Omikuji";
+import Otake from "./Otake";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { Gems, ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { Portrait, Scene, Token, type Pose } from "./Scene";
@@ -63,7 +64,7 @@ export default function Hyakki() {
   const { progress, loading } = useProgress();
   const [{ currentBook }] = useSettings();
   const { s } = useHyakki();
-  const fighting = kind !== undefined;
+  const fighting = kind !== undefined || view === "otake";
   useEffect(() => {
     if (!loading && !fighting) autoDwell(headwords(currentBook), progress);
   }, [loading, fighting, currentBook, progress, s.eq, s.eq2]);
@@ -91,6 +92,8 @@ export default function Hyakki() {
           }}
           onClose={close}
         />
+      ) : view === "otake" ? (
+        <Otake key={key} onAgain={() => setRound((r) => r + 1)} onClose={close} />
       ) : view === "boss" ? (
         <Challenge at={params.get("at") ?? ""} onClose={close} open={open} />
       ) : view === "nest" ? (
@@ -144,7 +147,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const free = freeDraw(s, today);
   const foes = BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from);
   const raid = raidNow(s, today);
-  const fresh = foes.some((b) => s.boss[b] === 0) || (!raid.dead && raid.day !== today) || canSail(s, today, todayAnswers) || (adaOpen(today) && adaWords(s, progress, today).left.length > 0);
+  const fresh = foes.some((b) => s.boss[b] === 0) || (otakeNow(s).open && s.od.n === 0) || (!raid.dead && raid.day !== today) || canSail(s, today, todayAnswers) || (adaOpen(today) && adaWords(s, progress, today).left.length > 0);
   const quests = questsOf(today);
   const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
   return (
@@ -364,7 +367,51 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
   const kaguya = kaguyaNow(s);
   const tabi = tabiNow(s);
   const ada = useMemo(() => adaWords(s, progress, today), [s, progress, today]);
+  const od = otakeNow(s);
   const items: Spot[] = [
+    { id: "otake", name: "大嶽丸", state: od.open ? (s.od.dmg > 0 ? `体力 残り${Math.ceil((od.hp / od.max) * 100)}%` : s.od.n > 0 ? `${s.od.n}回 退治` : "覚醒の角を落とす") : `妖怪あと${OTAKE.from - s.stage}体`, on: od.open && s.od.n === 0, off: !od.open, face: od.open ? "otake" : undefined, body: () => (
+      <>
+        <p>
+          <b>武器の覚醒に使う「鬼神の角」を落とす、とても強い鬼神。</b>
+        </p>
+        {od.open ? (
+          <>
+            <div className="hy-hpline">
+              <div className="hy-meter hy-hp">
+                <i style={{ width: `${(od.hp / od.max) * 100}%` }} />
+              </div>
+              <span>
+                体力 {od.hp}/{od.max}
+              </span>
+            </div>
+            <ol className="od-how">
+              {SWORDS.map((x) => (
+                <li key={x.name}>
+                  <b className="hy-brush">{x.name}</b>
+                  {x.ask}
+                </li>
+              ))}
+            </ol>
+            <p>札はめくりません。三本の剣が斬りかかってくるので、届く前に答えて受け返します。</p>
+            <GearTip kind="otake" />
+            <Loot>
+              鬼神の角{hornsFor(od.n)}本と霊玉{OTAKE.gem}（今ある角 {hornsOf(s)}本）
+            </Loot>
+            <Rules>
+              <p>
+                剣は1本につき{OTAKE.cuts}回、斬りかかってきます。まちがえるか、間に合わないと、身代わりが1枚斬られ、{OTAKE.lives}枚なくなると終わりです。剣が残っているうちは守られていて、1回の攻撃で減らせる体力に上限があります。{OTAKE.need}回受け返すと剣が折れて守りがゆるみ、最後の「とどめ」も強くなります。出るのは、もう答えたことのある語が中心です。与えた傷は、倒すまで残ります。倒すたびに体力がふえ、剣も速くなり、もらえる角もふえます。
+              </p>
+            </Rules>
+            <button className="hy-big" disabled={loading} onClick={() => open("otake")}>
+              鈴鹿山へ挑む
+            </button>
+          </>
+        ) : (
+          <p>妖怪を{OTAKE.from}体倒すと現れます（いま{s.stage}体）。</p>
+        )}
+        <p className="hy-src">{foeInfo("otake").src}</p>
+      </>
+    ) },
     { id: "kimo", name: "道長の肝試し", state: kimo.end === 1 ? `霊玉${kimoPot(kimo.n)}を得た` : kimo.end === 2 ? "また明日" : "今日まだ", on: kimo.end === 0, off: kimo.end > 0, body: () => <KimoBox open={open} /> },
     { id: "kaguya", name: "五つの難題", state: `${kaguya.lap > 0 ? `${kaguya.lap + 1}巡目 ` : ""}${kaguya.k}/5`, body: () => <KaguyaBox open={open} /> },
     { id: "tabi", name: "土佐日記の旅", state: canSail(s, today, todayAnswers) ? (tabi.storm ? "嵐が来た" : "船を出せる") : `${tabi.at}/30日`, on: canSail(s, today, todayAnswers), off: s.tb.d === today, body: () => <TabiBox open={open} /> },
@@ -478,7 +525,7 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
       <>
         <p>ここでしか手に入らない武器を持つ、都の大敵たち。</p>
         <Rules>
-          <p>1戦{BOSS_HAND}語。その1戦で倒しきれないと体力が元に戻ります。倒すたびに体力が1.5倍になり、霊玉も増えます。</p>
+          <p>1戦{BOSS_HAND}語。1枚ごとに持ち時間があり、時間切れになると札が勝手にめくれて連が切れ、その札の攻撃は半分になります。時間切れが{LAMPS}回で負けです。知らない語は、早めにめくって「まだ」にすれば時間切れになりません。タイプでは、打つ分だけ持ち時間が長くなります。1枚で減らせる体力は6分の1まで、奥義なら3分の1までです。その1戦で倒しきれないと体力が元に戻ります。倒すたびに体力が1.5倍になり、霊玉も増えます。</p>
         </Rules>
         <ModeSwitch />
         <ul className="hy-bosses">
@@ -504,6 +551,10 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
                         {n > 0 && `　${n}回 退治`}
                       </p>
                       <GearTip kind={id} />
+                      <p className="od-peril">
+                        <b>{PERIL[id].name}</b>
+                        {PERIL[id].text}。持ち時間{perilSec(id, n, 0)}秒
+                      </p>
                       <p>{b.skill}</p>
                       <p className="hy-src">{b.src}</p>
                       <p className="hy-drop">

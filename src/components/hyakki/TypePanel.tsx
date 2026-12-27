@@ -5,7 +5,6 @@ import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
 import { echoes, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
-import { WIND } from "@/lib/hyakki-data";
 import { useSettings } from "@/lib/settings";
 import { CIRC, formOf, homographHint, splitMean, type Word } from "@/lib/words";
 import { Keep } from "./parts";
@@ -15,7 +14,7 @@ const BASE = 30;
 const PER_MEAN = 12;
 const BONUS = 6;
 const PENALTY = 3;
-const limitOf = (w?: Word, rush = false) => (BASE + PER_MEAN * Math.max(0, (w?.means.length ?? 1) - 1)) * (rush ? WIND.rate : 1);
+const limitOf = (w: Word | undefined, rush: number) => (BASE + PER_MEAN * Math.max(0, (w?.means.length ?? 1) - 1)) * rush;
 
 type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: number; missed: boolean };
 
@@ -38,8 +37,8 @@ export default function TypePanel({
   shown: boolean;
   /** 一発勝負：1回まちがえたら、そこで終わり */
   once: boolean;
-  /** 持ち時間が短い札（天狗のつむじ風） */
-  rush: boolean;
+  /** 持ち時間を何倍に縮めるか（天狗のつむじ風・強敵） */
+  rush: number;
   /** 狐に問われているあいだ。欄は残したまま、使えなくする */
   hush: boolean;
   started: boolean;
@@ -48,7 +47,8 @@ export default function TypePanel({
   nextRef: React.Ref<(ok: boolean) => void>;
   onStart: () => void;
   onSolve: () => void;
-  onFail: () => void;
+  /** late＝時間切れ */
+  onFail: (late?: boolean) => void;
   /** 答えを見たあと。ok＝自分の答えが合っていたとき */
   onNext: (ok: boolean) => boolean;
   /** この語を ok で終えたあと、まだ次の語があるか */
@@ -99,13 +99,13 @@ export default function TypePanel({
     close();
     setAway(true);
   }, [close]);
-  const fail = useCallback(() => {
+  const fail = useCallback((late?: boolean) => {
     // 攻撃しているあいだに触れたときは、何もしない
     if (!live) return;
     // 打ってあった答えが合っていたかもしれないので、「合っていた」を選べるようにする
     if (normalize(el.current?.value ?? "")) setSt((x) => ({ ...x, missed: true }));
     shut();
-    onFail();
+    onFail(late === true);
   }, [live, el, shut, onFail]);
   const go = (ok: boolean) => {
     const again = more(ok);
@@ -127,7 +127,7 @@ export default function TypePanel({
   }, [live, started, turn]);
   const out = live && started && st.turn === turn && st.left <= 0;
   useEffect(() => {
-    if (out) fail();
+    if (out) fail(true);
   }, [out, fail]);
 
   useEffect(() => {
@@ -207,7 +207,7 @@ export default function TypePanel({
                 {hint && `　${hint}`}
               </small>
               {started && (
-                <Keep className="hy-give" onTap={fail}>
+                <Keep className="hy-give" onTap={() => fail()}>
                   わからない
                 </Keep>
               )}

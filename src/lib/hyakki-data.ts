@@ -5,7 +5,7 @@
 import type { BossId, ItemId, QuestId, WeaponId, YokaiId } from "./hyakki-save";
 
 export type RaidId = "mukade" | "dojoji" | "ushioni";
-export type FoeId = YokaiId | BossId | RaidId | "andon";
+export type FoeId = YokaiId | BossId | RaidId | "andon" | "otake";
 
 /** 二つの強さを足し合わせるときの単位。pct＝攻撃を何%上げるか、ward＝強敵の回復を減らす割合、gem＝戦いのあとの霊玉 */
 export type Power = { atk?: number; pct?: number; crit?: number; back?: number; guard?: number; first?: number; gem?: number; ward?: number };
@@ -25,6 +25,7 @@ export const WEAK: Record<FoeId, { ids: WeaponId[]; name: string; why: string }>
   mukade: { ids: BOWS, name: "弓", why: "俵藤太が、三本目の矢で眉間を射ぬいた。『俵藤太物語』" },
   dojoji: { ids: ["juzumaru", "nukemaru", "sanko"], name: "数珠丸・抜丸・三鈷杵", why: "僧が法華経で救ったので、仏の道具が効く。抜丸は、大蛇を追いはらった刀" },
   ushioni: { ids: ["higekiri", "uzuchi"], name: "髭切・卯槌", why: "鬼を斬った刀と、魔よけの槌が効く" },
+  otake: { ids: ["dojigiri", "kotsuren"], name: "童子切・小通連", why: "鈴鹿御前が宝剣を取り上げると、守りがとけて討たれた。小通連は、その宝剣。童子切は、鬼の頭の酒呑童子を斬った刀" },
   andon: { ids: ["mikazuki", "kuwa", "nikkari"], name: "三日月宗近・桑の弓・にっかり青江", why: "退治した話はないので、月の光と魔よけの矢、幽霊を斬った刀が効く" },
 };
 
@@ -105,17 +106,16 @@ const OUGI: Record<WeaponId, [string, Kind]> = {
   makuragami: ["紙燭の火", "mamori"], noto: ["死出の供", "ran"], nata: ["もと光る竹", "tama"], senbon: ["五条天神", "ren"], moroya: ["ただ一矢", "ichi"],
   totsuka: ["切り散らし", "tame"], michinaga: ["延べの矢", "yumi"], hari: ["目から出る", "ichi"],
 };
-/** up＝覚醒した武器は、奥義も強くなる */
-export function ougiOf(id: WeaponId, up: boolean): Ougi {
+/** u＝覚醒の段階（0〜2）。奥義も1段階ごとに強くなる */
+export function ougiOf(id: WeaponId, u: number): Ougi {
   const [name, k] = OUGI[id];
-  const u = up ? 1 : 0;
   const base = { name, mul: 1, crit: 1, sure: false, keep: false, gem: 0, left: 0, now: null };
   switch (k) {
     case "ichi": return { ...base, mul: 3 + u, left: 1, text: `次の一撃が${3 + u}倍` };
     case "tame": return { ...base, crit: 2.5 + u, left: 1, text: `力をため、次の会心がさらに${2.5 + u}倍` };
     case "yumi": return { ...base, sure: true, left: 3 + u, text: `次の${3 + u}回は必ず会心` };
     case "ran": return { ...base, mul: 2, left: 2 + u, text: `次の${2 + u}回が2倍` };
-    case "sue": return { ...base, mul: up ? 1.5 : 1.35, left: TO_END, text: `戦いの終わりまで攻撃${up ? 1.5 : 1.35}倍` };
+    case "sue": return { ...base, mul: [1.35, 1.5, 1.7][u], left: TO_END, text: `戦いの終わりまで攻撃${[1.35, 1.5, 1.7][u]}倍` };
     case "ren": return { ...base, mul: 2, left: 1, now: { combo: 3 + 2 * u }, text: `その場で${3 + 2 * u}連ふえ、次の一撃が2倍` };
     case "tama": return { ...base, mul: 1.5, gem: 4 + 2 * u, left: 3, text: `次の3回は攻撃1.5倍で、正解ごとに霊玉+${4 + 2 * u}` };
     case "iyashi": return { ...base, mul: 2.5, left: 1, now: { guard: 1 + u }, text: `次の一撃が2.5倍。「まだ」でも連が切れない回数が${1 + u}回ふえる` };
@@ -226,6 +226,21 @@ export const RAIDS: Raid[] = [
   { id: "dojoji", name: "道成寺の大蛇", yomi: "どうじょうじのだいじゃ", src: "僧を思いつめた女が大蛇になり、鐘にかくれた僧を焼いた。『今昔物語集』巻十四" },
   { id: "ushioni", name: "牛鬼", yomi: "うしおに", src: "「名おそろしきもの」の一つ。『枕草子』" },
 ];
+
+/* ---------- 強敵の手ごわさ：1枚ごとの持ち時間と、札のしかけ ---------- */
+/** 時間切れが LAMPS 回になると負け。時間切れの札は、当たっても攻撃が LATE 倍で、連が切れる */
+export const LAMPS = 3;
+export const LATE = 0.5;
+/** sec＝1枚を何秒でめくるか（タイプは、持ち時間を12秒とくらべた割合に縮める）。step＝1枚進むごとに短くなる秒 */
+export const PERIL: Record<BossId, { name: string; text: string; sec: number; step: number }> = {
+  nue: { name: "黒雲", text: "札の字が、3秒で黒雲にかくれる", sec: 8, step: 0 },
+  shuten: { name: "酔い", text: "酒に酔わされて、札がさかさまに見える", sec: 7, step: 0 },
+  orochi: { name: "八つの首", text: "1枚進むごとに、持ち時間が短くなる", sec: 9, step: 0.35 },
+};
+/** 強敵の守り：1枚で減らせる体力は6分の1まで。奥義なら3分の1まで */
+export const bossCap = (max: number, art: boolean) => Math.ceil(max / (art ? 3 : 6));
+/** i 枚目（0から）の持ち時間。倒すほど少し短くなる */
+export const perilSec = (id: BossId, beaten: number, i: number) => Math.max(4, PERIL[id].sec - PERIL[id].step * i - 0.25 * Math.min(beaten, 6));
 
 /* ---------- いろいろな挑戦（決まりと計算は hyakki-dare.ts） ---------- */
 /** kaguya＝五つの難題、arashi＝土佐日記の旅の嵐、su＝妖怪の巣、ada＝敵討ち、soudori＝意味総取り */

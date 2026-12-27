@@ -95,7 +95,7 @@ const FX_GIST: Partial<Record<TreasureId, (x: string) => Gist>> = {
 };
 
 export function gistOf(s: HyakkiSave, id: ItemId): Gist {
-  if (isWeapon(id)) return WEAPON_GIST[id](`${r1(WEAPONS[id].crit + (awake(s, id) ? AWAKE.crit : 0))}倍`);
+  if (isWeapon(id)) return WEAPON_GIST[id](`${r1(WEAPONS[id].crit + AWAKE[awake(s, id)].crit)}倍`);
   // 妖術を消す宝物は、それをいちばん大きく見せる
   const off = BREAK[id];
   if (off && id !== "hiuchi") return g(off.map((j) => JUTSU[j].name).join("・"), "無効", "妖術が効かない");

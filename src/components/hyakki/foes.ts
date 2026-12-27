@@ -127,7 +127,17 @@ ${shape("M195 120C158 120 140 150 142 186 136 236 118 268 108 300 100 338 98 374
 ${line("M160 190C150 238 142 290 138 404M230 190C240 238 248 290 252 404M172 262L206 330 202 404M218 262L206 330")}${shape("M195 146C172 146 164 164 166 188 168 212 182 230 195 234 208 230 222 212 224 188 226 164 218 146 195 146Z")}${eyes(16, 190, 0.72)}
 <g transform="translate(284 300)"><path d="M-26-40H26L32 40H-32Z" fill="#9fe6ff" opacity=".92"/><path d="M-26-40H26L32 40H-32ZM0-40V40M-29 0H29M-34 44H34M-20-40L-14-54H14L20-40" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></g></g>`;
 
-const ART = { kitsune, nekomata, oni, tsuchigumo, tengu, nue, shuten, orochi, mukade, dojoji, ushioni, andon };
+/* ---------- 大嶽丸：三本の角と、大袖の鎧、逆立つ髪 ---------- */
+const otakeMane = shape("M195 70L178 92 156 72 152 98 122 84 128 114 94 110 110 138 76 146 102 164 72 186 104 192 82 222 116 218 104 250 136 240 134 266H256L254 240 286 250 274 218 308 222 286 192 318 186 288 164 314 146 280 138 296 110 262 114 268 84 238 98 234 72 212 92Z");
+const otakeBody = `<g>${shape("M195 220C140 220 96 240 72 282 56 314 52 358 54 404H336C338 358 334 314 318 282 294 240 250 220 195 220Z")}
+${mirror(shape("M152 232C112 212 58 222 24 262 26 292 34 322 50 344 66 312 104 286 146 282Z") + line("M32 288C58 256 104 244 150 250M40 316C64 280 106 264 148 266", 3))}
+${line("M168 262L195 290 222 262M168 288L195 316 222 288M168 314L195 342 222 314", 4)}
+${mirror(shape("M164 140C124 142 78 118 58 48 54 40 58 32 66 34 86 82 126 98 178 110Z"))}${shape("M181 118C184 84 188 52 195 22 202 52 206 84 209 118Z")}
+${shape("M195 118C162 116 142 138 142 170 142 196 146 214 154 230L168 254 184 262H206L222 254 236 230C244 214 248 196 248 170 248 138 228 116 195 118Z")}${mirror(line("M143 166L176 160 195 176M150 220L172 226 180 258", 3))}
+${eyes(26, 196, 0.98)}</g>`;
+const otake = otakeMane + otakeBody;
+
+const ART = { otake, kitsune, nekomata, oni, tsuchigumo, tengu, nue, shuten, orochi, mukade, dojoji, ushioni, andon };
 /**
  * 動く部分を、絵の重なりの順に別々の層へ分けたもの。SVG の中の一部だけを動かすと、iPhone では毎コマ絵を全部描き直すので、
  * 層ごとに1枚の絵にして、できあがった絵を GPU で動かす（Scene.tsx）。move＝動かし方、flip＝左右を裏返す
@@ -150,7 +160,7 @@ export const HUE: Record<FoeId, [string, string, string, string]> = {
   kitsune: ["#3b1230", "#ff8a4c", "#ffd84a", "#ff7a2e"], nekomata: ["#1a1d52", "#8b95ff", "#7dffcf", "#6f7dff"], oni: ["#470d22", "#ff6a5e", "#ffe04a", "#ff3b3b"],
   tsuchigumo: ["#2a1150", "#b57cff", "#d2ff4a", "#a04dff"], tengu: ["#0d3040", "#3fd6c2", "#ffd84a", "#22cdb0"], nue: ["#33260e", "#e8bd4c", "#fff07a", "#ffc21f"],
   shuten: ["#4d0f14", "#ff7a4a", "#ffe04a", "#ff4a1f"], orochi: ["#0f3529", "#5bdc92", "#ff5a4a", "#2fd080"], mukade: ["#40190c", "#ff9a42", "#8affd8", "#ff8a1f"],
-  dojoji: ["#430f36", "#ff78b8", "#ffe04a", "#ff4f9e"], ushioni: ["#142c46", "#7db6ee", "#ff6a5a", "#4a95ea"], andon: ["#0d2748", "#74d8ff", "#d6faff", "#45c4ff"],
+  dojoji: ["#430f36", "#ff78b8", "#ffe04a", "#ff4f9e"], ushioni: ["#142c46", "#7db6ee", "#ff6a5a", "#4a95ea"], andon: ["#0d2748", "#74d8ff", "#d6faff", "#45c4ff"], otake: ["#14173a", "#c9d4ff", "#ff3d6e", "#8ea2ff"],
 };
 const hued = (k: string, art: string) => art.replaceAll(INK, HUE[k as FoeId][0]).replaceAll(RIM, HUE[k as FoeId][1]).replaceAll('class="hy-eye', `fill="${HUE[k as FoeId][2]}" class="hy-eye`);
 /** 影の色は、層ごとに自分の SVG の中に持つ（own の説明を参照） */

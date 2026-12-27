@@ -5,7 +5,7 @@ import { loadCharms } from "@/lib/lazy";
 import { loadPart } from "@/lib/load-part";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AWAKE, JUTSU, TRICK, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
+  AWAKE, MAX_AW, VARIANTS, canAwake, hornsOf, otakeNow, JUTSU, TRICK, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
   adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type YokaiId, type WeaponId,
 } from "@/lib/hyakki";
@@ -23,7 +23,7 @@ import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
 import { Badges, type Badge } from "./Badges";
 import { Cell, Gain, Hero, Pips } from "./Shelf";
-import { calm, Gems, ItemIcon, rarity, Sheet, VBadge } from "./parts";
+import { calm, Gems, HornMark, ItemIcon, rarity, Sheet, VBadge } from "./parts";
 
 // ドリルの問題を読み込むので、開いたときだけ
 const Charms = dynamic(() => loadPart(loadCharms), { ssr: false, loading: () => <p className="hy-none">読み込み中</p> });
@@ -142,7 +142,7 @@ function Four({ gear, s }: { gear: Gear; s: ReturnType<typeof useHyakki>["s"] })
           <li key={k} className={id ? "" : "hy-empty"}>
             <div>
               <small>{label}</small>
-              {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) && awake(s, id)} /> : <i aria-hidden="true" />}
+              {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) ? awake(s, id) : 0} /> : <i aria-hidden="true" />}
               <span>{id ? nameOf(id) : "なし"}</span>
               {e && (
                 <em>
@@ -191,7 +191,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   const kit = loadout(s);
   const sets = SETS.filter((x) => setFull(s, x)).length;
   const today = dayKey();
-  const kinds: FoeKind[] = ["", ...(s.tower < TOWER_TOP ? ["tower" as const] : []), ...(raidNow(s, today).dead ? [] : ["raid" as const]), ...BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from)];
+  const kinds: FoeKind[] = ["", ...(s.tower < TOWER_TOP ? ["tower" as const] : []), ...(raidNow(s, today).dead ? [] : ["raid" as const]), ...(otakeNow(s).open ? ["otake" as const] : []), ...BOSS_IDS.filter((b) => s.stage >= BOSSES[b].from)];
   const owned = { f: s.ch.length, w: WEAPON_IDS.filter((id) => s.lv[id] > 0).length, t: TREASURE_IDS.filter((id) => s.tr[id] > 0).length, s: sets + s.pl.length };
   const pick = useCallback((id: string) => open(`arms&at=${id}`), [open]);
   const go = (t: Tab) => {
@@ -241,7 +241,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             return (
               <button key={k} className={`hy-seat ${id ? `hy-r${rarity(id)}` : "hy-seat-no"}`} style={{ gridArea: `${(k % 2) + 1} / ${k < 2 ? 1 : 3}` }} onClick={() => (id ? pick(id) : go(t))}>
                 <span>
-                  {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) && awake(s, id)} /> : <i aria-hidden="true">＋</i>}
+                  {id ? <ItemIcon id={id} v={vrOf(s, id)} up={isWeapon(id) ? awake(s, id) : 0} /> : <i aria-hidden="true">＋</i>}
                   {e && <em>{e.v}</em>}
                 </span>
                 <b>{id ? nameOf(id) : `${label}を選ぶ`}</b>
@@ -283,7 +283,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             <span>
               1戦で約<strong key={now.dmg} className="hy-up">{now.dmg}</strong>
             </span>
-            <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : now.slain ? "倒しきれそう" : foe.kind === "raid" ? "傷は1週間残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
+            <span>{!foe.kind && now.slain ? `${now.slain}体くらい退治` : now.slain ? "倒しきれそう" : foe.kind === "raid" ? "傷は1週間残る" : foe.kind === "otake" ? "傷は倒すまで残る" : foe.kind ? "まだ倒しきれない" : "傷は次も残る"}</span>
           </p>
           <div className="hy-marks">{below && <Badges list={marksOf(s, s, foe, kind ? undefined : (foe.id as YokaiId))} />}</div>
           {kit.met && kit.duo && (
@@ -319,7 +319,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
         {below && tab === "f" && <Charms key={kind} {...ctx} onPick={pick} />}
         {tab === "s" && <Sets s={s} />}
       </Sheet>
-      {weapon && <WeaponCard key={weapon} id={weapon} gems={gems} {...ctx} onShut={onClose} />}
+      {weapon && <WeaponCard key={weapon} id={weapon} gems={gems} open={open} {...ctx} onShut={onClose} />}
       {treasure && <TreasureCard key={treasure} id={treasure} {...ctx} onShut={onClose} />}
       {at.startsWith("fu-") && <CharmCard id={at.slice(3)} {...ctx} onShut={onClose} />}
       {at === "best" && (
@@ -490,13 +490,14 @@ const Weapons = memo(function Weapons({ now, s, foe, st, onPick }: Ctx & { onPic
 });
 
 /** 武器の性能の札 */
-function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId; gems: number; onShut: () => void }) {
+function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: WeaponId; gems: number; open: (v: string) => void; onShut: () => void }) {
   const { equip, second, forge, awaken } = useHyakki();
   const [done, setDone] = useState(0);
   const [worn, setWorn] = useState(0);
   const swing = () => setWorn((k) => k + 1);
   const w = WEAPONS[id];
-  const [lv, up, cost, atk, bent] = [lvOf(s, id), awake(s, id), upCost(s.lv[id]), weaponAtk(s, id), bentOf(id)];
+  const [lv, up, cost, atk, bent, v] = [lvOf(s, id), awake(s, id), upCost(s.lv[id]), weaponAtk(s, id), bentOf(id), vrOf(s, id)];
+  const [horns, nextUp] = [hornsOf(s), up < MAX_AW ? AWAKE[up + 1] : null];
   const o = ougiOf(id, up);
   const [on, on2, weak] = [s.eq === id, s.eq2 === id, WEAK[foe.id].ids.includes(id)];
   const topAtk = Math.max(...WEAPON_IDS.filter((x) => s.lv[x] > 0).map((x) => weaponAtk(s, x)));
@@ -532,7 +533,8 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
       <p>
         <b>
           {w.power}
-          {up && `。会心の倍率+${AWAKE.crit}`}
+          {up > 0 && `。会心の倍率+${AWAKE[up].crit}`}
+          {up === MAX_AW && "。気が満ちて始まり、すぐ奥義を打てる"}
         </b>
       </p>
       <p className="hy-badges">
@@ -555,13 +557,21 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
             <b key={done} className={done ? "hy-up" : ""}>
               {atk}
             </b>
+            {v > 0 && <small>{VARIANTS[v as 1 | 2].name}で{VARIANTS[v as 1 | 2].mul}倍</small>}
           </dd>
         </div>
         <div>
-          <dt>{up ? "覚醒" : "段"}</dt>
+          <dt>段</dt>
           <dd>
             <Pips n={lv} max={MAX_LV} label="強化" />
             <b>{lv}</b>
+          </dd>
+        </div>
+        <div>
+          <dt>覚醒</dt>
+          <dd>
+            <Pips n={up} max={MAX_AW} label="覚醒" />
+            <b>{up ? AWAKE[up].name : "まだ"}</b>
           </dd>
         </div>
         <div>
@@ -584,19 +594,35 @@ function WeaponCard({ id, now, s, foe, st, gems, onShut }: Ctx & { id: WeaponId;
           {!on && !on2 && <Gain now={now.dmg} then={a2} />}
         </button>
       </div>
-      {!up && (
-        <button
-          className="hy-line hy-forge"
-          disabled={gems < (lv < MAX_LV ? cost : AWAKE.cost)}
-          onClick={() => {
-            if (lv < MAX_LV) forge(id);
-            else awaken(id);
-            setDone((x) => x + 1);
-          }}
-        >
-          {lv < MAX_LV ? `強化する　攻撃 ${atk} → ${atk + 2}` : `覚醒させる　攻撃 ${atk} → ${atk + AWAKE.atk}`}
-          <small>霊玉 {lv < MAX_LV ? cost : AWAKE.cost}</small>
-        </button>
+      {lv < MAX_LV ? (
+        <>
+          <button className="hy-line hy-forge" disabled={gems < cost} onClick={() => (forge(id), setDone((x) => x + 1))}>
+            強化する　攻撃 {atk} → {weaponAtk(s, id, up, lv + 1)}
+            <small>霊玉 {cost}</small>
+          </button>
+          <p className="hy-src">おみくじで同じ武器が出ても、段が上がります。{MAX_LV}段になると、2回まで覚醒できます。</p>
+        </>
+      ) : (
+        nextUp && (
+          <>
+            <button className="hy-line hy-forge od-awaken" disabled={!canAwake(s, id)} onClick={() => (awaken(id), setDone((x) => x + 1))}>
+              {nextUp.name}させる　攻撃 {atk} → {weaponAtk(s, id, up + 1)}
+              <span>
+                <small className={gems < nextUp.cost ? "od-short" : ""}>霊玉 {gems}/{nextUp.cost}</small>
+                <small className={horns < nextUp.horn ? "od-short" : ""}>
+                  <HornMark />
+                  鬼神の角 {horns}/{nextUp.horn}
+                </small>
+              </span>
+            </button>
+            {up + 1 === MAX_AW && <p className="hy-src">極覚醒すると、気が満ちた状態で戦いが始まり、すぐ奥義を打てます。</p>}
+            {horns < nextUp.horn && (
+              <button className="hy-line hy-forge" onClick={() => open("boss&at=otake")}>
+                角を落とす大嶽丸を見る
+              </button>
+            )}
+          </>
+        )
       )}
       <Rules title="1枚ごとのダメージ">
         <Bars look={view} now={on || on2 ? undefined : now} />
