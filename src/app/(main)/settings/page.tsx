@@ -6,7 +6,7 @@ import AppBar, { Page } from "@/components/AppBar";
 import GoalSettings from "@/components/GoalSettings";
 import OfflineReady from "@/components/OfflineReady";
 import { Portrait } from "@/components/hyakki/Scene";
-import { DEFAULTS, buzz, useSettings, type FontSize, type ResumeMode, type Theme } from "@/lib/settings";
+import { DEFAULTS, buzz, useSettings, type FontSize, type OneHand, type ResumeMode, type Theme } from "@/lib/settings";
 
 /** 見た目の選択肢：見本に使う色（地・面・主色・文字）と説明 */
 type ThemeOpt = { v: Theme; name: string; desc: string; bg: string; surface: string; ai: string; ink: string; line: string };
@@ -216,6 +216,23 @@ export default function SettingsPage() {
               <p className="text-xs leading-relaxed text-muted">
                 トップが妖怪退治のゲームになります。単語カードを10語めくって戦い、倒すと武器が手に入ります。学習記録はふつうの単語帳と同じものを使うので、いつ切り替えても消えません。
               </p>
+              <div className="grid gap-2">
+                <p className="text-sm font-bold">片手モード</p>
+                <div className="seg grid grid-cols-3" role="group" aria-label="片手モード">
+                  {(
+                    [
+                      ["off", "オフ"],
+                      ["right", "右手"],
+                      ["left", "左手"],
+                    ] as [OneHand, string][]
+                  ).map(([v, l]) => (
+                    <button key={v} aria-pressed={settings.oneHand === v} className="seg-btn flex min-h-[44px] items-center justify-center px-2" onClick={() => setSettings({ oneHand: v })}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-relaxed text-muted">百鬼夜行の「戻る」「×」「設定」などを、選んだ手の親指が届く下側に集めます。</p>
+              </div>
               <Link prefetch href="/" className="btn btn-primary">
                 百鬼夜行をはじめる
               </Link>

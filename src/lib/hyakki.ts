@@ -707,7 +707,7 @@ export const ONCE_BOOST = 2;
 export const typable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
 /** 例文の戦いで使える語（古文は、例文の中の〈 〉で囲んだ語の意味を答える） */
 export const hasEx = (w: Word) => w.means.length > 0 && !!w.ex?.yaku;
-export type HandKind = "" | "weak" | "ghost" | "ex" | "recall" | "keigo";
+export type HandKind = "" | "weak" | "ghost" | "ex" | "recall" | "keigo" | "asa";
 /** 忘れかけの語（忘れかけ復習で今日出る語）で戦うときの攻撃の倍率 */
 export const RECALL_BOOST = 1.2;
 /** 忘れかけの語のうち、戦いに出せるもの（忘れかけている順）。範囲は、ふつうの画面の忘れかけ復習と同じ */

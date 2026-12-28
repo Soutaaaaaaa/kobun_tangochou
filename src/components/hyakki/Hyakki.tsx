@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "@/lib/books";
 import {
-  LAMPS, OTAKE, PERIL, SWORDS, hornsFor, hornsOf, otakeNow, perilSec, BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
+  LAMPS, OTAKE, PERIL, SWORDS, hornsFor, hornsOf, otakeNow, perilSec, BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RECALL_BOOST, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
 import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNow } from "@/lib/hyakki-dare";
 import { useFight } from "@/lib/hyakki-fight";
+import { isNight, morningWords, nightWords, sawTonight } from "@/lib/hyakki-night";
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
@@ -18,7 +19,9 @@ import Arms, { GearTip, useWarmPower } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
 import { AdaBox, KaguyaBox, KimoBox, KimoScreen, NestBox, NestScreen, SoudoriBox, TabiBox } from "./Dares";
 import ChallengeMap, { Loot, Rules, type Spot } from "./ChallengeMap";
+import Night from "./Night";
 import Omikuji from "./Omikuji";
+import { Panel } from "./Panel";
 import Otake from "./Otake";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { Gems, ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
@@ -27,7 +30,7 @@ import { Portrait, Scene, Token, type Pose } from "./Scene";
 import Zukan from "./Zukan";
 
 /** 戦いの画面の名前（?v=…）と、戦い方 */
-const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", keigo: "keigo", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori" };
+const FIGHTS: Record<string, BattleKind | undefined> = { battle: "", weak: "weak", keigo: "keigo", recall: "recall", ghost: "ghost", ex: "ex", tower: "tower", raid: "raid", "boss-nue": "nue", "boss-shuten": "shuten", "boss-orochi": "orochi", kaguya: "kaguya", arashi: "arashi", room: "su", ada: "ada", soudori: "soudori", asa: "asa" };
 
 /** 百鬼夜行モードのトップ。戦い・武器・図鑑・出題範囲も、この中で切り替える（端末の「戻る」で一つ前に戻る） */
 export default function Hyakki() {
@@ -63,7 +66,7 @@ export default function Hyakki() {
 
   // 覚えた語を、装備している武器に自動で宿す（戦っているあいだは変えない）
   const { progress, loading } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook, oneHand }] = useSettings();
   const { s } = useHyakki();
   const fighting = kind !== undefined || view === "otake";
   useEffect(() => {
@@ -79,7 +82,7 @@ export default function Hyakki() {
   }, []);
 
   return (
-    <div className="hy">
+    <div className="hy" data-hand={oneHand === "off" ? undefined : oneHand}>
       {kind !== undefined ? (
         <Battle
           key={key}
@@ -111,16 +114,18 @@ export default function Hyakki() {
         <Zukan at={params.get("at") ?? ""} open={open} onClose={close} />
       ) : view === "range" ? (
         <RangePick onClose={close} />
+      ) : view === "neru" ? (
+        <Night onClose={close} />
       ) : (
-        <Home open={open} />
+        <Home open={open} ways={view === "ways"} onClose={close} />
       )}
     </div>
   );
 }
 
-function Home({ open }: { open: (v: string) => void }) {
+function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほかの戦い方」の札を出しているか */ ways: boolean; onClose: () => void }) {
   const { progress, recall, loading, days, prefs, todayAnswers } = useProgress();
-  const [{ currentBook, hyakkiType, includeRelated }] = useSettings();
+  const [{ currentBook, hyakkiType, includeRelated, oneHand }] = useSettings();
   const { s } = useHyakki();
   const fight = useFight();
   // 妖怪を押すと、自分が斬りかかる。3回に1回は、おどかし返される（遊び。体力は減らない）
@@ -152,6 +157,34 @@ function Home({ open }: { open: (v: string) => void }) {
   const fresh = foes.some((b) => s.boss[b] === 0) || (otakeNow(s).open && s.od.n === 0) || (!raid.dead && raid.day !== today) || canSail(s, today, todayAnswers) || (adaOpen(today) && adaWords(s, progress, today).left.length > 0);
   const quests = questsOf(today);
   const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
+  // 今日やること：続き → 朝の5語 → 寝る前の5語 → 忘れかけ → いつもの退治 の順に、1つだけ大きく出す
+  const morning = morningWords(s, hyakkiType).length;
+  const night = useMemo(() => (loading ? 0 : nightWords(progress).length), [loading, progress]);
+  const todo: { v: string; name: string; sub: string } = fight
+    ? { v: "resume", name: "続きから", sub: `${fight.foe}　残り${fight.left}枚` }
+    : morning
+      ? { v: "asa", name: "朝の5語", sub: `ゆうべ見た${morning}語を思い出す` }
+      : night > 0 && isNight() && !sawTonight(s)
+        ? { v: "neru", name: "寝る前の5語", sub: "今日まちがえた語を見るだけ" }
+        : due > 0
+          ? { v: "recall", name: "忘れかけ退治", sub: `残り${due}語　攻撃${RECALL_BOOST}倍` }
+          : { v: "battle", name: "退治に行く", sub: "10語" };
+  const gear = (
+    <Link prefetch href="/settings" className="hy-gear" aria-label="設定">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    </Link>
+  );
+  const ema = (
+    <button className="hy-ema" onClick={() => open("quest")}>
+      依頼
+      <b>
+        {done}/{quests.length * 3}
+      </b>
+    </button>
+  );
+  const low = oneHand !== "off";
   return (
     <>
       <Scene place={placeOf(y.id, s.stage, s.stage)} yokai={y.id} pose={poke.pose} poseKey={poke.k} />
@@ -182,18 +215,9 @@ function Home({ open }: { open: (v: string) => void }) {
               <Gems n={gemsOf(s)} />
             </span>
           </div>
-          <Link prefetch href="/settings" className="hy-gear" aria-label="設定">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            </svg>
-          </Link>
+          {!low && gear}
         </div>
-        <button className="hy-ema" onClick={() => open("quest")}>
-          依頼
-          <b>
-            {done}/{quests.length * 3}
-          </b>
-        </button>
+        {!low && ema}
         <div className="hy-sp" onClick={tease} />
         <div className="hy-foot">
           <div className="hy-meet" onClick={tease}>
@@ -210,38 +234,18 @@ function Home({ open }: { open: (v: string) => void }) {
           </div>
           <GearTip trick={y.id} />
           <Parade stage={s.stage} now={y.id} />
-          <ModeSwitch />
-          {fight ? (
-            <div className="hy-go">
-              <button className="hy-big" disabled={loading} onClick={() => open("resume")}>
-                続きから
-                <small>
-                  {fight.foe}　残り{fight.left}枚
-                </small>
-              </button>
-              <button className="hy-new" disabled={loading} onClick={() => open("battle")}>
-                新しく<small>10語</small>
-              </button>
-            </div>
-          ) : (
-            <button className="hy-big" disabled={loading} onClick={() => open("battle")}>
-              <ItemIcon id={s.eq} v={vrOf(s, s.eq)} />
-              退治に行く<small>10語</small>
+          <p className="hy-todo">{goal > 0 && todayAnswers >= goal && todo.v === "battle" ? "今日の目標は達成。もう1戦するなら" : "今日やること"}</p>
+          <div className="hy-go">
+            <button className="hy-big" disabled={loading} onClick={() => open(todo.v)}>
+              <span>
+                <ItemIcon id={s.eq} v={vrOf(s, s.eq)} />
+                {todo.name}
+              </span>
+              <small>{todo.sub}</small>
             </button>
-          )}
-          <div className={`hy-two hy-from ${keigo ? "hy-from4" : ""}`}>
-            <button onClick={() => open("range")}>{BOOKS.find((b) => b.id === currentBook)?.name}</button>
-            <button disabled={loading || weak === 0} onClick={() => open("weak")}>
-              苦手<small>{loading ? "" : weak > 0 ? `${weak}語` : "なし"}</small>
+            <button className="hy-new" disabled={loading} onClick={() => open("ways")}>
+              ほかの<br />戦い方
             </button>
-            <button disabled={due === 0} onClick={() => open("recall")}>
-              忘れかけ<small>{loading || !recall ? "" : due > 0 ? `${due}語` : "なし"}</small>
-            </button>
-            {keigo > 0 && (
-              <button disabled={loading} onClick={() => open("keigo")}>
-                敬語<small>{keigo}語</small>
-              </button>
-            )}
           </div>
           <nav className="hy-nav">
             <button onClick={() => open("arms")}>
@@ -297,8 +301,42 @@ function Home({ open }: { open: (v: string) => void }) {
               <small>クイズ</small>
             </Link>
           </nav>
+          {low && (
+            <div className="hy-lowrow">
+              {ema}
+              {gear}
+            </div>
+          )}
         </div>
       </div>
+      {ways && (
+        <Panel title="ほかの戦い方" onShut={onClose}>
+          <ModeSwitch />
+          <button className="hy-way" onClick={() => open("range")}>
+            <b>出題範囲</b>
+            <span>{BOOKS.find((b) => b.id === currentBook)?.name}</span>
+          </button>
+          <ul className="hy-ways">
+            {(
+              [
+                ["battle", "退治に行く", "苦手な語・まだの語から10語", true, ""],
+                ["weak", "苦手", "苦手の語だけで戦う", weak > 0, `${weak}語`],
+                ["recall", "忘れかけ", `今日見直すとよい語。攻撃${RECALL_BOOST}倍`, due > 0, `${due}語`],
+                ["keigo", "敬語", "敬語だけで戦う", keigo > 0, `${keigo}語`],
+                ["neru", "寝る前の5語", "今日まちがえた語を見て、翌朝に戦う", night > 0, `${night}語`],
+              ] as const
+            ).map(([v, name, text, on, n]) => (
+              <li key={v}>
+                <button className="hy-way" disabled={!on} onClick={() => open(v)}>
+                  <b>{name}</b>
+                  <span>{on ? n : "なし"}</span>
+                  <small>{text}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </>
   );
 }

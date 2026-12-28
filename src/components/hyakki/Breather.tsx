@@ -12,14 +12,12 @@ const exOf = (w: Word) => w.exs?.[0] ?? w.ex;
 /** この語を今「まだ」にすると、コツと例文をゆっくり見せる番になるか（見せる物がない語では、ならない） */
 export const needsRest = (w: Word, p?: WordProgress) => ((p?.wrong_count ?? 0) + 1) % REST === 0 && !!(TIPS.get(w.n) || exOf(w));
 
-/** 何回もまちがえた語の、意味・コツ・例文を大きく見せる札。設定でコツを消していても、ここでは見せる */
-export function Breather({ w, times, onDone }: { w: Word; times: number; onDone?: () => void }) {
+/** 語の意味・コツ・例文。設定でコツを消していても、ここでは見せる */
+export function WordNote({ w }: { w: Word }) {
   const tip = TIPS.get(w.n);
   const ex = exOf(w);
-  const many = w.means.length > 1;
   return (
-    <section className={`hy-pause ${onDone ? "hy-pause-go" : ""}`} aria-label={`${w.word}のコツ`}>
-      <p className="hy-pause-top">{times}回目のまちがい。ゆっくり見よう</p>
+    <>
       <h2 className="font-word">
         {w.word}
         {(w.kanji || w.yomi) && <small>{w.kanji || w.yomi}</small>}
@@ -34,7 +32,7 @@ export function Breather({ w, times, onDone }: { w: Word; times: number; onDone?
       <ol>
         {w.means.map((m, k) => (
           <li key={k}>
-            {many && <span>{CIRC[k]}</span>}
+            {w.means.length > 1 && <span>{CIRC[k]}</span>}
             <div>
               <b>
                 <MeanText m={m} />
@@ -52,6 +50,16 @@ export function Breather({ w, times, onDone }: { w: Word; times: number; onDone?
           {ex.yaku && <p>{ex.yaku}</p>}
         </div>
       )}
+    </>
+  );
+}
+
+/** 何回もまちがえた語を、大きくゆっくり見せる札 */
+export function Breather({ w, times, onDone }: { w: Word; times: number; onDone?: () => void }) {
+  return (
+    <section className="hy-pause" aria-label={`${w.word}のコツ`}>
+      <p className="hy-pause-top">{times}回目のまちがい。ゆっくり見よう</p>
+      <WordNote w={w} />
       {onDone && (
         <button className="hy-big" autoFocus onClick={onDone}>
           次へ

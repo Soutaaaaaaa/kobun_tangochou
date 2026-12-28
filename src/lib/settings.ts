@@ -34,7 +34,10 @@ export type Settings = {
   hyakkiOnce: boolean;
   /** 決まった形で使う意味に、答える前からその形（「さま（を）変ふ」で）を出す */
   showForms: boolean;
+  /** 百鬼夜行の片手モード：ボタンを、その手の親指が届く下側に集める */
+  oneHand: OneHand;
 };
+export type OneHand = "off" | "right" | "left";
 export type Theme = "system" | "light" | "dark" | "space" | "washi" | "sakura" | "matcha" | "sumi" | "yozakura" | "yuki";
 export const THEMES: Theme[] = ["system", "light", "dark", "space", "washi", "sakura", "matcha", "sumi", "yozakura", "yuki"];
 export type FontSize = "s" | "m" | "l" | "xl";
@@ -54,6 +57,7 @@ export const DEFAULTS: Settings = {
   hyakkiType: false,
   hyakkiOnce: false,
   showForms: false,
+  oneHand: "off",
 };
 export const SETTINGS_KEY = "kobun-settings";
 const KEY = SETTINGS_KEY;
@@ -69,6 +73,7 @@ export function sanitize(input: unknown): Partial<Settings> {
   const out: Partial<Settings> = {};
   const bools = ["showTips", "includeRelated", "reduceMotion", "autoNext", "haptics", "hyakki", "hyakkiType", "hyakkiOnce", "showForms"] as const;
   for (const k of bools) if (typeof raw[k] === "boolean") out[k] = raw[k] as boolean;
+  if (raw.oneHand === "off" || raw.oneHand === "right" || raw.oneHand === "left") out.oneHand = raw.oneHand;
   if (raw.resumeMode === "ask" || raw.resumeMode === "resume" || raw.resumeMode === "fresh") out.resumeMode = raw.resumeMode;
   if (typeof raw.currentBook === "string" && isBookId(raw.currentBook)) out.currentBook = raw.currentBook;
   if (THEMES.includes(raw.theme as Theme)) out.theme = raw.theme as Theme;

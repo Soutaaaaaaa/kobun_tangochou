@@ -26,6 +26,7 @@ import { useWarmAuto } from "./Arms";
 import TypePanel from "./TypePanel";
 import { ItemIcon, Keep, RankBar, calm, rarity } from "./parts";
 import { Badges, edgeBadge, type Badge } from "./Badges";
+import { morningWords } from "@/lib/hyakki-night";
 import { OUGI_FX } from "./ougi-fx";
 import { placeOf } from "./places";
 import { Breather, MissWords, needsRest } from "./Breather";
@@ -176,13 +177,13 @@ export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: 
       return at && dayKey(new Date(at)) === today ? [] : wordsOf([n]);
     });
     const pick = (size: number) => pickHand(currentBook, progress, { kind: kind === "weak" || kind === "ghost" || kind === "ex" || kind === "recall" || kind === "keigo" ? kind : "", size, typed, souls, due: recallIn(currentBook, includeRelated, progress, recall, today, typed), hosts });
-    hand.current = isDare(kind) ? dareHand(s, kind, currentBook, progress, today, pick) : pick(boss ? BOSS_HAND : HAND);
+    hand.current = kind === "asa" ? morningWords(s, typed) : isDare(kind) ? dareHand(s, kind, currentBook, progress, today, pick) : pick(boss ? BOSS_HAND : HAND);
   }
   if (!hand.current) return <p className="hy-wait">読み込み中</p>;
   if (hand.current.length === 0)
     return (
       <div className="hy-wait">
-        <p>{kind === "recall" ? (recallFailed ? "覚え具合を読み込めませんでした" : "今日の忘れかけの語は、もうありません") : kind === "ada" ? (adaOpen(dayKey()) ? "討つ語は、もうありません" : "敵討ちに挑めるのは、土曜と日曜です") : kind === "su" || kind === "arashi" ? "この戦いは、もう終わっています" : "戦う単語がありません"}</p>
+        <p>{kind === "recall" ? (recallFailed ? "覚え具合を読み込めませんでした" : "今日の忘れかけの語は、もうありません") : kind === "ada" ? (adaOpen(dayKey()) ? "討つ語は、もうありません" : "敵討ちに挑めるのは、土曜と日曜です") : kind === "su" || kind === "arashi" || kind === "asa" ? "この戦いは、もう終わっています" : "戦う単語がありません"}</p>
         <button className="hy-big" onClick={onClose}>
           戻る
         </button>
@@ -368,7 +369,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     let first = 0;
     updateHyakki((x) => {
       first = start.gem + (x.day === day ? 0 : GEM.day);
-      return { day, got: x.got + first };
+      return { day, got: x.got + first, ...(kind === "asa" ? { nb: { ...x.nb, ok: 1 } } : {}) };
     });
     const c = ref.current;
     const win = c.slain.length > 0;
@@ -383,7 +384,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       for (let n = 0; n < 4; n++)
         later(() => fx.current?.burst(p.x + (Math.random() - 0.5) * 140, p.y + (Math.random() - 0.5) * 120, 50, ["#fff", "#d81f45", "#ffcfae", weapon.color], 8), n * 230);
     }
-  }, [later, put, start.gem, weapon.color]);
+  }, [kind, later, put, start.gem, weapon.color]);
 
   const next = useCallback(() => {
     const c = ref.current;
@@ -1033,8 +1034,8 @@ function Result({
         {missed.length > 0 && <MissWords words={missed} back={new Set(g.phase === 2 ? g.got.map((x) => x.n) : [])} />}
         {r.i > rank0 && <p className="hy-promo hy-rankup">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
-        <button className="hy-big" onClick={dare ? (dare.back ? onClose : onAgain) : kind === "ghost" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
-          {dare ? dare.go : kind === "ghost" ? "挑戦にもどる" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
+        <button className="hy-big" onClick={dare ? (dare.back ? onClose : onAgain) : kind === "ghost" || kind === "asa" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
+          {dare ? dare.go : kind === "ghost" ? "挑戦にもどる" : kind === "asa" ? "朝の5語は終わり" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
         </button>
         <button className="hy-link" onClick={onClose}>
           おわる
@@ -1082,7 +1083,6 @@ const asksOf = (kit: Parameters<typeof jutsuOn>[0], { foe, coming }: Pick<G, "fo
 const windy = (c: G) => c.foe.id === "tengu" && !c.foe.unit && c.phase === 1 && c.i % 3 === 2;
 /** 装備をえらぶときの、相手の種類（苦手・怨霊・例文の戦いは、いつもの妖怪） */
 const foeKind = (kind: BattleKind): FoeKind => (kind === "tower" || kind === "raid" || kind in BOSSES || isDare(kind) ? (kind as FoeKind) : "");
-/** 武器と宝物の強みを計算するための、今の様子（今回を入れた数） */
 /** 連の勢い：5連・10連・15連で1段ずつ派手になる */
 const heatOf = (combo: number) => (combo >= 15 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0);
 /** 出している奥義の効き目を、短く */
@@ -1090,6 +1090,7 @@ const artNote = (a: Ougi) => {
   if (a.crit > 1) return `次の会心${a.crit}倍`;
   return a.left >= TO_END ? `ずっと${a.mul}倍` : `${a.sure ? "会心" : `${a.mul}倍`}　あと${a.left}回`;
 };
+/** 武器と宝物の強みを計算するための、今の様子（今回を入れた数） */
 const edgeAt = (c: G, w: Word, p: WordProgress | undefined, combo: number, fast: boolean, typed: boolean, { em, streak }: { em: Map<number, number>; streak: number }): EdgeAt => ({
   combo, fast, typed, streak, host: em.get(w.n) ?? 0, duo: c.duo, right: c.right + 1, hits: c.hits + 1, hp: c.hp / c.foe.max, back: c.phase === 2, large: !!(c.foe.boss || c.foe.raid || c.foe.floor), weak: isWeak(p), known: isKnown(p),
   slain: c.slain.length, crits: c.crits, lastCrit: c.lastCrit, clean: c.phase === 1 && c.lost.length === 0, means: w.means.length, missed: (p?.wrong_count ?? 0) > 0, idx: c.i, rest: c.deck.length - 1 - c.i,

@@ -41,6 +41,8 @@ export type HyakkiSave = {
   sm: string;
   /** 妖怪の巣：いちばん奥まで行った階、今の回と、変わった時刻 */
   su: { best: number; at: number; run: Nest | null };
+  /** 寝る前に見た語（at＝見終わった時刻）。ok＝朝の戦いを終えたら1 */
+  nb: { at: number; ns: number[]; ok: number };
   /** 倒した妖怪の数（次に出る妖怪もこれで決まる） */
   stage: number;
   /** 今の妖怪に与えたダメージ。倒しきれなくても残る */
@@ -193,6 +195,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   const q = obj(r.q);
   const ch = names(r.ch);
   const [km, tb, ad, su] = [obj(r.km), obj(r.tb), obj(r.ad), obj(r.su)];
+  const nb = obj(r.nb);
   return {
     stage,
     dmg: num(r.dmg),
@@ -235,6 +238,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     tb: { n: num(tb.n, 99999), d: day(tb.d) },
     ad: { w: day(ad.w), ns: Array.isArray(ad.ns) ? [...new Set(ad.ns.map((n) => num(n)).filter((n) => n > 0))].sort((a, b) => a - b).slice(0, 2000) : [], got: num(ad.got, 1) },
     sm: day(r.sm),
+    nb: { at: num(nb.at, 1e15), ns: Array.isArray(nb.ns) ? [...new Set(nb.ns.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0))].slice(0, 5) : [], ok: num(nb.ok, 1) },
     su: { best: num(su.best, 99), at: num(su.at, 1e15), run: nest(su.run) },
   };
 }
@@ -301,6 +305,7 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     tb: { n: Math.max(a.tb.n, b.tb.n), d: later(a.tb.d, b.tb.d) },
     ad: a.ad.w !== b.ad.w ? (a.ad.w > b.ad.w ? a.ad : b.ad) : { w: a.ad.w, ns: [...a.ad.ns, ...b.ad.ns], got: Math.max(a.ad.got, b.ad.got) },
     sm: later(a.sm, b.sm),
+    nb: a.nb.at === b.nb.at ? { ...a.nb, ok: Math.max(a.nb.ok, b.nb.ok) } : a.nb.at > b.nb.at ? a.nb : b.nb,
     su: { ...(a.su.at >= b.su.at ? a.su : b.su), best: Math.max(a.su.best, b.su.best) },
   });
 }

@@ -32,6 +32,9 @@ export function Panel({ title, sub, art, off, rare, hue, onShut, children }: { t
         </div>
         <div className="hy-chal">{children}</div>
       </div>
+      <button className="hy-low" onClick={onShut}>
+        閉じる
+      </button>
     </div>
   );
 }
