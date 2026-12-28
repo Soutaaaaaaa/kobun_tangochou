@@ -12,7 +12,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
 import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
 import { createClient } from "@/lib/supabase/client";
-import { CIRC, bookCats, catWords, formOf, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
+import { CIRC, askTag, bookCats, catWords, formOf, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
 
 /* ---------- 難易度 ---------- */
 type Level = "easy" | "normal" | "hard" | "insane";
@@ -465,7 +465,7 @@ function Game({
 
         <div className="grid justify-items-center gap-0.5 text-center">
           <span className="text-xs text-muted">
-            {w.pos}
+            {askTag(w)}
             {hint && <span className="ml-1.5 rounded bg-surface-2 px-1.5 font-bold">{hint}</span>}
           </span>
           <b className="font-word text-[34px] font-black leading-tight">{w.word}</b>

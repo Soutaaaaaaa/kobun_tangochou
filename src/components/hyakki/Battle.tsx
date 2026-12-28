@@ -16,7 +16,7 @@ import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { BYNUM, CIRC, homographHint, type Word } from "@/lib/words";
+import { BYNUM, CIRC, askTag, homographHint, type Word } from "@/lib/words";
 import { FormHints, MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Portrait, Scene, sceneScale, type Pose } from "./Scene";
@@ -1189,7 +1189,7 @@ function Card({ w, ex, flipped, cardRef, flip, judge, flipAt }: { w: Word; ex: b
             </b>
           )}
           <small>
-            {w.pos}
+            {askTag(w)}
             {hint && `　${hint}`}
             {!line && <FormHints w={w} className="block" />}
           </small>

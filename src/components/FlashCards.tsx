@@ -8,7 +8,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import { prewarmSimilar, similarWords } from "@/lib/similar";
 import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
-import { BYNUM, CIRC, REL_LABEL, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
+import { BYNUM, CIRC, REL_LABEL, askCat, askTag, catOf, groupById, homographHint, noLabel, type Word } from "@/lib/words";
 import Marked from "./Marked";
 import { FormHints, InlineMeans, MeanText } from "./Mean";
 import { useProgress } from "./ProgressProvider";
@@ -369,6 +369,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
   const w = deck[i];
   const next = deck[i + 1];
   const c = catOf(w.n);
+  const front = askCat(w);
   const similar = similarWords(w);
   return (
     <div className="flex flex-col gap-4">
@@ -417,9 +418,9 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
           >
             {/* 表 */}
             <div className="absolute inset-0 flex flex-col overflow-hidden rounded-[18px] border border-line bg-surface p-5 shadow-card [backface-visibility:hidden]">
-              <span className="absolute inset-y-0 left-0 w-[5px]" style={{ background: c.color }} />
+              <span className="absolute inset-y-0 left-0 w-[5px]" style={{ background: front.color }} />
               <div className="flex justify-between text-xs tabular-nums text-muted">
-                <span>{c.name}</span>
+                <span>{front.name}</span>
                 <span>{noLabel(w)}</span>
               </div>
               {badges?.[w.n] && (
@@ -435,7 +436,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                 <b className="break-all font-word text-[clamp(34px,11vw,52px)] font-black leading-tight tracking-wider">{w.word}</b>
                 {/* 漢字表記は意味のヒントになるので表では出さず、めくった後（裏）にだけ表示する */}
                 <span className="flex flex-wrap justify-center gap-1.5">
-                  <span className="rounded border border-line px-1.5 text-xs text-muted">{w.pos}</span>
+                  <span className="rounded border border-line px-1.5 text-xs text-muted">{askTag(w)}</span>
                   {w.rel && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{REL_LABEL[w.rel]}</span>}
                   {homographHint(w) && (
                     <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{homographHint(w)}</span>

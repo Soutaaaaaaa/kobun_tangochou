@@ -458,6 +458,22 @@ function findHint(w: Word): string | null {
   return w.extra ? EXTRA_LABEL[w.extra] : `No.${w.no}`;
 }
 
+/** 漢文の句型・句法（種類の名前が、そのまま意味のヒントになる語） */
+const isKuhou = (w: Word) => w.book === "taikei" || (w.book === "kanbun" && catOf(w.n).id === 9);
+const bare = (w: Word) => w.word.replace(/\s/g, "");
+const TAGS = new Map<number, string>();
+/**
+ * 答える前に出す、品詞・種類。句型は「不可能」「受身」などと出すと意味がわかってしまうので「句法」とだけ出す。
+ * 形がまったく同じで、種類でしか見分けられない句型（不可〜 の不可能と禁止など）だけは、種類を出す
+ */
+export function askTag(w: Word): string {
+  let t = TAGS.get(w.n);
+  if (t === undefined) TAGS.set(w.n, (t = !isKuhou(w) || BOOK_WORDS[w.book].some((o) => o.n !== w.n && isKuhou(o) && o.pos !== w.pos && bare(o) === bare(w)) ? w.pos : "句法"));
+  return t;
+}
+/** 答える前に出す、章の名前と色（句法編の章は、句型の種類で分かれているので出さない） */
+export const askCat = (w: Word): Pick<Category, "name" | "color"> => (w.book === "taikei" ? { name: "句法編", color: "var(--c1)" } : catOf(w.n));
+
 /** 関連語の種類の表示名 */
 /** おまけのセクションに入るグループ */
 export const sectionGroups = (s: Pick<Section, "from" | "to">) => GROUPS315.filter((g) => g.id >= s.from && g.id <= s.to);

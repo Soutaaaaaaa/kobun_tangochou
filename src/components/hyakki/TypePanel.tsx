@@ -6,7 +6,7 @@ import { useAnswerInput } from "@/lib/answer-input";
 import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { useSettings } from "@/lib/settings";
-import { CIRC, formOf, homographHint, splitMean, type Word } from "@/lib/words";
+import { CIRC, askTag, formOf, homographHint, splitMean, type Word } from "@/lib/words";
 import { Keep } from "./parts";
 
 /** 1語の持ち時間（秒）・言えた・まちがえたときの増減。タイムアタックの「普通」と同じ */
@@ -205,7 +205,7 @@ export default function TypePanel({
               <small>
                 {/* 漢字や読みは意味のヒントになるので、全部言えてから出す（カードの表と同じ） */}
                 {st.found.size >= w.means.length && (w.kanji || w.yomi) && `${w.kanji || w.yomi}　`}
-                {w.pos}
+                {st.found.size >= w.means.length ? w.pos : askTag(w)}
                 {hint && `　${hint}`}
               </small>
               {started && (

@@ -10,7 +10,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import TipBox, { TipSmall } from "./TipBox";
 import SimilarList from "./SimilarList";
 import { prewarmSimilar } from "@/lib/similar";
-import { BYNUM, REL_LABEL, catOf, homographHint, isKanbunLike, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
+import { BYNUM, REL_LABEL, askCat, askTag, catOf, homographHint, isKanbunLike, noLabel, quizzable, shuffle, type Word } from "@/lib/words";
 import { InlineMeans, QuizMean, ShortMean } from "./Mean";
 import { useProgress } from "./ProgressProvider";
 
@@ -309,7 +309,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       </div>
 
       <section key={i} className="panel rise relative grid gap-1.5 overflow-hidden p-5 text-center">
-        <span className="absolute inset-x-0 top-0 h-1" style={{ background: catOf(t.n).color }} />
+        <span className="absolute inset-x-0 top-0 h-1" style={{ background: askCat(t).color }} />
         {q.item.reason && (
           <span
             className={`justify-self-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -332,7 +332,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
               </div>
             )}
             <span className="flex flex-wrap justify-center gap-1.5">
-              <span className="rounded border border-line px-1.5 text-xs text-muted">{t.pos}</span>
+              <span className="rounded border border-line px-1.5 text-xs text-muted">{answered ? t.pos : askTag(t)}</span>
               {t.rel && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{REL_LABEL[t.rel]}</span>}
               {homographHint(t) && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{homographHint(t)}</span>}
             </span>
