@@ -105,8 +105,8 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   kogarasu: { ...base, id: "kogarasu", luck: "大吉", name: "小烏丸", yomi: "こがらすまる", atk: 18, every: 2, kata: "霊玉", src: "大きな烏が運んできたと伝わる、平家の宝の刀", color: "#8fa2d8" },
   shishio: { ...base, id: "shishio", luck: "大吉", name: "獅子王", yomi: "ししおう", atk: 17, every: 2, kata: "大物", src: "鵺を退治した源頼政が、ほうびにもらった刀。『平家物語』", color: "#ffc94d" },
   hizamaru: { ...base, id: "hizamaru", luck: "吉", name: "膝丸", yomi: "ひざまる", atk: 16, every: 2, guard: 2, kata: "守り", src: "土蜘蛛を斬って「蜘蛛切」とよばれた源氏の刀。『平家物語』剣巻", color: "#46d8d0" },
-  dojigiri: { ...base, id: "dojigiri", luck: "超大吉", name: "童子切", yomi: "どうじぎり", atk: 22, every: 2, crit: 3, kata: "一撃", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
-  kusanagi: { ...base, id: "kusanagi", luck: "超大吉", name: "草薙剣", yomi: "くさなぎのつるぎ", atk: 24, every: 2, kata: "連", src: "ヤマタノオロチの尾から出た剣。三種の神器の一つ。『古事記』", color: "#8fe0b8" },
+  dojigiri: { ...base, id: "dojigiri", luck: "超大吉", name: "童子切", yomi: "どうじぎり", atk: 26, every: 2, crit: 3.5, kata: "一撃", src: "源頼光が大江山の酒呑童子を斬ったと伝わる刀", color: "#ff6fae" },
+  kusanagi: { ...base, id: "kusanagi", luck: "超大吉", name: "草薙剣", yomi: "くさなぎのつるぎ", atk: 27, every: 2, kata: "連", src: "ヤマタノオロチの尾から出た剣。三種の神器の一つ。『古事記』", color: "#8fe0b8" },
   // ここから下は、おみくじでしか出ない
   uzuchi: { ...base, id: "uzuchi", luck: "小吉", name: "卯槌", yomi: "うづち", atk: 13, guard: 1, kata: "魔よけ", src: "正月の最初の卯の日に、魔よけとして贈った小さな槌。『枕草子』にも出てくる", color: "#ffb86b" },
   kuwa: { ...base, id: "kuwa", luck: "小吉", bow: true, name: "桑の弓", yomi: "くわのゆみ", atk: 10, first: 4, kata: "先手", src: "男の子が生まれると、蓬の矢で天地四方を射て出世を願った。『平家物語』巻三", color: "#b9d873" },
@@ -117,8 +117,8 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   raijodo: { ...base, id: "raijodo", luck: "大吉", bow: true, name: "雷上動", yomi: "らいしょうどう", atk: 17, kata: "雷", src: "源頼政が鵺を射たと伝わる弓。『源平盛衰記』", color: "#ffe45c" },
   juzumaru: { ...base, id: "juzumaru", luck: "大吉", name: "数珠丸", yomi: "じゅずまる", atk: 18, guard: 1, kata: "積み重ね", src: "日蓮が柄に数珠をかけていたと伝わる刀。天下五剣の一つ", color: "#d6b0ff" },
   odenta: { ...base, id: "odenta", luck: "大吉", name: "大典太", yomi: "おおでんた", atk: 19, every: 2, kata: "立ち直り", src: "病をなおす力があると信じられた、前田家の刀。天下五剣の一つ", color: "#ffb0b0" },
-  mikazuki: { ...base, id: "mikazuki", luck: "超大吉", name: "三日月宗近", yomi: "みかづきむねちか", atk: 22, kata: "月", src: "刃に三日月の形の模様が浮かぶ、三条宗近の刀。天下五剣の一つ", color: "#a9c8ff" },
-  futsu: { ...base, id: "futsu", luck: "超大吉", name: "布都御魂", yomi: "ふつのみたま", atk: 23, every: 2, guard: 1, kata: "奥義", src: "熊野で気を失った神武天皇の軍を、目ざめさせた剣。『古事記』", color: "#fff2b0" },
+  mikazuki: { ...base, id: "mikazuki", luck: "超大吉", name: "三日月宗近", yomi: "みかづきむねちか", atk: 24, kata: "月", src: "刃に三日月の形の模様が浮かぶ、三条宗近の刀。天下五剣の一つ", color: "#a9c8ff" },
+  futsu: { ...base, id: "futsu", luck: "超大吉", name: "布都御魂", yomi: "ふつのみたま", atk: 26, every: 2, guard: 1, kata: "奥義", src: "熊野で気を失った神武天皇の軍を、目ざめさせた剣。『古事記』", color: "#fff2b0" },
   ohabari: { ...base, id: "ohabari", luck: "超大吉", name: "天之尾羽張", yomi: "あめのおはばり", atk: 26, crit: 3, kata: "とどめ", src: "イザナギが、火の神カグツチを斬った剣。『古事記』", color: "#ff7a3d" },
   nuboko: { ...base, id: "nuboko", luck: "超大吉", name: "天沼矛", yomi: "あめのぬぼこ", atk: 24, every: 2, kata: "新しい語", src: "イザナギとイザナミが海をかき回し、したたるしずくで島を作った矛。『古事記』", color: "#6fe8ff" },
   azusa: { ...base, id: "azusa", luck: "小吉", bow: true, name: "梓弓", yomi: "あずさゆみ", atk: 11, kata: "二の矢", src: "梓の木で作った弓。「梓弓ま弓つき弓年を経て」とよまれた。『伊勢物語』二十四段", color: "#d9a06a" },
@@ -142,7 +142,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   tadamori: { ...base, id: "tadamori", luck: "大吉", name: "忠盛の木太刀", yomi: "ただもりのきだち", atk: 19, kata: "抜かない刀", src: "平忠盛は、銀箔をはった木の刀をちらつかせ、一度も斬らずに宮中の闇討ちを防いだ。『平家物語』巻一", color: "#dfe6f2" },
   tomoe: { ...base, id: "tomoe", luck: "大吉", name: "巴の大太刀", yomi: "ともえのおおだち", atk: 18, every: 2, kata: "加勢", src: "巴は木曾義仲といっしょに戦い、「一人当千の兵者」とたたえられた。『平家物語』巻九", color: "#ff86a8" },
   hateki: { ...base, id: "hateki", luck: "超大吉", name: "破敵剣", yomi: "はてきのけん", atk: 24, every: 2, kata: "妖術破り", src: "宮中に置かれた霊剣。火事で焼け、安倍晴明が作り直しにかかわったと伝わる", color: "#ffcf5a" },
-  goshin: { ...base, id: "goshin", luck: "超大吉", name: "護身剣", yomi: "ごしんのけん", atk: 24, every: 2, crit: 2.5, guard: 2, kata: "身を守る", src: "破敵剣と一そろいの霊剣。日や月、星の模様がきざまれていたと伝わる", color: "#9fd4ff" },
+  goshin: { ...base, id: "goshin", luck: "超大吉", name: "護身剣", yomi: "ごしんのけん", atk: 28, every: 2, crit: 3, guard: 2, kata: "身を守る", src: "破敵剣と一そろいの霊剣。日や月、星の模様がきざまれていたと伝わる", color: "#9fd4ff" },
   // ここから下は、物語のおみくじの限定（期間は hyakki-data.ts の TALES）。計算は bite・haunt・pierce
   makuragami: { ...base, id: "makuragami", luck: "超大吉", name: "枕上の太刀", yomi: "まくらがみのたち", atk: 26, every: 2, kata: "物の怪", src: "夢でおそわれ、灯も消えた夜、源氏が引き抜いてそばに置いた太刀。『源氏物語』夕顔", color: "#c08bff" },
   noto: { ...base, id: "noto", luck: "超大吉", name: "能登殿の大長刀", yomi: "のとどののおおなぎなた", atk: 28, every: 2, kata: "左右の手", src: "壇ノ浦で、能登守教経が大太刀と大長刀を左右の手に持って戦った。『平家物語』巻十一", color: "#ff4b3a" },
@@ -351,7 +351,9 @@ export const gearOf = ({ eq, eq2, tq, tq2 }: Gear): Gear => ({ eq, eq2, tq, tq2 
 const POWERS = ["atk", "pct", "crit", "back", "guard", "first", "gem", "ward"] as const;
 const addUp = (ps: Power[]): Power => Object.fromEntries(POWERS.map((k) => [k, ps.reduce((a, p) => a + (p[k] ?? 0), 0)]));
 /** 装備を変えても変わらない分（蔵と組、霊玉の数、飛んでくる武器）。たくさんの装備を比べるときは、一度だけ計算して使いまわす */
-const freshBase = (s: HyakkiSave) => ({ gold: Math.min(100, Math.floor(gemsOf(s) / 3)), fly: FLY.filter((id) => s.lv[id] > 0), store: storePct(s), sets: addUp(SETS.filter((x) => setFull(s, x)).map((x) => x.power)) });
+/** 竹取の鉈：霊玉を使いきっていても、これだけは攻撃が上がる（%） */
+const GOLD_MIN = 40;
+const freshBase = (s: HyakkiSave) => ({ gold: Math.max(GOLD_MIN, Math.min(100, Math.floor(gemsOf(s) / 3))), fly: FLY.filter((id) => s.lv[id] > 0), store: storePct(s), sets: addUp(SETS.filter((x) => setFull(s, x)).map((x) => x.power)) });
 const BASES = new WeakMap<HyakkiSave, ReturnType<typeof freshBase>>();
 function kitBase(s: HyakkiSave) {
   let b = BASES.get(s);
