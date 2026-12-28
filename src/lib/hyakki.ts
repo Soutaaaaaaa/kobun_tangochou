@@ -153,7 +153,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   moroya: { ...base, id: "moroya", luck: "超大吉", bow: true, name: "もろ矢の弓", yomi: "もろやのゆみ", atk: 28, every: 2, crit: 2.5, kata: "ただ一矢", power: "2本目の武器を持たず、これだけで戦うと攻撃2.5倍。2連ごとに会心。会心が2.5倍", src: "「初心の人、二つの矢を持つことなかれ」。後の矢をたよって、初めの矢をおろそかにするから。『徒然草』第九十二段", color: "#7df0d0" },
   totsuka: { ...base, id: "totsuka", luck: "超大吉", name: "十拳剣", yomi: "とつかのつるぎ", atk: 27, every: 2, kata: "最後の一太刀", power: "最後の1枚に正解すると、それまでの正解1つにつき2倍（20倍まで）の一太刀。2連ごとに会心", src: "スサノオがヤマタノオロチを切り散らした、長い剣。尾を切ったとき刃が欠け、中から草薙剣が出た。『古事記』", color: "#5fd0ff" },
   michinaga: { ...base, id: "michinaga", luck: "超大吉", bow: true, name: "道長の弓", yomi: "みちながのゆみ", atk: 26, crit: 3.5, kata: "言ったとおり", power: "2連からは、矢がすべて当たって必ず会心。会心が3.5倍", src: "「道長が家より帝・后が立つはずなら、この矢当たれ」と言って射ると、まん中に当たった。『大鏡』", color: "#ff9de0" },
-  hari: { ...base, id: "hari", luck: "超大吉", name: "針の刀", yomi: "はりのかたな", atk: 25, every: 2, kata: "体の中から", power: "相手の残り体力の1割を、体の中からも刺す（その一撃の2倍まで）。体力の多い相手ほど強い。2連ごとに会心", src: "一寸法師が、針に麦わらの柄と鞘を付けた刀。鬼に飲まれても、目から飛び出して戦った。『御伽草子』", color: "#e8f1ff" },
+  hari: { ...base, id: "hari", luck: "超大吉", name: "針の刀", yomi: "はりのかたな", atk: 25, every: 2, kata: "体の中から", power: "体の中からも刺し、一撃が1.5倍から3倍に。残り体力の2割（金は3割、ダイヤは4割）を刺すので、体力の多い相手ほど強い。強敵に1回で入る上限も1.5倍。2連ごとに会心", src: "一寸法師が、針に麦わらの柄と鞘を付けた刀。鬼に飲まれても、目から飛び出して戦った。『御伽草子』", color: "#e8f1ff" },
 };
 export const isLimited = (id: ItemId) => LIMITED.includes(id as WeaponId);
 /** 画面に出す運（限定の武器は「限定」） */
@@ -347,6 +347,8 @@ function kitBase(s: HyakkiSave) {
   if (!b) BASES.set(s, (b = freshBase(s)));
   return b;
 }
+/** 針の刀が刺す、残り体力の割合（ふつう・金・ダイヤ） */
+const STAB = [0.2, 0.3, 0.4] as const;
 /** 武器2本・宝物2つ・蔵・組を合わせた強さ。2本目の武器は、強みだけを足す（攻撃の数字は1本目のもの） */
 export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   const { eq, eq2 } = gear;
@@ -375,7 +377,7 @@ export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   // 武器に宿した語と、その倍率。相棒の技は、見つけるまで目安に入れない（組み合わせを教えてしまわないように）
   const em = new Map([...dwellers(s, ids.length)].map(([n, wrong]) => [n, dwellMul(wrong)] as const));
   const duo = duoOf(gear);
-  return { weapon, ids, tl, fu, gold: basis.gold, hoard: basis.fly.filter((id) => !ids.includes(id)), em, duo, met: !!duo && s.pl.includes(duo.id), up: awake(s, eq), atk: Math.round(plain * (1 + (store + set) / 100)), plain, store, set, gem: sum("gem"), ward: ids.includes("uzuchi") ? 1 : Math.min(1, sum("ward")) };
+  return { weapon, ids, tl, fu, stab: ids.includes("hari") ? STAB[vrOf(s, "hari")] : 0, gold: basis.gold, hoard: basis.fly.filter((id) => !ids.includes(id)), em, duo, met: !!duo && s.pl.includes(duo.id), up: awake(s, eq), atk: Math.round(plain * (1 + (store + set) / 100)), plain, store, set, gem: sum("gem"), ward: ids.includes("uzuchi") ? 1 : Math.min(1, sum("ward")) };
 }
 export type Kit = ReturnType<typeof loadout>;
 /** 今の装備が、その相手の弱点か */
@@ -581,8 +583,10 @@ function twice(k: Hold, c: EdgeAt): { e: Edge; id: WeaponId | null } | null {
 const TIMES: WeaponId[] = [...FLY, "yoshitsune", "iwatoshi", "yoichi", "raijodo", "ayame", "shichishi", "makako", "makuragami", "nata", "senbon", "totsuka", "ima", "hidesato", "tadamori"];
 /** 枕上の太刀：「まだ」のときに、物の怪が代わりに与えるダメージ。とどめは刺さない（right＝それまでの正解の数、hp＝相手の残り体力） */
 export const haunt = ({ ids }: Pick<Kit, "ids">, atk: number, right: number, hp: number) => (ids.includes("makuragami") ? Math.max(0, Math.min(hp - 1, Math.round(atk * 0.1 * Math.min(10, right)))) : 0);
-/** 針の刀：相手の残り体力の1割を足す（その一撃の2倍まで） */
-export const pierce = <T extends { dmg: number }>({ ids }: Pick<Kit, "ids">, hit: T, hp: number): T => (ids.includes("hari") ? { ...hit, dmg: hit.dmg + Math.min(Math.round(hp * 0.1), hit.dmg * 2) } : hit);
+/** 針の刀：相手の残り体力の一部（stab）を足す。少なくともその一撃の半分、多くても2倍 */
+export const pierce = <T extends { dmg: number }>({ stab }: Pick<Kit, "stab">, hit: T, hp: number): T => (stab ? { ...hit, dmg: hit.dmg + Math.round(Math.min(Math.max(hp * stab, hit.dmg / 2), hit.dmg * 2)) } : hit);
+/** 強敵に1回で入る上限。針の刀は、体の中から刺すので1.5倍まで入る */
+export const bossLimit = ({ stab }: Pick<Kit, "stab">, max: number, art: boolean) => Math.ceil(bossCap(max, art) * (stab ? 1.5 : 1));
 export function edgeOf(k: Hold & Pick<Kit, "duo">, c: EdgeAt): Edge {
   const { ids } = k;
   const e = noEdge();
@@ -607,7 +611,7 @@ export function edgeOf(k: Hold & Pick<Kit, "duo">, c: EdgeAt): Edge {
 /** 武器封じのあいだの装備（宝物・護符・宿した語・相棒の技は、そのまま効く） */
 export const unarmed = <T extends Pick<Kit, "ids">>(k: T): T => ({ ...k, ids: [] });
 /** 次の1枚に、武器の強みがどう効くかを短く知らせる（saved＝大典太で戻る連） */
-export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: number): { text: string; good: boolean; id?: ItemId | "duo" | "host" | "fu" }[] {
+export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met" | "stab">, c: EdgeAt, saved: number): { text: string; good: boolean; id?: ItemId | "duo" | "host" | "fu" }[] {
   const duo = k.met && duoNow(k, c);
   return [...(duo ? [{ text: `相棒の技　${duo.name}`, good: true, id: "duo" as const }] : []), ...(c.host > 1 && c.known && !c.back ? [{ text: `宿した語　${c.host}倍`, good: true, id: "host" as const }] : []), ...k.ids.flatMap((id) => {
     const on = (text: string) => [{ text, good: true, id }];
@@ -659,7 +663,7 @@ export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met">, c: EdgeAt, saved: 
       case "moroya": return k.ids.length === 1 ? on("ただ一矢　2.5倍") : off("2本目を外せば2.5倍");
       case "totsuka": return c.back ? [] : c.rest === 0 ? on(`最後の一太刀　${lastBlow(c.right)}倍`) : off(`最後の1枚　今なら${lastBlow(c.right)}倍`);
       case "michinaga": return c.combo >= 2 ? on("この矢当たれ　必ず会心") : off("次の連から、必ず会心");
-      case "hari": return on("体の中から　残り体力の1割も");
+      case "hari": return on(`体の中から　残り体力の${Math.round(k.stab * 10)}割も`);
       case "makako": return c.crits > 0 ? on(`高まり　会心+${r1(0.3 * Math.min(6, c.crits))}`) : [];
       default: return [];
     }
@@ -1165,7 +1169,7 @@ export function trial(k: Kit, gear: Gear, first: Target, st: Style, deal: Deal, 
     const raw = pierce(k, strike(k.weapon, atk, { combo, idx, back, sure: !!art?.sure, edge: edgeOf(armsFree(js, combo) ? k : unarmed(k), at), mul: (big) => foe.boost * jutsuMul(k, js, sp, { hits: hits - 1, big, means: at.means, n: i + 1 }) * foeMul(k, foe, { weak: weak && seesWeak(js, hits - 1), combo, big, broke, fast: fast && idx % 3 === 2 && !back, angry, art }) }), hp);
     const past = through(js, sp, raw, { hp, max: foe.max }, !!art, i + 1);
     if (foe.kind === "otake" && !back) past.dmg = Math.min(past.dmg, swordCap(foe.max, Math.floor(i / OTAKE.cuts)));
-    else if (foe.kind in BOSSES) past.dmg = Math.min(past.dmg, bossCap(foe.max, !!art));
+    else if (foe.kind in BOSSES) past.dmg = Math.min(past.dmg, bossLimit(k, foe.max, !!art));
     else if (DARES.includes(foe.kind as DareKind)) past.dmg = Math.min(past.dmg, dareCap(foe.max, foe.kind as DareKind));
     const hit = { ...raw, dmg: (foe.rule === "fast" && !fast) || (foe.rule === "combo" && combo < 3) ? 0 : past.dmg };
     const om = omen(js, past.sp, hit.big || !!art);
