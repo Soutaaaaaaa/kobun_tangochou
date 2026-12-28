@@ -643,6 +643,8 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
           freed = soul.freed;
           if (freed) gain += GHOST.gem;
         }
+        // 武器の思い出：今日はじめて出た語に正解したときだけ数える（同じ語をくり返しても増えない）
+        if (ok && !back && !(was?.last_studied_at && dayKey(new Date(was.last_studied_at)) === day)) patch.mm = { ...x.mm, [start.gear.eq]: x.mm[start.gear.eq] + 1 };
         const add: Partial<Record<QuestId, number>> = { combo };
         if (ok) Object.assign(add, { learn: 1, ...(back || (was?.wrong_count ?? 0) > 0 ? { redo: 1 } : {}), ...(hit?.crit ? { crit: 1 } : {}), ...(killed ? { kill: 1 } : {}), ...(typed ? { typed: 1 } : {}), ...(kind === "ex" ? { ex: 1 } : {}) });
         if (ok) {

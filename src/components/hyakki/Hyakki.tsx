@@ -26,6 +26,7 @@ import Otake from "./Otake";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { Gems, ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
 import { placeOf } from "./places";
+import { KitRow } from "./Extras";
 import { Portrait, Scene, Token, type Pose } from "./Scene";
 import Zukan from "./Zukan";
 
@@ -312,6 +313,7 @@ function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほ�
       {ways && (
         <Panel title="ほかの戦い方" onShut={onClose}>
           <ModeSwitch />
+          <KitRow />
           <button className="hy-way" onClick={() => open("range")}>
             <b>出題範囲</b>
             <span>{BOOKS.find((b) => b.id === currentBook)?.name}</span>

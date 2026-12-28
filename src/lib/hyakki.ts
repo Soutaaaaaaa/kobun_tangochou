@@ -186,10 +186,23 @@ export const weaponAtk = (s: HyakkiSave, id: WeaponId, up = awake(s, id), lv = l
   const v = vrOf(s, id);
   return Math.round((atkOf(id, lv) + AWAKE[up].atk) * (v ? VARIANTS[v].mul : 1));
 };
+/* ---------- 武器の思い出：1本目に持って覚えた語の数で、攻撃が少し上がる ---------- */
+export const MEMORY = [[10, 2], [30, 4], [70, 6], [150, 8], [300, 10]] as const;
+export const memoryPct = (s: HyakkiSave, id: WeaponId) => MEMORY.reduce((a, [n, x]) => (s.mm[id] >= n ? x : a), 0);
+
+/* ---------- 合成：別の武器の効果を、弱めて1本目に移す（2本目の武器とは別に効く） ---------- */
+export const FUSE_COST = 600;
+/** 移した効果の強さ。2倍の効果なら、1+(2-1)×0.12＝1.12倍。0.2だと、いちばん強い装備が平均17%も強くなった（12-29） */
+export const FUSE = 0.12;
+/** 移せる武器＝効果が倍率だけの武器で、もう片方と別の、持っている物 */
+export const fusable = (s: HyakkiSave, id: WeaponId) => FLY.filter((x) => x !== id && s.lv[x] > 0);
+export const canFuse = (s: HyakkiSave, id: WeaponId, x: WeaponId) => s.lv[id] > 0 && fusable(s, id).includes(x) && s.fz[id]?.id !== x && gemsOf(s) >= FUSE_COST;
+export const fuse = (id: WeaponId, x: WeaponId) => updateHyakki((s) => (canFuse(s, id, x) ? { fz: { ...s.fz, [id]: { at: Date.now(), id: x } }, fzn: s.fzn + 1 } : {}));
+
 /** 次の段へ強化するのに要る霊玉 */
 export const upCost = (lv: number) => 30 * lv;
 const spentOn = (lv: number) => (30 * lv * (lv - 1)) / 2;
-export const gemsOf = (s: HyakkiSave) => Math.max(0, s.got - WEAPON_IDS.reduce((a, id) => a + spentOn(s.lv[id]) + awSum(s.aw[id], "cost"), 0) - s.paid * DRAW_COST);
+export const gemsOf = (s: HyakkiSave) => Math.max(0, s.got - WEAPON_IDS.reduce((a, id) => a + spentOn(s.lv[id]) + awSum(s.aw[id], "cost"), 0) - s.paid * DRAW_COST - s.fzn * FUSE_COST);
 
 /* ---------- おみくじと宝物 ---------- */
 export type Luck = "超大吉" | "大吉" | "吉" | "小吉";
@@ -370,12 +383,15 @@ export function loadout(s: HyakkiSave, gear: Gear = s, basis = kitBase(s)) {
   const ids = eq2 ? [eq, eq2] : [eq];
   const tl = Object.fromEntries(worn.map((id) => [id, trLv(s, id)])) as Partial<Record<TreasureId, number>>;
   const store = Math.round(basis.store * (tl.tokusa ? FX.tokusa(tl.tokusa) : 1));
+  const mem = memoryPct(s, eq);
+  // 移した効果は、同じ武器を2本目に持っているあいだは重ならない
+  const mix = s.fz[eq] && s.fz[eq].id !== eq2 ? s.fz[eq].id : "";
   const plain = weaponAtk(s, eq) + sum("atk") + (eq2 ? Math.round((weaponAtk(s, eq2) / 2) * (Number(fu === "su") + Number(ids.includes("tomoe")))) : 0);
   const set = sum("pct");
   // 武器に宿した語と、その倍率。相棒の技は、見つけるまで目安に入れない（組み合わせを教えてしまわないように）
   const em = new Map([...dwellers(s, ids.length)].map(([n, wrong]) => [n, dwellMul(wrong)] as const));
   const duo = duoOf(gear);
-  return { weapon, ids, tl, fu, stab: ids.includes("hari") ? STAB[vrOf(s, "hari")] : 0, gold: basis.gold, hoard: basis.fly.filter((id) => !ids.includes(id)), em, duo, met: !!duo && s.pl.includes(duo.id), up: awake(s, eq), atk: Math.round(plain * (1 + (store + set) / 100)), plain, store, set, gem: sum("gem"), ward: ids.includes("uzuchi") ? 1 : Math.min(1, sum("ward")) };
+  return { weapon, ids, mix: mix as WeaponId | "", mem, tl, fu, stab: ids.includes("hari") ? STAB[vrOf(s, "hari")] : 0, gold: basis.gold, hoard: basis.fly.filter((id) => !ids.includes(id)), em, duo, met: !!duo && s.pl.includes(duo.id), up: awake(s, eq), atk: Math.round(plain * (1 + (store + set + mem) / 100)), plain, store, set, gem: sum("gem"), ward: ids.includes("uzuchi") ? 1 : Math.min(1, sum("ward")) };
 }
 export type Kit = ReturnType<typeof loadout>;
 /** 今の装備が、その相手の弱点か */
@@ -441,6 +457,8 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
       ...(refund ? {} : w ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : { tr: { ...s.tr, [id]: s.tr[id] + 1 } }),
       vr: { ...s.vr, [id]: s.vr[id] | v },
       draws: n,
+      // 指名の点は、このしくみができてから引いた分だけ数える
+      ...(s.nm.b < 0 ? { nm: { b: s.draws, u: 0 } } : {}),
       paid: s.paid + (free ? 0 : 1),
       sd,
       sl: lim ? sd : s.sl,
@@ -454,6 +472,14 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
   });
   return res;
 }
+
+/* ---------- 指名：おみくじを引くたびに1点。たまった点で、好きな武器を1段もらう（金・ダイヤにはならない） ---------- */
+export const NAME_COST = { 小吉: 10, 吉: 20, 大吉: 40, 超大吉: 100, 限定: 150 } as const;
+export const nameCost = (id: WeaponId) => (isLimited(id) ? NAME_COST["限定"] : NAME_COST[WEAPONS[id].luck]);
+export const namePts = (s: HyakkiSave) => (s.nm.b < 0 ? 0 : Math.max(0, s.draws - s.nm.b - s.nm.u));
+export const nameable = (s: HyakkiSave) => WEAPON_IDS.filter((id) => (DRAW_WEAPONS.includes(id) || s.lv[id] > 0) && (s.lv[id] === 0 || lvOf(s, id) < MAX_LV));
+export const canName = (s: HyakkiSave, id: WeaponId) => nameable(s).includes(id) && namePts(s) >= nameCost(id);
+export const nameIt = (id: WeaponId) => updateHyakki((s) => (canName(s, id) ? { wd: { ...s.wd, [id]: s.wd[id] + 1 }, nm: { ...s.nm, u: s.nm.u + nameCost(id) } } : {}));
 
 /** 10回続けて引く。1回ずつ引くのと、確率も「必ず出る」までの数え方も同じ */
 export function drawTen(today: string, tale: Tale | null = null): Drawn[] {
@@ -479,7 +505,7 @@ export type EdgeAt = { combo: number; right: number; hits: number; hp: number; b
   spells: number; vital: boolean; fired: boolean };
 /** mul＝いつもかかる倍率、plain＝会心でないときの倍率、floor＝この倍率より下にならない、crit＝会心の倍率に足す分、sure＝必ず会心 */
 export type Edge = { mul: number; plain: number; floor: number; crit: number; sure: boolean };
-type Hold = Pick<Kit, "ids" | "tl" | "fu" | "gold" | "hoard">;
+type Hold = Pick<Kit, "ids" | "tl" | "fu" | "gold" | "hoard" | "mix">;
 /** この1枚で、相棒の技が出るか */
 export const duoNow = ({ duo }: Pick<Kit, "duo">, c: Pick<EdgeAt, "combo" | "back" | "duo">) => (duo && !c.duo && !c.back && c.combo >= DUO_AT ? duo : null);
 /** 宝物の条件つきの効果。いま効いていれば [説明, 倍率] */
@@ -599,6 +625,7 @@ export function edgeOf(k: Hold & Pick<Kit, "duo">, c: EdgeAt): Edge {
     e.sure = true;
   }
   for (const id of ids) bite(k, id, c, e);
+  e.mul *= mixed(k, c);
   const more = twice(k, c)?.e;
   if (more) {
     e.mul *= more.mul;
@@ -608,8 +635,15 @@ export function edgeOf(k: Hold & Pick<Kit, "duo">, c: EdgeAt): Edge {
   }
   return e;
 }
+/** 合成で移した効果の、今の倍率 */
+function mixed(k: Hold, c: EdgeAt): number {
+  if (!k.mix) return 1;
+  const e = noEdge();
+  bite(k, k.mix, c, e);
+  return 1 + (Math.max(1, e.mul) - 1) * FUSE;
+}
 /** 武器封じのあいだの装備（宝物・護符・宿した語・相棒の技は、そのまま効く） */
-export const unarmed = <T extends Pick<Kit, "ids">>(k: T): T => ({ ...k, ids: [] });
+export const unarmed = <T extends Pick<Kit, "ids" | "mix">>(k: T): T => ({ ...k, ids: [], mix: "" });
 /** 次の1枚に、武器の強みがどう効くかを短く知らせる（saved＝大典太で戻る連） */
 export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met" | "stab">, c: EdgeAt, saved: number): { text: string; good: boolean; id?: ItemId | "duo" | "host" | "fu" }[] {
   const duo = k.met && duoNow(k, c);
@@ -667,7 +701,7 @@ export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met" | "stab">, c: EdgeAt
       case "makako": return c.crits > 0 ? on(`高まり　会心+${r1(0.3 * Math.min(6, c.crits))}`) : [];
       default: return [];
     }
-  }), ...trEdges(k, c).map(([text]) => ({ text, good: true, id: TR_OF.find(([name]) => text.startsWith(name))?.[1] })), ...fuEdges(k, c).map(([text]) => ({ text, good: true, id: "fu" as const })), ...(k.fu === "nari" ? [{ text: "すばやく答えれば1.3倍", good: false, id: "fu" as const }] : [])];
+  }), ...(k.mix && mixed(k, c) > 1.005 ? [{ text: `合成　${Math.round(mixed(k, c) * 100) / 100}倍`, good: true, id: k.mix }] : []), ...trEdges(k, c).map(([text]) => ({ text, good: true, id: TR_OF.find(([name]) => text.startsWith(name))?.[1] })), ...fuEdges(k, c).map(([text]) => ({ text, good: true, id: "fu" as const })), ...(k.fu === "nari" ? [{ text: "すばやく答えれば1.3倍", good: false, id: "fu" as const }] : [])];
 }
 
 /**
@@ -1343,7 +1377,7 @@ function* search(s: HyakkiSave, foe: Target, st: Style, goal: Goal): Generator<v
   return { ...average(kitFor(s, best, foe, basis), best, foe, st), goal, gear: best };
 }
 const found = new Map<string, Advice>();
-const adviceKey = (s: HyakkiSave, foe: Target, st: Style) => JSON.stringify([s.lv, s.wd, s.aw, s.tr, s.vr, s.fu, [...dwellers(s, 2).values()], foe, st, s.lv.nata ? kitBase(s).gold : 0]);
+const adviceKey = (s: HyakkiSave, foe: Target, st: Style) => JSON.stringify([WEAPON_IDS.map((id) => memoryPct(s, id)), WEAPON_IDS.map((id) => s.fz[id]?.id ?? 0), s.lv, s.wd, s.aw, s.tr, s.vr, s.fu, [...dwellers(s, 2).values()], foe, st, s.lv.nata ? kitBase(s).gold : 0]);
 function remember(key: string, a: Advice) {
   if (found.size > 60) found.clear();
   found.set(key, a);
@@ -1402,6 +1436,14 @@ export function adviseSoon(s: HyakkiSave, foe: Target, st: Style, goals: Goal[],
   return () => clearTimeout(t);
 }
 export const sameGear = (a: Gear, b: Gear) => [a.eq, a.eq2].sort().join() === [b.eq, b.eq2].sort().join() && a.eq === b.eq && [a.tq, a.tq2].sort().join() === [b.tq, b.tq2].sort().join();
+/** 装備セットに、今の装備を入れる・セットの装備にする（護符もいっしょに変わる） */
+export const saveKit = (k: number) => updateHyakki((s) => ({ ks: { at: Date.now(), a: s.ks.a.map((x, i) => (i === k ? { ...gearOf(s), fu: s.fu } : x)) } }));
+export const wearKit = (k: number) =>
+  updateHyakki((s) => {
+    const x = s.ks.a[k];
+    return x ? { ...gearOf(x), auto: 0, eqAt: Date.now(), tqAt: Date.now(), fu: x.fu, fuAt: Date.now() } : {};
+  });
+export const wearingKit = (s: HyakkiSave, k: number) => !!s.ks.a[k] && !s.auto && s.ks.a[k].fu === s.fu && sameGear(s.ks.a[k], s);
 /** 装備を変える。自分で選んだときは、おまかせを切る（次の戦いで勝手に変わらないように） */
 export const putOn = (g: Gear, auto = 0) => updateHyakki(() => ({ ...gearOf(g), auto, eqAt: Date.now(), tqAt: Date.now() }));
 

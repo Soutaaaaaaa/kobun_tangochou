@@ -20,6 +20,7 @@ import { useProgress } from "../ProgressProvider";
 import { CharmIcon } from "./Charm";
 import { Rules } from "./ChallengeMap";
 import { BarKey, Bars, Diff, Mark } from "./Gauge";
+import { FusePanel, KitPanel, KitRow, Memory } from "./Extras";
 import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
 import { Badges, type Badge } from "./Badges";
@@ -202,6 +203,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   const best = list?.[0];
   const better = best && !sameGear(best.gear, s) && best.dmg > now.dmg ? Math.round((best.dmg / Math.max(1, now.dmg) - 1) * 100) : 0;
   const weapon = WEAPON_IDS.find((id) => id === at && s.lv[id] > 0);
+  const mixing = WEAPON_IDS.find((id) => at === `mix-${id}` && s.lv[id] > 0);
   const treasure = TREASURE_IDS.find((id) => id === at && s.tr[id] > 0);
   const charm = charmOf(s.fu);
   const ctx = { s, foe, st, now };
@@ -217,7 +219,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   }, [at, arms]);
   return (
     <>
-      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-"))}>
+      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-") || at === "kits" || mixing)}>
         <div className="hy-foes" role="group" aria-label="戦う相手">
           {kinds.map((k) => {
             const f = foeFor(s, k, today, st);
@@ -301,6 +303,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             </button>
             <button onClick={() => pick("look")}>1枚ごとのダメージ</button>
           </div>
+          <KitRow edit={() => pick("kits")} />
           <button className="hy-once" role="switch" aria-checked={!!s.auto} onClick={() => putOn(!s.auto && list ? list[0].gear : s, s.auto ? 0 : 1)}>
             <i aria-hidden="true" />
             <b>おまかせ</b>
@@ -323,6 +326,8 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
       {weapon && <WeaponCard key={weapon} id={weapon} gems={gems} open={open} {...ctx} onShut={onClose} />}
       {treasure && <TreasureCard key={treasure} id={treasure} {...ctx} onShut={onClose} />}
       {at.startsWith("fu-") && <CharmCard id={at.slice(3)} {...ctx} onShut={onClose} />}
+      {at === "kits" && <KitPanel onShut={onClose} />}
+      {mixing && <FusePanel id={mixing} foe={foe} st={st} gearFor={mixGear} onShut={onClose} />}
       {at === "best" && (
         <Panel title="おすすめの装備" sub={`${foe.name}と戦うとき`} onShut={onClose}>
           {list && list.length > 1 ? <Picks list={list} {...ctx} /> : <p className="hy-none">計算中</p>}
@@ -579,6 +584,23 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
             <b>{up ? AWAKE[up].name : "まだ"}</b>
           </dd>
         </div>
+        <Memory s={s} id={id} />
+        <div>
+          <dt>合成</dt>
+          <dd className="hy-mixed">
+            {s.fz[id] ? (
+              <>
+                <ItemIcon id={s.fz[id].id} v={vrOf(s, s.fz[id].id)} />
+                <b>{WEAPONS[s.fz[id].id].name}</b>
+              </>
+            ) : (
+              <b>なし</b>
+            )}
+            <button className="hy-line" onClick={() => open(`arms&at=mix-${id}`)}>
+              {s.fz[id] ? "替える" : "合成する"}
+            </button>
+          </dd>
+        </div>
         <div>
           <dt>奥義</dt>
           <dd>
@@ -648,6 +670,9 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
     </Panel>
   );
 }
+
+/** 合成の効きめを見るときの装備。もう1本目に持っていれば今のまま、ほかは1本目に入れかえる */
+const mixGear = (s: Ctx["s"], id: WeaponId): Gear => (s.eq === id ? s : put(s, id, false));
 
 /** 武器に宿った語（autoDwell が自動で選ぶ） */
 function Dwell({ id, s }: { id: WeaponId } & Pick<Ctx, "s">) {

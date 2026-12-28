@@ -28,6 +28,10 @@ export const DWELL = 3;
 /** 妖怪の巣の、今の回：room＝入った部屋、open＝その部屋で1枚でも答えたか、pick＝えらぶ札、calm＝前の部屋で戦わなかったか、end＝1なら終わり */
 export type Nest = { seed: number; floor: number; lamp: number; boons: string[]; room: string; open: number; pick: string[]; calm: number; gems: number; end: number };
 
+/** 装備セット1つぶん。fu＝護符 */
+export type KitSet = { eq: WeaponId; eq2: WeaponId | ""; tq: TreasureId | ""; tq2: TreasureId | ""; fu: string };
+export const KITS = ["ふだん", "強敵用", "復習用"] as const;
+
 export type HyakkiSave = {
   /** 道長の肝試し：その日の、進んだ数と結果（end 0＝とちゅう、1＝持ち帰った、2＝なくした） */
   km: { d: string; n: number; end: number };
@@ -41,6 +45,15 @@ export type HyakkiSave = {
   sm: string;
   /** 妖怪の巣：いちばん奥まで行った階、今の回と、変わった時刻 */
   su: { best: number; at: number; run: Nest | null };
+  /** 武器の思い出：1本目に持って覚えた語の数（その語の、その日の最初の答えが正解だったときだけ数える） */
+  mm: Record<WeaponId, number>;
+  /** 指名の点：b＝数え始めたときの draws（-1＝まだ数えていない）、u＝使った点。今の点は draws - b - u */
+  nm: { b: number; u: number };
+  /** 合成：1本目にする武器 → 効果を移した武器（時刻の新しいほうを残す）と、合成した回数（使った霊玉になる） */
+  fz: Partial<Record<WeaponId, { at: number; id: WeaponId }>>;
+  fzn: number;
+  /** 装備セット（KITS の順。空きは null） */
+  ks: { at: number; a: (KitSet | null)[] };
   /** 寝る前に見た語（at＝見終わった時刻）。ok＝朝の戦いを終えたら1 */
   nb: { at: number; ns: number[]; ok: number };
   /** 倒した妖怪の数（次に出る妖怪もこれで決まる） */
@@ -196,6 +209,19 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   const ch = names(r.ch);
   const [km, tb, ad, su] = [obj(r.km), obj(r.tb), obj(r.ad), obj(r.su)];
   const nb = obj(r.nb);
+  const nm = obj(r.nm);
+  const ks = obj(r.ks);
+  const fz: HyakkiSave["fz"] = {};
+  for (const id of WEAPON_IDS) {
+    const e = obj(obj(r.fz)[id]);
+    if (num(e.at, 1e15) && has(e.id) && e.id !== id) fz[id] = { at: num(e.at, 1e15), id: e.id };
+  }
+  const kit = (v: unknown): KitSet | null => {
+    const e = obj(v);
+    if (!has(e.eq)) return null;
+    const [t1 = "", t2 = ""] = [...new Set([e.tq, e.tq2])].filter(worn);
+    return { eq: e.eq, eq2: has(e.eq2) && e.eq2 !== e.eq ? e.eq2 : "", tq: t1, tq2: t2, fu: ch.find((x) => x === e.fu) ?? "" };
+  };
   return {
     stage,
     dmg: num(r.dmg),
@@ -238,6 +264,11 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     tb: { n: num(tb.n, 99999), d: day(tb.d) },
     ad: { w: day(ad.w), ns: Array.isArray(ad.ns) ? [...new Set(ad.ns.map((n) => num(n)).filter((n) => n > 0))].sort((a, b) => a - b).slice(0, 2000) : [], got: num(ad.got, 1) },
     sm: day(r.sm),
+    mm: nums(WEAPON_IDS, r.mm),
+    nm: { b: typeof nm.b === "number" && nm.b >= 0 ? num(nm.b) : -1, u: num(nm.u) },
+    fz,
+    fzn: num(r.fzn, 9999),
+    ks: { at: num(ks.at, 1e15), a: KITS.map((_, k) => kit(Array.isArray(ks.a) ? ks.a[k] : null)) },
     nb: { at: num(nb.at, 1e15), ns: Array.isArray(nb.ns) ? [...new Set(nb.ns.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0))].slice(0, 5) : [], ok: num(nb.ok, 1) },
     su: { best: num(su.best, 99), at: num(su.at, 1e15), run: nest(su.run) },
   };
@@ -257,6 +288,11 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
   for (const [k, y] of Object.entries(b.gh)) {
     const x = gh[k];
     gh[k] = x ? [Math.max(x[0], y[0]), later(x[1], y[1]), Math.max(x[2], y[2])] : y;
+  }
+  const fz = { ...a.fz };
+  for (const id of WEAPON_IDS) {
+    const y = b.fz[id];
+    if (y && y.at > (fz[id]?.at ?? 0)) fz[id] = y;
   }
   const yd = { ...a.yd };
   for (const id of WEAPON_IDS) {
@@ -305,6 +341,11 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     tb: { n: Math.max(a.tb.n, b.tb.n), d: later(a.tb.d, b.tb.d) },
     ad: a.ad.w !== b.ad.w ? (a.ad.w > b.ad.w ? a.ad : b.ad) : { w: a.ad.w, ns: [...a.ad.ns, ...b.ad.ns], got: Math.max(a.ad.got, b.ad.got) },
     sm: later(a.sm, b.sm),
+    mm: maxOf(WEAPON_IDS, a.mm, b.mm),
+    nm: { b: Math.max(a.nm.b, b.nm.b), u: Math.max(a.nm.u, b.nm.u) },
+    fz,
+    fzn: Math.max(a.fzn, b.fzn),
+    ks: a.ks.at >= b.ks.at ? a.ks : b.ks,
     nb: a.nb.at === b.nb.at ? { ...a.nb, ok: Math.max(a.nb.ok, b.nb.ok) } : a.nb.at > b.nb.at ? a.nb : b.nb,
     su: { ...(a.su.at >= b.su.at ? a.su : b.su), best: Math.max(a.su.best, b.su.best) },
   });

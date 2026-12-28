@@ -1043,7 +1043,7 @@ html[data-motion="reduce"] :is(.hy-try-cut, .hy-try-shot, .hy-try-ougi, .hy-try-
 .hy[data-hand] .hy-lowrow .hy-ema { position: static; display: flex; gap: 8px; align-items: center; justify-content: center; width: auto; height: 48px; padding: 0 18px; border-radius: 24px; clip-path: none; font-size: 15px; }
 .hy[data-hand] .hy-lowrow .hy-gear { width: 60px; height: 48px; border-radius: 24px; background: rgb(255 255 255 / .16); }
 .hy[data-hand] :is(.hy-sheet, .hy-world) { display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
-.hy[data-hand] .hy-sheet > main { flex: 1 0 auto; }
+.hy[data-hand] .hy-sheet > main { flex: 1 0 auto; isolation: isolate; }
 .hy[data-hand] :is(.hy-sheet, .hy-world) > header { order: 9; flex: none; top: auto; bottom: 0; z-index: 3; padding: 4px 18px calc(4px + env(safe-area-inset-bottom, 0px)); background: #1b0f3d; box-shadow: 0 -1px 0 rgb(255 255 255 / .16); }
 .hy[data-hand] :is(.hy-sheet, .hy-world) > header .hy-back { min-width: 84px; min-height: 48px; padding: 0 18px; border-radius: 24px; background: rgb(255 255 255 / .16); }
 .hy[data-hand="right"] :is(.hy-sheet, .hy-world) > header .hy-back { grid-column: 3; grid-row: 1; justify-self: end; }
@@ -1055,3 +1055,21 @@ html[data-motion="reduce"] :is(.hy-try-cut, .hy-try-shot, .hy-try-ougi, .hy-try-
 .hy[data-hand="left"] .hy-fight:not(.hy-kb) .hy-ui > .hy-row .hy-x { left: auto; right: 18px; }
 .hy[data-hand="right"] .hy-fight:not(.hy-kb) .hy-judge { margin-left: 60px; } .hy[data-hand="left"] .hy-fight:not(.hy-kb) .hy-judge { margin-right: 60px; }
 .hy-neru b.rounded-sm { background: rgb(143 208 255 / .22); color: #bfe3ff; }
+/* 装備セット・合成・指名 */
+.hy-kits { display: flex; gap: 8px; }
+.hy-kits > button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 64px; padding: 4px; border-radius: 12px; background: rgb(255 255 255 / .09); font-size: 13px; }
+.hy-kits > [aria-pressed="true"] { background: rgb(255 217 160 / .2); box-shadow: inset 0 0 0 2px #ffd9a0; }
+.hy-kits span { display: flex; } .hy-kits .hy-icon { width: 34px; height: 34px; } .hy-kits i { font-style: normal; font-size: 20px; line-height: 34px; color: #cbbfd9; }
+.hy-kits > .hy-kits-edit { flex: 0 0 52px; background: none; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35); font-weight: 700; }
+.hy-kitlist { display: grid; gap: 10px; }
+.hy-kitlist li { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px; border-radius: 12px; background: rgb(255 255 255 / .09); }
+.hy-kitlist h3 { align-self: center; font-size: 17px; font-weight: 700; } .hy-kitlist p { display: flex; justify-content: flex-end; align-items: center; min-height: 40px; } .hy-kitlist .hy-icon { width: 38px; height: 38px; }
+.hy-kitlist button { min-height: 44px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .45); font-size: 14px; font-weight: 700; } .hy-kitlist button:disabled { opacity: .45; }
+.hy-mixed .hy-icon { width: 30px; height: 30px; } .hy-mixed.hy-mixed .hy-line { width: auto; min-height: 40px; margin: 0 0 0 auto; padding: 0 16px; font-size: 14px; }
+.hy-fuse { display: grid; gap: 8px; }
+.hy-fuse button { display: grid; grid-template-columns: 48px 1fr auto; gap: 0 12px; align-items: center; width: 100%; min-height: 64px; padding: 6px 12px 6px 8px; border-radius: 12px; background: rgb(255 255 255 / .09); text-align: left; }
+.hy-fuse button[aria-pressed="true"] { background: rgb(255 217 160 / .2); box-shadow: inset 0 0 0 2px #ffd9a0; } .hy-fuse button:disabled { opacity: .55; }
+.hy-fuse .hy-icon { grid-row: 1 / 3; width: 48px; height: 48px; } .hy-fuse b { font-size: 16px; } .hy-fuse em { font-style: normal; font-weight: 700; color: #ffd63a; } .hy-fuse .hy-far { color: #cbbfd9; } .hy-fuse small { grid-column: 2 / 4; font-size: 12px; line-height: 1.45; color: #cbbfd9; }
+.hy-paybtn { position: sticky; bottom: 0; z-index: 2; } .hy-paybtn:disabled { opacity: 1; background: #5c3a4c; color: #d9c8d4; }
+.hy-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hy-links .hy-link { padding: 0; white-space: nowrap; }
+.hy-paybtn { display: grid; place-content: center; justify-items: center; line-height: 1.3; } .hy-paybtn small { margin: 0; }

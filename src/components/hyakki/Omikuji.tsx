@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, namePts, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
 import { traitsOf, useOf } from "@/lib/hyakki-traits";
@@ -13,6 +13,7 @@ import { makeFx, type Fx } from "./fx";
 import { gistOf } from "@/lib/hyakki-gist";
 import { Panel } from "./Panel";
 import { Hero } from "./Shelf";
+import { NamePanel } from "./Extras";
 import Trial from "./Trial";
 import { calm, Gems, ItemIcon, rarity, VBadge } from "./parts";
 
@@ -252,9 +253,14 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
               </small>
             </button>
           </div>
-          <button className="hy-link" onClick={() => open("omikuji&at=box")}>
-            出る物と確率・集めた物 {have}/{ITEM_IDS.length}
-          </button>
+          <div className="hy-links">
+            <button className="hy-link" onClick={() => open("omikuji&at=box")}>
+              確率・集めた物 {have}/{ITEM_IDS.length}
+            </button>
+            <button className="hy-link" onClick={() => open("omikuji&at=name")}>
+              好きな武器を指名 {namePts(s)}点
+            </button>
+          </div>
         </div>
       </div>
       {trying && isWeapon(res.id) && <Trial s={s} id={res.id} onClose={onClose} />}
@@ -276,6 +282,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           </p>
         </Panel>
       )}
+      {at === "name" && <NamePanel onShut={onClose} />}
       {at === "box" && (
         <Panel title="出る物と確率" onShut={onClose}>
           <p className="hy-src">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>
