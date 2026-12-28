@@ -265,6 +265,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-shown .hy-typein { position: absolute; bottom: 0; left: 0; width: 60%; opacity: 0; pointer-events: none; z-index: -1; }
 .hy-kb .hy-judge { height: 52px; }
 .hy-say { position: absolute; left: 0; right: 0; top: 55%; z-index: 9; text-align: center; font-size: clamp(48px, 17cqw, 70px); line-height: 1.1; white-space: nowrap; pointer-events: none; text-shadow: 0 0 22px #2a0b3a, 0 3px 6px #2a0b3a; }
+.hy-say-up { top: 27%; }
 .hy-say span { display: inline-block; animation: hy-say 1.05s forwards; }
 @keyframes hy-say { 0% { opacity: 0; transform: scale(1.5); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
 .hy-dmg { position: absolute; left: 50%; top: 31%; z-index: 9; font-size: 46px; font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 12px #2a0b3a, 0 3px 0 #2a0b3a, 0 -1px 0 #2a0b3a, 2px 0 0 #2a0b3a, -2px 0 0 #2a0b3a; animation: hy-dmg .9s forwards; }
@@ -641,6 +642,13 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-badges { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 700; }
 .hy-foil.hy-foil { background: #6a3fc0; }
 .hy-badges em { padding: 0 9px; border-radius: 5px; background: #d92b48; font-style: normal; }
+.hy-traits { display: grid; gap: 6px; font-size: 15px; font-weight: 700; line-height: 1.5; }
+.hy-traits li { position: relative; padding-left: 16px; }
+.hy-traits li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; background: #ffce3a; transform: rotate(45deg); }
+.hy-use { font-size: 14px; line-height: 1.5; }
+.hy-use b { margin-right: 8px; padding: 1px 8px; border-radius: 5px; background: #ffd9a0; color: #2b1238; font-size: 12px; }
+.hy-terms { display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.hy-terms dt { font-weight: 700; color: #ffd9a0; } .hy-terms dd { color: #e6ddf0; }
 .hy-spec { display: grid; gap: 8px; }
 .hy-spec > div { display: grid; grid-template-columns: 3em 1fr; align-items: baseline; gap: 8px; }
 .hy-spec dt { font-size: 13px; color: #cbbfd9; }

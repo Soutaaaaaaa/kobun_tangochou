@@ -1,5 +1,5 @@
 import {
-  DEALS, HAND, MAX_TR, TREASURES, YOKAI, advise, advised, adviseSoon, canHold, askMean, askMeans, foeInfo, gearOf, jutsuPick, kitFor, targetOf, trial, typable, updateHyakki, weekOf, type Deal, type FoeId, type FoeKind, type Gear, type JutsuId, type Style, type Target,
+  DEALS, HAND, MAX_TR, TREASURES, YOKAI, advise, advised, adviseSoon, askMean, askMeans, foeInfo, gearOf, jutsuPick, kitFor, targetOf, trial, typable, updateHyakki, weekOf, type Deal, type FoeId, type FoeKind, type Gear, type JutsuId, type Style, type Target,
 } from "./hyakki";
 import { DARES, JUTSU, type DareKind, type Rule } from "./hyakki-data";
 import { WEAPON_IDS, type HyakkiSave, type Nest, type TreasureId } from "./hyakki-save";
@@ -50,10 +50,9 @@ function power(s: HyakkiSave, st: Style, size: number, rule?: Rule): number {
   const slips = slipsOf(size, rule);
   const reach = (gear: Gear) => {
     const kit = { ...kitFor(s, gear, wall), em: new Map<number, number>() };
-    const modes = canHold(kit) ? [false, true] : [false];
-    const means = modes.map((hold) => slips.reduce((sum, at) => sum + DEALS.reduce((t, d) => t + trial(kit, gear, wall, st, d, { slips: at, hold }).dmg, 0), 0) / slips.length / DEALS.length);
-    // 全問正解なら、どんな語が出ても、奥義を出しても出さなくても倒せるように、いちばん少ないときに合わせる
-    return { mean: Math.max(...means), full: Math.min(...modes.flatMap((hold) => DEALS.map((d) => trial(kit, gear, wall, st, d, { slips: [], hold }).dmg))) };
+    const mean = slips.reduce((sum, at) => sum + DEALS.reduce((t, d) => t + trial(kit, gear, wall, st, d, { slips: at }).dmg, 0), 0) / slips.length / DEALS.length;
+    // 全問正解なら、どんな語が出ても倒せるように、いちばん少ないときに合わせる
+    return { mean, full: Math.min(...DEALS.map((d) => trial(kit, gear, wall, st, d, { slips: [] }).dmg)) };
   };
   const best = reach(strongest(s, wall, st));
   const now = s.auto ? best : reach(gearOf(s));
@@ -75,12 +74,11 @@ function fairHp(s: HyakkiSave, st: Style, foe: Target, ratio: number): number {
   const gear = s.auto ? strongest(s, wallOf(foe.size, foe.rule), st) : gearOf(s);
   const kit = { ...kitFor(s, gear, foe), em: new Map<number, number>() };
   const slips = slipsOf(foe.size, foe.rule);
-  const modes = canHold(kit) ? [false, true] : [false];
-  const won = (hp: number, at: readonly number[], d: Deal, hold: boolean) => trial(kit, gear, { ...foe, hp, max: hp }, st, d, { slips: at, hold }).slain > 0;
-  const wins = (hp: number) => Math.max(...modes.map((hold) => slips.filter((at, i) => won(hp, at, DEALS[i % DEALS.length], hold)).length));
+  const won = (hp: number, at: readonly number[], d: Deal) => trial(kit, gear, { ...foe, hp, max: hp }, st, d, { slips: at }).slain > 0;
+  const wins = (hp: number) => slips.filter((at, i) => won(hp, at, DEALS[i % DEALS.length])).length;
   // 「3連から」の難題などで、体力をいくら下げても勝てない並びは、数に入れない
   const need = Math.min(slips.length * FAIR, wins(LEAST));
-  const ok = (hp: number) => modes.every((hold) => DEALS.every((d) => won(hp * SPARE, [], d, hold))) && wins(hp) >= need;
+  const ok = (hp: number) => DEALS.every((d) => won(hp * SPARE, [], d)) && wins(hp) >= need;
   let hp = round(power(s, st, foe.size, foe.rule) * ratio);
   while (hp > LEAST && !ok(hp)) hp = round(hp * 0.92);
   old.set(key, hp);

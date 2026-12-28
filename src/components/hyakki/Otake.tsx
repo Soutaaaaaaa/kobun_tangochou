@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, canHold, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
+  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
   type EdgeAt, type Ougi, type QuestId,
 } from "@/lib/hyakki";
 import { alike } from "@/lib/answer-match";
@@ -58,7 +58,7 @@ type Step = "call" | "ask" | "res" | "last" | "type" | "end";
 type G = {
   i: number; step: Step; q: Q | null; pick: number;
   hp: number; lives: number; parry: number[];
-  combo: number; best: number; saved: number; guard: number; right: number; crits: number; lastCrit: boolean; ki: number; art: Ougi | null; duo: boolean;
+  combo: number; best: number; saved: number; guard: number; right: number; crits: number; lastCrit: boolean; ki: number; art: Ougi | null; fired: boolean; duo: boolean;
   gems: number; won: boolean; got: number; miss: { w: Word; mean: string }[]; notes: string[]; quests: string[];
   /** 言霊：出す語・言えた数・言えなかった語 */
   spell: Word[]; said: number; slip: Word | null;
@@ -102,7 +102,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
   }, []);
   const [g, setG] = useState<G>(() => ({
     i: 0, step: "call", q: null, pick: -1, hp: foe.hp, lives: OTAKE.lives, parry: SWORDS.map(() => 0),
-    combo: 0, best: 0, saved: 0, guard: weapon.guard, right: 0, crits: 0, lastCrit: false, ki: kiFrom(start.up), art: null, duo: false,
+    combo: 0, best: 0, saved: 0, guard: weapon.guard, right: 0, crits: 0, lastCrit: false, ki: kiFrom(start.up), art: null, fired: false, duo: false,
     gems: 0, won: false, got: 0, miss: [], notes: [], quests: [], spell: [], said: 0, slip: null, pose: "", k: 0, say: "", dmg: null,
   }));
   const ref = useRef(g);
@@ -210,10 +210,11 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
     (w: Word | null, quick: boolean, more: number, typed = false) => {
       const c = ref.current;
       const p = w ? progress.get(w.n) : undefined;
-      let { ki, art, guard, combo } = c;
+      let { ki, art, fired, guard, combo } = c;
       let name = "";
-      // 気が満ちていれば、受け返すときに奥義が出る（忠盛の木太刀は、気をためたままにすると強い）
-      if (ki >= KI && !art && !canHold(start)) {
+      // 気が満ちていれば、受け返すときに奥義が出る
+      if (ki >= KI && !art) {
+        fired = true;
         art = start.ougi;
         name = art.name;
         ki = kiAfter(start);
@@ -223,7 +224,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       combo = comboFrom(start, combo, c.saved) + 1;
       const at: EdgeAt = {
         combo, fast: quick, typed, streak, host: (w && start.em.get(w.n)) ?? 0, duo: c.duo, right: c.right + 1, hits: c.right + 1, hp: c.hp / foe.max, back: false, large: true, weak: isWeak(p), known: isKnown(p),
-        slain: 0, crits: c.crits, lastCrit: c.lastCrit, clean: c.miss.length === 0, means: w?.means.length ?? 1, missed: (p?.wrong_count ?? 0) > 0, idx: w ? c.i : 99, rest: Math.max(0, TURNS - 1 - c.i), spells: 0, vital: false, full: ki >= KI && !art,
+        slain: 0, crits: c.crits, lastCrit: c.lastCrit, clean: c.miss.length === 0, means: w?.means.length ?? 1, missed: (p?.wrong_count ?? 0) > 0, idx: w ? c.i : 99, rest: Math.max(0, TURNS - 1 - c.i), spells: 0, vital: false, fired,
       };
       const duo = duoNow(start, at);
       const hit = pierce(start, strike(weapon, start.atk, { combo, idx: at.idx, back: false, sure: !w || !!art?.sure, edge: edgeOf(start, at), mul: (big) => more * foeMul(start, { id: "otake", armor: false }, { weak: start.sharp, combo, big, broke: false, fast: quick, angry: false, art }) }), c.hp);
@@ -256,7 +257,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       }, 220);
       put({
         hp, won, combo, best: Math.max(c.best, combo), saved: 0, right: c.right + 1, got: c.got + (w ? 1 : 0), crits: c.crits + (hit.crit ? 1 : 0), lastCrit: hit.crit, guard: guard + (duo?.guard ?? 0), duo: c.duo || !!duo,
-        ki: Math.min(KI, ki + (start.ids.includes("futsu") ? 2 : 1) + (duo?.ki ?? 0)), art: art && left > 0 ? { ...art, left } : null,
+        ki: Math.min(KI, ki + (start.ids.includes("futsu") ? 2 : 1) + (duo?.ki ?? 0)), art: art && left > 0 ? { ...art, left } : null, fired,
         gems: c.gems + gain, quests: [...c.quests, ...done], notes: fresh && duo ? [...c.notes, `相棒の技「${duo.name}」を見つけた（霊玉+${DUO_GEM}）`] : c.notes,
         pose: won ? "gone" : "hit", k: c.k + 1, dmg: { n: hit.dmg, big: hit.big },
         say: won ? "討ち取った" : name || (duo && !c.duo ? duo.name : hit.big && w ? "会心" : ""),

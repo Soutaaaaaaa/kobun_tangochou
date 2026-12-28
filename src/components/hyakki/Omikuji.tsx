@@ -5,6 +5,7 @@ import {
   DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
   type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
+import { traitsOf, useOf } from "@/lib/hyakki-traits";
 import { buzz } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
 import { BOX_ART } from "./art2";
@@ -189,7 +190,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   </p>
                 </div>
                 <Hero e={gistOf(s, res.id)} />
-                <p>{isWeapon(res.id) ? WEAPONS[res.id].power : trText(s, res.id)}</p>
+                <p>{isWeapon(res.id) ? traitsOf(res.id).slice(0, 2).join("。") : trText(s, res.id)}</p>
                 {s.auto ? (
                   <p className="hy-slip-note">合う相手のときに、おまかせで装備します</p>
                 ) : (
@@ -250,8 +251,14 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
       {at === "lim" && (
         <Panel title={WEAPONS[tale.lim].name} sub={`${WEAPONS[tale.lim].yomi}　「${tale.name}」の限定`} rare={5} art={<div className="hy-fitting"><ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} /></div>} onShut={onClose}>
           <Hero e={gistOf(s, tale.lim)} />
-          <p>
-            <b>{WEAPONS[tale.lim].power}</b>
+          <ul className="hy-traits">
+            {traitsOf(tale.lim).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <p className="hy-use">
+            <b>向く場面</b>
+            {useOf(tale.lim)}
           </p>
           <p className="hy-src">{WEAPONS[tale.lim].src}</p>
           <p className="hy-src">

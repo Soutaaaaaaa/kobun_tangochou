@@ -12,6 +12,7 @@ import {
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
+import { termsOf, traitsOf, useOf } from "@/lib/hyakki-traits";
 import { aimFor, foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { BYNUM, headwords } from "@/lib/words";
@@ -127,7 +128,7 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
 /** おすすめの理由。強さに効いている物を、短く並べる */
 function reasons(gear: Gear, foe: { id: Parameters<typeof isWeakTo>[1] }) {
   const out: [string, string][] = [];
-  for (const id of [gear.eq, gear.eq2]) if (id) out.push([WEAPONS[id].name, `${WEAK[foe.id].ids.includes(id) ? `弱点で${WEAK_MUL}倍。` : ""}${WEAPONS[id].power}`]);
+  for (const id of [gear.eq, gear.eq2]) if (id) out.push([WEAPONS[id].name, `${WEAK[foe.id].ids.includes(id) ? `弱点で${WEAK_MUL}倍。` : ""}${traitsOf(id).join("。")}`]);
   return out;
 }
 
@@ -499,6 +500,7 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
   const [lv, up, cost, atk, bent, v] = [lvOf(s, id), awake(s, id), upCost(s.lv[id]), weaponAtk(s, id), bentOf(id), vrOf(s, id)];
   const [horns, nextUp] = [hornsOf(s), up < MAX_AW ? AWAKE[up + 1] : null];
   const o = ougiOf(id, up);
+  const traits = traitsOf(id, up);
   const [on, on2, weak] = [s.eq === id, s.eq2 === id, WEAK[foe.id].ids.includes(id)];
   const topAtk = Math.max(...WEAPON_IDS.filter((x) => s.lv[x] > 0).map((x) => weaponAtk(s, x)));
   const as = (two: boolean) => guess(s, foe, st, put(s, id, two)).dmg;
@@ -530,12 +532,15 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
       onShut={onShut}
     >
       <Hero e={gistOf(s, id)} />
-      <p>
-        <b>
-          {w.power}
-          {up > 0 && `。会心の倍率+${AWAKE[up].crit}`}
-          {up === MAX_AW && "。気が満ちて始まり、すぐ奥義を打てる"}
-        </b>
+      <ul className="hy-traits">
+        {traits.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+        {up === MAX_AW && <li>気が満ちて始まり、1枚目から奥義が出る</li>}
+      </ul>
+      <p className="hy-use">
+        <b>向く場面</b>
+        {useOf(id)}
       </p>
       <p className="hy-badges">
         {weak && <em>{foe.name}の弱点　攻撃{WEAK_MUL}倍</em>}
@@ -578,11 +583,21 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
           <dt>奥義</dt>
           <dd>
             <p>
-              <b>{o.name}</b>　{o.text}
+              <b>{o.name}</b>　{o.text}。正解5回で気がたまると、自動で出る
             </p>
           </dd>
         </div>
       </dl>
+      <Rules title="言葉の意味">
+        <dl className="hy-terms">
+          {termsOf([...traits, o.text, "気が"]).map(([k, t]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{t}</dd>
+            </div>
+          ))}
+        </dl>
+      </Rules>
       <Dwell id={id} s={s} />
       <div className="hy-puts">
         <button aria-pressed={on} disabled={on} onClick={() => (equip(id), swing())}>
@@ -615,7 +630,7 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
                 </small>
               </span>
             </button>
-            {up + 1 === MAX_AW && <p className="hy-src">極覚醒すると、気が満ちた状態で戦いが始まり、すぐ奥義を打てます。</p>}
+            {up + 1 === MAX_AW && <p className="hy-src">極覚醒すると、気が満ちた状態で戦いが始まり、1枚目から奥義が出ます。</p>}
             {horns < nextUp.horn && (
               <button className="hy-line hy-forge" onClick={() => open("boss&at=otake")}>
                 角を落とす大嶽丸を見る

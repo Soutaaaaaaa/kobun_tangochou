@@ -83,7 +83,7 @@ export const JUTSU_GEM = 10;
 /** 金色の狐：いつもの妖怪を倒したあと、まれに出る。装備の強さに関係なく、3回当てれば（会心は2回分）つかまえられる */
 export const GOLD = { rate: 0.05, hp: 3, turns: 4, gem: 150 };
 
-/* ---------- 奥義：正解5回で気がたまり、好きなときに出せる ---------- */
+/* ---------- 奥義：正解5回で気がたまり、次の1枚で自動で出る ---------- */
 export const KI = 5;
 type Kind = "ichi" | "tame" | "yumi" | "mamori" | "ran" | "sue" | "ren" | "tama" | "iyashi";
 /**
