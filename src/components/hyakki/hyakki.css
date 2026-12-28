@@ -978,7 +978,7 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 .hy-why b { margin-left: 4px; color: #ffd63a; font-size: 15px; } .hy-why .hy-weak b { color: #8fd0ff; }
 @keyframes hy-why { 0%, 12% { opacity: 0; transform: translateY(8px); } 24%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
 /* あと一撃で倒せる */
-.hy-hp::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff3b0; opacity: 0; }
+.hy-hp.hy-fatal::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: #fff3b0; opacity: 0; }
 .hy-hp.hy-fatal { box-shadow: 0 0 0 2px #ffd63a, 0 0 16px 3px rgb(255 206 58 / .9); }
 .hy-hp.hy-fatal::after { animation: hy-fatal .8s ease-in-out infinite alternate; }
 @keyframes hy-fatal { to { opacity: .75; } }
