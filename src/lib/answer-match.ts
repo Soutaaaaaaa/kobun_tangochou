@@ -177,6 +177,9 @@ const OPPOSITES: [RegExp, RegExp][] = [
 /** どちらか片方だけにあると意味が変わる言葉：打ち消し、不・無・非・未、受け身、使役 */
 const TURNS = [/な[いくけ]|なかった|ず$|ぬ$|ません/, /[不無非未]/, /[さらかまばわたがな]れ(る|た|て|$)/, /[さらかまばわたがな]せ(る|た|て|$)/];
 
+/** 漢文の句形の、比べる相手（Cほど・Cより・Cがいちばん の C） */
+const RIVAL = /([a-c])(?:ほど|より|が(?:一番|いちばん))/;
+
 /**
  * 1つの言葉について、比べるときに使う形（語幹・漢字・打ち消しなど）。同じ言葉を何十回も比べるので、一度求めたら覚えておく。
  * すぐに当たり・はずれが決まることが多いので、後半の物は初めて使うときに求める
@@ -190,7 +193,7 @@ class Form {
   readonly rest: string;
   private _bare?: string;
   private _kanji?: string;
-  private _marks?: [number, number, number, string];
+  private _marks?: [number, number, number, string, string];
   constructor(readonly s: string) {
     this.cop = uncopula(s);
     this.neg = NEG.test(s);
@@ -204,7 +207,7 @@ class Form {
   get kanji() {
     return (this._kanji ??= kanjiOf(this.s));
   }
-  /** [OPPOSITES の左だけを含む組, 右だけを含む組, TURNS に当てはまる物, A・B・C の並び]。数は2進数の印 */
+  /** [OPPOSITES の左だけを含む組, 右だけを含む組, TURNS に当てはまる物, A・B・C の並び, 比べる相手（Cほど・Cより・Cがいちばん の C）]。数は2進数の印 */
   get marks() {
     if (this._marks) return this._marks;
     let left = 0;
@@ -219,7 +222,7 @@ class Form {
     TURNS.forEach((re, i) => {
       if (re.test(this.s)) turns |= 1 << i;
     });
-    return (this._marks = [left, right, turns, this.s.replace(/[^a-c]/g, "")]);
+    return (this._marks = [left, right, turns, this.s.replace(/[^a-c]/g, ""), RIVAL.exec(this.s)?.[1] ?? ""]);
   }
 }
 
@@ -498,10 +501,12 @@ function score(a: Form, alt: Form, fuzzy: boolean, typo: boolean, known = false)
   if (a.bare.length >= 3 && a.bare === alt.bare && KANJI.test(a.bare)) return 0.95;
   // ここから先は、文字の並びや打ち間違いで比べるときだけ
   if (!fuzzy && (!typo || known)) return 0;
-  const [la, ra, ta, xa] = a.marks;
-  const [lb, rb, tb, xb] = alt.marks;
+  const [la, ra, ta, xa, va] = a.marks;
+  const [lb, rb, tb, xb, vb] = alt.marks;
   // 漢文の句形は、A・B・C の順が入れかわると別の意味
   if ((la & rb) | (ra & lb) || swapped(xa, xb)) return 0;
+  // 「AほどBな…」と「CほどBな…」は、比べる相手が逆
+  if (va && vb && va !== vb) return 0;
   const ka = a.kanji;
   const kb = alt.kanji;
   // 打ち間違い（4 文字以上なら 1 文字、7 文字以上なら 2 文字まで）。漢字がちがえば別の語（説明する ≠ 説得する）
@@ -526,6 +531,8 @@ function score(a: Form, alt: Form, fuzzy: boolean, typo: boolean, known = false)
 }
 /** 類義語での言い換えとの近さ。文字の並びが少し似ているだけでは認めない */
 function synScore(a: Form, alt: Form, known: boolean): number {
+  // 「BよりAのほうがいい」を、文字のない言い換え「〜より〜のほうがいい」で当たりにしない（逆かどうかがわからない）
+  if (a.marks[4] && !alt.marks[4] && /より|ほど/.test(alt.s)) return 0;
   const v = score(a, alt, true, false, known);
   if (v >= 0.98) return v;
   // 文字の並びの近さで認めるのは、4 文字以上の語でかなり近いときだけ（まさか ≠ たまさか）
