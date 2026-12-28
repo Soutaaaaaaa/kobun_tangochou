@@ -429,6 +429,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-sheet header h1 { font-size: 26px; line-height: 56px; }
 .hy-back { justify-self: start; min-height: 44px; padding-right: 16px; font-size: 15px; font-weight: 700; }
 .hy-right { justify-self: end; font-size: 15px; font-variant-numeric: tabular-nums; }
+.hy-sheet > main { isolation: isolate; }
 .hy-sheet main { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
 .hy-atk { font-size: 15px; }
 .hy-atk b { display: inline-block; font-size: 22px; font-variant-numeric: tabular-nums; }
@@ -1046,7 +1047,7 @@ html[data-motion="reduce"] :is(.hy-try-cut, .hy-try-shot, .hy-try-ougi, .hy-try-
 .hy[data-hand] .hy-lowrow .hy-ema { position: static; display: flex; gap: 8px; align-items: center; justify-content: center; width: auto; height: 48px; padding: 0 18px; border-radius: 24px; clip-path: none; font-size: 15px; }
 .hy[data-hand] .hy-lowrow .hy-gear { width: 60px; height: 48px; border-radius: 24px; background: rgb(255 255 255 / .16); }
 .hy[data-hand] :is(.hy-sheet, .hy-world) { display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
-.hy[data-hand] .hy-sheet > main { flex: 1 0 auto; isolation: isolate; }
+.hy[data-hand] .hy-sheet > main { flex: 1 0 auto; }
 .hy[data-hand] :is(.hy-sheet, .hy-world) > header { order: 9; flex: none; top: auto; bottom: 0; z-index: 3; padding: 4px 18px calc(4px + env(safe-area-inset-bottom, 0px)); background: #1b0f3d; box-shadow: 0 -1px 0 rgb(255 255 255 / .16); }
 .hy[data-hand] :is(.hy-sheet, .hy-world) > header .hy-back { min-width: 84px; min-height: 48px; padding: 0 18px; border-radius: 24px; background: rgb(255 255 255 / .16); }
 .hy[data-hand="right"] :is(.hy-sheet, .hy-world) > header .hy-back { grid-column: 3; grid-row: 1; justify-self: end; }
@@ -1076,3 +1077,7 @@ html[data-motion="reduce"] :is(.hy-try-cut, .hy-try-shot, .hy-try-ougi, .hy-try-
 .hy-paybtn { position: sticky; bottom: 0; z-index: 2; } .hy-paybtn:disabled { opacity: 1; background: #5c3a4c; color: #d9c8d4; }
 .hy-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hy-links .hy-link { padding: 0; white-space: nowrap; }
 .hy-paybtn { display: grid; place-content: center; justify-items: center; line-height: 1.3; } .hy-paybtn small { margin: 0; }
+.hy-krow { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; background: rgb(255 255 255 / .09); font-size: 13px; text-align: left; }
+.hy-krow b { font-size: 15px; } .hy-krow em, .hy-klist em { font-style: normal; font-size: 18px; font-weight: 700; color: #ffd63a; font-variant-numeric: tabular-nums; }
+.hy-klist li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid rgb(255 255 255 / .16); }
+.hy-klist b { font-size: 15px; } .hy-klist small { grid-row: 2; font-size: 13px; color: #cbbfd9; } .hy-klist em { grid-area: 1 / 2 / 3; }

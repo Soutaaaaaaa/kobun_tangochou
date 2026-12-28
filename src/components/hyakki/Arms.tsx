@@ -6,7 +6,7 @@ import { loadPart } from "@/lib/load-part";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, MAX_AW, VARIANTS, canAwake, hornsOf, otakeNow, JUTSU, TRICK, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, storePct, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type YokaiId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
@@ -20,7 +20,7 @@ import { useProgress } from "../ProgressProvider";
 import { CharmIcon } from "./Charm";
 import { Rules } from "./ChallengeMap";
 import { BarKey, Bars, Diff, Mark } from "./Gauge";
-import { FusePanel, KitPanel, KitRow, Memory } from "./Extras";
+import { FusePanel, KitPanel, KitRow, Memory, StorePanel } from "./Extras";
 import { Panel } from "./Panel";
 import { Portrait } from "./Scene";
 import { Badges, type Badge } from "./Badges";
@@ -219,7 +219,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   }, [at, arms]);
   return (
     <>
-      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-") || at === "kits" || mixing)}>
+      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-") || at === "kits" || at === "store" || mixing)}>
         <div className="hy-foes" role="group" aria-label="戦う相手">
           {kinds.map((k) => {
             const f = foeFor(s, k, today, st);
@@ -309,6 +309,11 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             <b>おまかせ</b>
             <span>戦うたびに、相手に合う装備に変える</span>
           </button>
+          <button className="hy-krow" onClick={() => pick("store")}>
+            <b>蔵の力</b>
+            <span>集めるほど、攻撃が上がる</span>
+            <em>+{kit.store}%</em>
+          </button>
         </div>
         <div ref={shelf} className="hy-tabs hy-tabs4">
           {TABS.map(([k, name]) => (
@@ -327,6 +332,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
       {treasure && <TreasureCard key={treasure} id={treasure} {...ctx} onShut={onClose} />}
       {at.startsWith("fu-") && <CharmCard id={at.slice(3)} {...ctx} onShut={onClose} />}
       {at === "kits" && <KitPanel onShut={onClose} />}
+      {at === "store" && <StorePanel onShut={onClose} />}
       {mixing && <FusePanel id={mixing} foe={foe} st={st} gearFor={mixGear} onShut={onClose} />}
       {at === "best" && (
         <Panel title="おすすめの装備" sub={`${foe.name}と戦うとき`} onShut={onClose}>
@@ -746,6 +752,7 @@ function TreasureCard({ id, now, s, foe, st, onShut }: Ctx & { id: TreasureId; o
       <p>
         <b>{trText(s, id)}</b>
       </p>
+      {id === "tokusa" && <p className="hy-src">蔵の力は、武器・宝物・護符を集めた数だけ上がる攻撃です。今は+{storePct(s)}%。</p>}
       <p className="hy-badges">
         <Foils foe={foe} id={id} />
       </p>

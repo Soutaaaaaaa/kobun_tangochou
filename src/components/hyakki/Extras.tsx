@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  FUSE, FUSE_COST, MEMORY, WEAPONS, canFuse, canName, fusable, fuse, gemsOf, guess, luckName, lvOf, memoryPct, nameCost, nameIt, nameable, namePts, saveKit, useHyakki, vrOf, wearKit, wearingKit,
+  CHARMS, FUSE, FUSE_COST, ITEM_IDS, MEMORY, WEAPONS, canFuse, canName, fusable, fuse, gemsOf, guess, luckName, loadout, lvOf, memoryPct, nameCost, nameIt, nameable, namePts, ownItem, saveKit, storePct, useHyakki, vrOf, wearKit, wearingKit,
   type Gear, type HyakkiSave, type Style, type Target, type WeaponId,
 } from "@/lib/hyakki";
 import { gistOf } from "@/lib/hyakki-gist";
@@ -11,6 +11,7 @@ import { KITS } from "@/lib/hyakki-save";
 import { buzz } from "@/lib/settings";
 import { Panel } from "./Panel";
 import { ItemIcon, rarity } from "./parts";
+import { Hero } from "./Shelf";
 
 /** 装備セットの切り替え。入っているセットは押すだけで替わる。edit＝空きに今の装備を入れる・直すボタンも出す */
 export function KitRow({ edit }: { edit?: () => void }) {
@@ -68,6 +69,42 @@ export function KitPanel({ onShut }: { onShut: () => void }) {
         })}
       </ul>
       <p className="hy-src">セットを選ぶと「おまかせ」は切れます。</p>
+    </Panel>
+  );
+}
+
+/** 蔵の力：集めた物の数だけ上がる攻撃の、しくみと内訳 */
+export function StorePanel({ onShut }: { onShut: () => void }) {
+  const { s } = useHyakki();
+  const has = (bit: 1 | 2) => ITEM_IDS.filter((id) => s.vr[id] & bit).length;
+  const [own, gold, dia, base, now] = [ITEM_IDS.filter((id) => ownItem(s, id)).length, has(1), has(2), storePct(s), loadout(s).store];
+  const rows: [string, string, number][] = [
+    ["武器・宝物", `1種類ごとに+1%　${own}/${ITEM_IDS.length}種類`, own],
+    ["金の版", `1つごとに、さらに+1%　${gold}つ`, gold],
+    ["ダイヤの版", `1つごとに、さらに+2%　${dia}つ`, dia * 2],
+    ["護符", `1枚ごとに+1%　${s.ch.length}/${CHARMS.length}枚`, s.ch.length],
+  ];
+  return (
+    <Panel title="蔵の力" sub="集めた物の数だけ、攻撃が上がる" onShut={onShut}>
+      <Hero e={{ when: "今の蔵の力", v: `+${now}%`, n: "攻撃" }} />
+      <p>装備していなくても、持っているだけで効きます。</p>
+      <ul className="hy-klist">
+        {rows.map(([name, how, n]) => (
+          <li key={name}>
+            <b>{name}</b>
+            <small>{how}</small>
+            <em>+{n}%</em>
+          </li>
+        ))}
+        {now !== base && (
+          <li>
+            <b>十種神宝</b>
+            <small>身につけているあいだ、蔵の力が上がる</small>
+            <em>{Math.round((now / base) * 10) / 10}倍</em>
+          </li>
+        )}
+      </ul>
+      <p className="hy-src">上がるのは、新しい種類か、はじめての金・ダイヤを手に入れたときです。同じ物がまた出て段が上がっても、蔵の力は変わりません。</p>
     </Panel>
   );
 }
