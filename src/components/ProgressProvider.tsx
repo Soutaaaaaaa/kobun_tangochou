@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CLOUD_SYNCED, mergeFromCloud, setCloudPusher, type CloudRow } from "@/lib/cloud-store";
 import { createClient } from "@/lib/supabase/client";
-import type { ProgressMap, StudyMode, WordProgress } from "@/lib/progress";
+import { fromNo, fromRow, type ProgressMap, type StudyMode, type WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { stepRecall, type RecallMap } from "@/lib/recall";
 import { readSnapshot, writeSnapshot } from "@/lib/snapshot";
@@ -225,7 +225,7 @@ export default function ProgressProvider({
         if (!sent.current.shown && !real.current.recall) setRecallFailed(true);
       } else {
         real.current.recall = true;
-        setRecall(new Map(Object.entries((data ?? {}) as Record<string, [number, string]>).map(([n, r]) => [Number(n), r])));
+        setRecall(new Map(Object.entries((data ?? {}) as Record<string, [number, string]>).map(([n, r]) => [fromNo(Number(n)), r])));
       }
     });
     return () => {
@@ -262,7 +262,7 @@ export default function ProgressProvider({
           return;
         }
         const rows = (data ?? []) as WordProgress[];
-        all.push(...rows);
+        all.push(...rows.map(fromRow));
         if (rows.length < PAGE) break;
       }
       real.current.progress = true;

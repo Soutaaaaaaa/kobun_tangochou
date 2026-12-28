@@ -12,6 +12,25 @@ export type WordProgress = {
   last_wrong_at: string | null;
 };
 
+/**
+ * 体系漢文 句法編の「3.1」のような語は、番号が小数（40003.1）。表の word_no は整数だけなので、
+ * 空いている 40101〜40900 の整数に置きかえて送り（1つの句型に .1〜.8 まで）、読んだら元に戻す。ほかの語はそのまま。
+ * 記録のキーになるので、この計算は変えない
+ */
+export function toNo(n: number): number {
+  if (Number.isInteger(n)) return n;
+  const head = Math.floor(n) - 40000;
+  return 40100 + (head - 1) * 8 + Math.round((n - Math.floor(n)) * 10);
+}
+export function fromNo(no: number): number {
+  if (no <= 40100 || no > 40900) return no;
+  const k = no - 40101;
+  // words.ts と同じ足し方にして、同じ小数にする
+  return 40000 + Number(`${Math.floor(k / 8) + 1}.${(k % 8) + 1}`);
+}
+/** 表から読んだ行の番号を、語の番号に戻す */
+export const fromRow = <T extends { word_no: number }>(r: T): T => ({ ...r, word_no: fromNo(r.word_no) });
+
 export type ProgressMap = Map<number, WordProgress>;
 export type StudyMode = "card" | "quiz" | "review";
 

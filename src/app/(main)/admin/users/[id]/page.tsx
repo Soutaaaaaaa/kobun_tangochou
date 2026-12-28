@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { InlineMeans } from "@/components/Mean";
 import { createClient } from "@/lib/supabase/client";
-import { ago, fmtDateTime, isKnown, type WordProgress } from "@/lib/progress";
+import { ago, fmtDateTime, fromRow, isKnown, type WordProgress } from "@/lib/progress";
 import { ALL_WORDS, BYNUM, CATS, KANBUN, catWords } from "@/lib/words";
 
 type Log = { id: number; word_no: number; correct: boolean; mode: string; created_at: string };
@@ -57,8 +57,8 @@ export default function AdminUserPage() {
       if (err) return setError(`読み込めませんでした（${err.message}）`);
       if (!p.data) return setError("このアカウントは見つかりません。");
       setProfile(p.data as Profile);
-      setRows((w.data as WordProgress[]) ?? []);
-      setLogs((l.data as Log[]) ?? []);
+      setRows(((w.data as WordProgress[]) ?? []).map(fromRow));
+      setLogs(((l.data as Log[]) ?? []).map(fromRow));
     });
   }, [id]);
 

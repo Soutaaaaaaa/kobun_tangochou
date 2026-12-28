@@ -6,7 +6,7 @@ import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import WordList from "@/components/WordList";
 import { createClient } from "@/lib/supabase/client";
-import { fmtDateTime } from "@/lib/progress";
+import { fmtDateTime, fromRow } from "@/lib/progress";
 import { studyHref } from "@/lib/study-url";
 import { BOOKS } from "@/lib/books";
 import { useSettings } from "@/lib/settings";
@@ -52,7 +52,7 @@ export default function WeakPage() {
         if (error) return;
         // 選んでいる単語帳の単語だけにする
         const inBook = new Set(BOOK_WORDS[book].map((w) => w.n));
-        setLogs(((data as Log[]) ?? []).filter((l) => inBook.has(l.word_no)).slice(0, 30));
+        setLogs(((data as Log[]) ?? []).map(fromRow).filter((l) => inBook.has(l.word_no)).slice(0, 30));
       });
   }, [userId, book]);
 

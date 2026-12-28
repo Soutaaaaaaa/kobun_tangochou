@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { StudyMode, WordProgress } from "./progress";
+import { fromRow, toNo, type StudyMode, type WordProgress } from "./progress";
 
 /**
  * アカウントへ送る学習記録の「送り待ち」。答えたらまずこの端末に残し、届いたら消す。
@@ -63,10 +63,10 @@ export function makeOutbox(supabase: SupabaseClient, userId: string) {
   };
 
   const call = (job: Job, signal: AbortSignal) => {
-    if (job.do === "weak") return supabase.rpc("set_weak", { p_word_no: job.n, p_weak: job.on }).abortSignal(signal);
-    if (job.do === "known") return supabase.rpc("set_known", { p_word_no: job.n, p_known: job.on }).abortSignal(signal);
+    if (job.do === "weak") return supabase.rpc("set_weak", { p_word_no: toNo(job.n), p_weak: job.on }).abortSignal(signal);
+    if (job.do === "known") return supabase.rpc("set_known", { p_word_no: toNo(job.n), p_known: job.on }).abortSignal(signal);
     return supabase
-      .rpc("kg_answer", { p_id: job.id, p_word_no: job.n, p_correct: job.ok, p_mode: job.mode, p_ago_ms: Math.max(0, Date.now() - job.at) })
+      .rpc("kg_answer", { p_id: job.id, p_word_no: toNo(job.n), p_correct: job.ok, p_mode: job.mode, p_ago_ms: Math.max(0, Date.now() - job.at) })
       .abortSignal(signal);
   };
 
@@ -99,7 +99,7 @@ export function makeOutbox(supabase: SupabaseClient, userId: string) {
       let { data, error, status } = await call(job, stop.signal);
       // 0034 の SQL がまだ実行されていないあいだは、今までの関数で送る（kg_answer がないと断られた＝まだ数えられていない）
       if (error?.code === "PGRST202" && job.do === "answer")
-        ({ data, error, status } = await supabase.rpc("record_answer", { p_word_no: job.n, p_correct: job.ok, p_mode: job.mode }).abortSignal(stop.signal));
+        ({ data, error, status } = await supabase.rpc("record_answer", { p_word_no: toNo(job.n), p_correct: job.ok, p_mode: job.mode }).abortSignal(stop.signal));
       // 400番台は、送り直しても同じ（ログインの期限切れ・混雑は別）。それ以外は通信やサーバーの一時的な失敗
       const refused = !!error && status >= 400 && status < 500 && ![401, 408, 429].includes(status);
       if (error && !refused) return;
@@ -107,7 +107,7 @@ export function makeOutbox(supabase: SupabaseClient, userId: string) {
       jobs = jobs.filter((x) => x.id !== job.id);
       write((list) => list.filter((x) => x.id !== job.id));
       if (error) on.refused(`${error.code ?? ""} ${error.message}`);
-      else if (data) on.saved(data as WordProgress, !jobs.some((x) => x.n === job.n));
+      else if (data) on.saved(fromRow(data as WordProgress), !jobs.some((x) => x.n === job.n));
     } catch {
       // 送れなかった（下で送り直す）
     } finally {
