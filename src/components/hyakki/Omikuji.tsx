@@ -200,7 +200,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                     </button>
                   )}
                   {s.auto ? (
-                    <p className="hy-slip-note">合う相手のときに、おまかせで装備します</p>
+                    <p className="hy-slip-note">「おまかせ」中は、相手に合うときに自動で装備されます</p>
                   ) : (
                     !using && (
                       <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>

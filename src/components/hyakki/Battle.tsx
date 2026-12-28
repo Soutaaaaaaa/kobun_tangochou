@@ -973,7 +973,7 @@ function Result({
           </p>
           {prizes.length > 1 && <p>ほかに {prizes.slice(0, -1).map((x) => x.name).join("・")}</p>}
           {auto ? (
-            <p>合う相手のときに、おまかせで装備します</p>
+            <p>「おまかせ」中は、相手に合うときに自動で装備されます</p>
           ) : (
             <button onClick={() => equip(p.id)} disabled={equipped === p.id}>
               {equipped === p.id ? "装備中" : "装備する"}
@@ -1036,12 +1036,14 @@ function Result({
         {missed.length > 0 && <MissWords words={missed} back={new Set(g.phase === 2 ? g.got.map((x) => x.n) : [])} />}
         {r.i > rank0 && <p className="hy-promo hy-rankup">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
-        <button className="hy-big" onClick={dare ? (dare.back ? onClose : onAgain) : kind === "ghost" || kind === "asa" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
-          {dare ? dare.go : kind === "ghost" ? "挑戦にもどる" : kind === "asa" ? "朝の5語は終わり" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
-        </button>
+        <div className="hy-ends">
         <button className="hy-link" onClick={onClose}>
           おわる
         </button>
+        <button className="hy-big" onClick={dare ? (dare.back ? onClose : onAgain) : kind === "ghost" || kind === "asa" || (kind === "recall" && more === 0) || (kind === "tower" && tower >= TOWER_TOP) ? onClose : onAgain}>
+          {dare ? dare.go : kind === "ghost" ? "挑戦にもどる" : kind === "asa" ? "朝の5語は終わり" : kind === "recall" ? (more > 0 ? `忘れかけの残り${more}語と戦う` : "今日の忘れかけは終わり") : kind === "tower" ? (tower >= TOWER_TOP ? "百物語を語り終えた" : `第${g.foe.floor ?? TOWER_TOP}話に挑む`) : boss || g.foe.raid ? "もう一度挑む" : win ? "次の戦いへ" : "もう一度追う"}
+        </button>
+        </div>
       </div>
     </div>
   );

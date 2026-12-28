@@ -613,12 +613,14 @@ function End({ g, n, max, rank0, onAgain, onClose }: { g: G; n: number; max: num
         )}
         {r.i > rank0 && <p className="hy-promo hy-rankup">{r.name}に昇進した</p>}
         <RankBar progress={progress} />
-        <button className="hy-big" onClick={onAgain}>
-          もう一度挑む
-        </button>
+        <div className="hy-ends">
         <button className="hy-link" onClick={onClose}>
           おわる
         </button>
+        <button className="hy-big" onClick={onAgain}>
+          もう一度挑む
+        </button>
+        </div>
       </div>
     </div>
   );

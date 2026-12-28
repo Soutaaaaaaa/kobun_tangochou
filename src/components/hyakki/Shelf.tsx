@@ -37,12 +37,14 @@ export function Gain({ now, then }: { now: number; then: number }) {
   const p = Math.round((then / Math.max(1, now) - 1) * 100);
   return <i className={`hy-gain ${p > 0 ? "hy-gain-up" : p < 0 ? "hy-gain-down" : ""}`}>{p >= 100 ? `▲ ${(p / 100 + 1).toFixed(1)}倍` : p > 0 ? `▲ ${p}%` : p < 0 ? `▼ ${-p}%` : "同じ"}</i>;
 }
+/** 「、」のあとと「（」の前で行をかえる（言葉のとちゅうで切れないように） */
+const phrases = (x: string) => x.replace(/、/g, "、\n").replace(/（/g, "\n（").split("\n").map((t, i) => <i key={i}>{t}</i>);
 /** いちばん大事な効果を、大きく見せる */
 export const Hero = ({ e }: { e: Gist }) => (
   <p className="hy-hero">
-    <span>{e.when}</span>
+    <span>{phrases(e.when)}</span>
     <b>{e.v}</b>
-    <span>{e.n}</span>
+    <span>{phrases(e.n)}</span>
   </p>
 );
 /** 段の数だけ灯がともる */
