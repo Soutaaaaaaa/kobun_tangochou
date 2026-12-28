@@ -23,10 +23,10 @@ const html = (s: string) => ({ __html: s });
 const body = html(BODY);
 const arm = html(ARM);
 
-export const Onmyoji = memo(function Onmyoji({ s, eq, act, k, glow, aura }: { s: HyakkiSave; eq: WeaponId; act: Act; k: number; /** 連の勢い（0〜1） */ glow: number; /** 奥義を出しているときの光の色 */ aura: string }) {
+export const Onmyoji = memo(function Onmyoji({ s, eq, act, k, glow, aura, heat = 0 }: { s: HyakkiSave; eq: WeaponId; act: Act; k: number; /** 連の勢い（0〜1） */ glow: number; /** 奥義を出しているときの光の色 */ aura: string; /** 5連・10連・15連の段。大きいほど光が広がる */ heat?: number }) {
   return (
     <div className="hy-me" aria-hidden="true">
-      <i className="hy-me-glow" style={{ opacity: aura ? 1 : glow * 0.8, "--c": aura || "#ffce3a" } as React.CSSProperties} />
+      <i className="hy-me-glow" style={{ opacity: aura ? 1 : glow * 0.8, scale: 1 + heat * 0.22, "--c": aura || "#ffce3a" } as React.CSSProperties} />
       {/* 動きをやり直すために、奇数回と偶数回で同じ動きの別名を使う（Scene.tsx と同じ） */}
       <div className={`hy-me-in ${act ? `hy-${act}${k % 2}` : ""}`}>
         <svg viewBox="0 0 160 220" dangerouslySetInnerHTML={body} />

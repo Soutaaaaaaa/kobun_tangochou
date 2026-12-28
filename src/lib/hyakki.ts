@@ -677,7 +677,7 @@ export function edgeNotes(k: Hold & Pick<Kit, "duo" | "met" | "stab">, c: EdgeAt
 export function strike(w: Weapon, atk: number, { combo, idx, back, sure, edge, mul }: { combo: number; idx: number; back: boolean; sure: boolean; edge: Edge; mul: (big: boolean) => number }) {
   const crit = sure || edge.sure || edge.floor > 1 || combo % w.every === 0 || (!back && idx < w.first);
   const m = Math.max(crit ? w.crit + edge.crit : 1, back ? w.back : 1, edge.floor);
-  return { dmg: Math.round(atk * m * edge.mul * (m > 1 ? 1 : edge.plain) * mul(m > 1)), big: m > 1, crit };
+  return { dmg: Math.round(atk * m * edge.mul * (m > 1 ? 1 : edge.plain) * mul(m > 1)), big: m > 1, crit, m };
 }
 /** 霊玉：覚えた・取り返した1語、妖怪を倒したとき、その日の最初の戦い */
 export const GEM = { word: 2, kill: 30, boss: 80, day: 20 };

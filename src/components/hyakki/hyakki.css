@@ -3,7 +3,7 @@ html[data-game="1"], html[data-game="1"] body { background: #1b0f3d; overflow: h
 html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"] { display: none; }
 .hy {
   --muted: #6d6379; --red: #e0263f; --night: #160a26;
-  position: fixed; inset: 0; z-index: 10; overflow: hidden; color: #fff; background: #1b0f3d; color-scheme: dark;
+  position: fixed; inset: 0; z-index: 10; overflow: hidden; overflow: clip; /* 絵がはみ出した分だけ、画面が横にずれることがあった */ color: #fff; background: #1b0f3d; color-scheme: dark;
   font-weight: 500; line-height: 1.55; -webkit-user-select: none; user-select: none; container-type: size;
 }
 .hy button, .hy a { touch-action: manipulation; }
@@ -905,7 +905,6 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 /* 果たした依頼は絵馬の色の札に、判子を押す */
 .hy-hanko { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 4px 6px 4px 12px; border-radius: 7px; background: linear-gradient(#f0c07a, #cf8f45); color: #3a1a10; font-weight: 700; }
 .hy-hanko b { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 2.500px #c81633; color: #c81633; font-size: 21px; line-height: 1; rotate: -12deg; animation: hy-stamp .3s 1.5s backwards; }
-.hy-yetwords { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; } .hy-yetwords b { padding: 0 9px; border-radius: 7px; background: rgb(255 255 255 / .13); font-size: 15px; }
 .hy-rankup { animation: hy-pop .5s 1.6s backwards; }
 @media (max-height: 700px) { .hy-result .hy-foot > .hy-big { box-shadow: 0 4px 0 #8a1024, 0 6px 0 14px #12071f; } .hy-stamp { font-size: 46px; } .hy-sealed { gap: 6px; } .hy-sealed li, .hy-sealed.hy-many li { width: 52px; } .hy-sealed.hy-lone li { width: 92px; } .hy-sealed li > span { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { .hy-sealed li, .hy-fly, .hy-hanko b, .hy-stamp { animation: none; } }
@@ -971,3 +970,38 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 /* 覚醒のボタン */
 .od-awaken { display: grid; justify-items: center; gap: 2px; padding: 8px 14px; } .od-awaken > span { display: flex; gap: 14px; } .od-awaken small { display: inline-flex; align-items: center; gap: 3px; margin: 0; } .od-awaken svg { width: 16px; height: 16px; } .od-awaken .od-short { color: #ff9aa8; }
 @media (max-height: 640px) { .od-last > span { width: 128px; height: 116px; } .od-call { padding: 10px; } .od-call h2 { font-size: 36px; } .od-ask .od-word { font-size: 24px; } }
+
+/* ダメージの理由（大きくなった・小さくなった順に3つまで） */
+.hy-why { position: absolute; left: 0; right: 0; top: calc(31% + 52px); z-index: 9; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; pointer-events: none; animation: hy-why 1.5s forwards; }
+.hy-why.hy-why-big { top: calc(31% + 82px); }
+.hy-why i { padding: 2px 9px; border-radius: 12px; background: rgba(20, 8, 36, .86); color: #fff; font-size: 13px; font-style: normal; font-weight: 700; line-height: 1.5; }
+.hy-why b { margin-left: 4px; color: #ffd63a; font-size: 15px; } .hy-why .hy-weak b { color: #8fd0ff; }
+@keyframes hy-why { 0%, 12% { opacity: 0; transform: translateY(8px); } 24%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
+/* あと一撃で倒せる */
+.hy-hp::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff3b0; opacity: 0; }
+.hy-hp.hy-fatal { box-shadow: 0 0 0 2px #ffd63a, 0 0 16px 3px rgb(255 206 58 / .9); }
+.hy-hp.hy-fatal::after { animation: hy-fatal .8s ease-in-out infinite alternate; }
+@keyframes hy-fatal { to { opacity: .75; } }
+.hy-fatal-t { margin-left: 8px; padding: 1px 8px; border-radius: 9px; background: #ffd63a; color: #3a1200; font-size: 13px; text-shadow: none; }
+/* 5連・10連・15連の勢い */
+.hy-heat { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse 90% 60% at 50% 104%, rgb(255 140 40 / .75), transparent); }
+.hy-heat-1 { opacity: .5; }
+.hy-heat-2 { opacity: .85; background: radial-gradient(ellipse 105% 72% at 50% 104%, rgb(255 96 40 / .85), transparent), radial-gradient(ellipse 60% 30% at 50% 0, rgb(255 190 70 / .5), transparent); }
+.hy-heat-3 { opacity: 1; background: radial-gradient(ellipse 120% 82% at 50% 104%, rgb(255 206 58 / .8), rgb(255 80 60 / .4) 55%, transparent), radial-gradient(ellipse 90% 40% at 50% 0, rgb(255 230 140 / .65), transparent); }
+.hy-combo-1 { color: #ffe08a; } .hy-combo-2 { color: #ffb347; scale: 1.12; transform-origin: 100% 0; } .hy-combo-3 { color: #ff7a4d; scale: 1.22; transform-origin: 100% 0; }
+/* 何回もまちがえた語を、ゆっくり見せる札 */
+.hy-pause { position: absolute; inset: 0; z-index: 6; display: grid; align-content: start; gap: 12px; padding: 16px 18px; overflow: hidden auto; border-radius: 14px; background: #fffafa; color: #24142f; font-size: 16px; line-height: 1.6; }
+.hy-pause.hy-pause-go { bottom: 0; }
+.hy-pause-top { color: #8a4a00; font-size: 14px; font-weight: 700; }
+.hy-pause h2 { font-size: 34px; line-height: 1.2; } .hy-pause h2 small { margin-left: 12px; font-size: 17px; }
+.hy-pause ol { display: grid; gap: 8px; } .hy-pause li { display: flex; gap: 8px; } .hy-pause li b { font-size: 19px; line-height: 1.45; }
+.hy-pause-tip { padding: 10px 14px; border-radius: 10px; background: #fff0d2; } .hy-pause-tip small { font-weight: 700; color: #8a4a00; }
+.hy-pause-ex > p:first-child { font-size: 18px; } .hy-pause-ex > p + p { color: #5b4a68; font-size: 15px; }
+.hy-pause .hy-big { position: sticky; bottom: 0; min-height: 56px; }
+/* 戦いのあとの、まちがえた語と意味 */
+.hy-missed { padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / .09); }
+.hy-missed h2 { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: #ffd9a0; }
+.hy-missed ul { display: grid; gap: 9px; } .hy-missed li { display: grid; grid-template-columns: 6.2em 1fr; gap: 2px 10px; align-items: baseline; font-size: 15px; line-height: 1.5; }
+.hy-missed li > b { font-size: 18px; } .hy-missed li > span > span { margin-right: 8px; } .hy-missed li > small { grid-column: 2; color: #9be3a5; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .hy-why, .hy-hp.hy-fatal::after { animation: none; } .hy-hp.hy-fatal::after { opacity: .4; } }
+html[data-motion="reduce"] :is(.hy-why, .hy-hp.hy-fatal::after) { animation: none; }
