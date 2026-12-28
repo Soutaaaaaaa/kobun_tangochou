@@ -192,8 +192,8 @@ export const memoryPct = (s: HyakkiSave, id: WeaponId) => MEMORY.reduce((a, [n, 
 
 /* ---------- 合成：別の武器の効果を、弱めて1本目に移す（2本目の武器とは別に効く） ---------- */
 export const FUSE_COST = 600;
-/** 移した効果の強さ。2倍の効果なら、1+(2-1)×0.12＝1.12倍。0.2だと、いちばん強い装備が平均17%も強くなった（12-29） */
-export const FUSE = 0.12;
+/** 移した効果の強さ。2倍の効果なら、1+(2-1)×0.2＝1.2倍。いちばん強い装備で平均+19%（0.12で+12%、0.25で+24%）。「もう少し強く」と言われて0.12から上げた（12-29） */
+export const FUSE = 0.2;
 /** 移せる武器＝効果が倍率だけの武器で、もう片方と別の、持っている物 */
 export const fusable = (s: HyakkiSave, id: WeaponId) => FLY.filter((x) => x !== id && s.lv[x] > 0);
 export const canFuse = (s: HyakkiSave, id: WeaponId, x: WeaponId) => s.lv[id] > 0 && fusable(s, id).includes(x) && s.fz[id]?.id !== x && gemsOf(s) >= FUSE_COST;
