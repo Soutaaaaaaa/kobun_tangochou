@@ -22,6 +22,7 @@ import Omikuji from "./Omikuji";
 import Otake from "./Otake";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { Gems, ItemIcon, ModeSwitch, OnceSwitch, RankBar, Sheet, VBadge } from "./parts";
+import { placeOf } from "./places";
 import { Portrait, Scene, Token, type Pose } from "./Scene";
 import Zukan from "./Zukan";
 
@@ -153,7 +154,7 @@ function Home({ open }: { open: (v: string) => void }) {
   const done = quests.reduce((n, q) => n + questCount(s, today, q).step, 0);
   return (
     <>
-      <Scene yokai={y.id} pose={poke.pose} poseKey={poke.k} />
+      <Scene place={placeOf(y.id, s.stage, s.stage)} yokai={y.id} pose={poke.pose} poseKey={poke.k} />
       <div className="hy-ui">
         <div className="hy-row hy-hud">
           <div>

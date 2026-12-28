@@ -3,8 +3,9 @@
 import { memo, useEffect, useState } from "react";
 import type { FoeId } from "@/lib/hyakki-data";
 import "./hyakki.css";
-import { CITY, CLOUDS_BACK, CLOUDS_FRONT, DEFS, SKY, SKY_RED } from "./art";
+import { CLOUDS_BACK, CLOUDS_FRONT, DEFS, SKY, SKY_RED } from "./art";
 import { FOE_ART, FOE_LAYERS, HUE } from "./foes";
+import { PLACES, type Place } from "./places";
 
 export type Pose = "" | "hit" | "eat" | "gone" | "come";
 
@@ -13,9 +14,8 @@ export const sceneScale = (w: number, h: number) => Math.min(w / 390, h / 800);
 export const BOSS_Y = 200;
 
 const html = (s: string) => ({ __html: s });
-const back = html(DEFS + SKY);
 const red = html(SKY_RED);
-const front = html(CITY);
+const LANDS = Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, { sky: html(p.sky), land: html(p.land) }])) as Record<Place, Record<"sky" | "land", { __html: string }>>;
 const cloudsBack = html(CLOUDS_BACK);
 const cloudsFront = html(CLOUDS_FRONT);
 const still = html(DEFS + SKY + CLOUDS_BACK);
@@ -33,11 +33,11 @@ const Boss = memo(function Boss({ yokai }: { yokai: FoeId }) {
 });
 
 /**
- * 都の夕暮れと妖怪。poseKey が変わるたびに pose の動きをする。
+ * 夕暮れの都・山・海と、妖怪。poseKey が変わるたびに pose の動きをする。
  * SVG の中の一部だけを動かすと、iPhone では毎コマ画面全体を描き直して重くなる。
  * そこで動く物（雲・妖怪の部分）は1つずつ別の SVG にして、SVG そのものを動かす（描くのは最初の1回だけ）
  */
-export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage = false, gold = false }: { yokai: FoeId; pose?: Pose; poseKey?: number; rage?: boolean; gold?: boolean }) {
+export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage = false, gold = false, place = "miyako" }: { yokai: FoeId; place?: Place; pose?: Pose; poseKey?: number; rage?: boolean; gold?: boolean }) {
   // 当たった瞬間だけ、目をつぶる
   const [wince, setWince] = useState(false);
   useEffect(() => {
@@ -48,7 +48,7 @@ export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage =
   }, [pose, poseKey]);
   return (
     <div className={`hy-scene ${rage ? "hy-rage" : ""} ${gold ? "hy-kin" : ""} ${wince ? "hy-wince" : ""}`} aria-hidden="true">
-      <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={back} />
+      <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={LANDS[place].sky} />
       <svg className="hy-ground hy-red" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={red} />
       <i className="hy-tint" style={{ "--c": HUE[yokai][3] } as React.CSSProperties} />
       <svg className="hy-cloud" viewBox="0 70 390 260" style={{ "--y": 70 } as React.CSSProperties} dangerouslySetInnerHTML={cloudsBack} />
@@ -56,7 +56,7 @@ export const Scene = memo(function Scene({ yokai, pose = "", poseKey = 0, rage =
       <div className={`hy-boss ${pose ? `hy-${pose}${pose === "gone" ? "" : poseKey % 2}` : ""}`}>
         <Boss yokai={yokai} />
       </div>
-      <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={front} />
+      <svg className="hy-ground" viewBox="0 0 390 800" preserveAspectRatio="xMidYMin meet" dangerouslySetInnerHTML={LANDS[place].land} />
       <svg className="hy-cloud" viewBox="0 440 390 260" style={{ "--y": 440 } as React.CSSProperties} dangerouslySetInnerHTML={cloudsFront} />
     </div>
   );

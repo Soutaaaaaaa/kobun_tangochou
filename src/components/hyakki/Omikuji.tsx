@@ -13,6 +13,7 @@ import { makeFx, type Fx } from "./fx";
 import { gistOf } from "@/lib/hyakki-gist";
 import { Panel } from "./Panel";
 import { Hero } from "./Shelf";
+import Trial from "./Trial";
 import { calm, Gems, ItemIcon, rarity, VBadge } from "./parts";
 
 const cedar = (x: number, y: number, k: number) => `<path d="M${x} ${y - 200 * k}L${x + 34 * k} ${y - 120 * k}H${x + 18 * k}L${x + 48 * k} ${y - 50 * k}H${x + 10 * k}V${y}H${x - 10 * k}V${y - 50 * k}H${x - 48 * k}L${x - 18 * k} ${y - 120 * k}H${x - 34 * k}Z"/>`;
@@ -106,6 +107,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
     );
   };
   const t = res && itemOf(res.id);
+  const trying = at === "try" && !!res && isWeapon(res.id);
   const left = Math.max(1, PITY - (s.draws - s.big));
   const leftTop = Math.max(1, PITY_TOP - (s.draws - s.top));
   const leftLim = Math.max(1, LIMIT_PITY - (s.sd - s.sl));
@@ -124,7 +126,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
   return (
     <>
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
-      <div className="hy-world hy-yashiro" inert={!!at}>
+      <div className="hy-world hy-yashiro" inert={!!at && (at !== "try" || trying)}>
         <svg className="hy-yashiro-bg" viewBox="0 0 390 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: YASHIRO }} />
         <header>
           <button onClick={onClose} className="hy-back">
@@ -190,16 +192,23 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   </p>
                 </div>
                 <Hero e={gistOf(s, res.id)} />
-                <p>{isWeapon(res.id) ? traitsOf(res.id).slice(0, 2).join("。") : trText(s, res.id)}</p>
-                {s.auto ? (
-                  <p className="hy-slip-note">合う相手のときに、おまかせで装備します</p>
-                ) : (
-                  !using && (
-                    <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
-                      {isWeapon(res.id) ? "装備する" : "身につける"}
+                <div className="hy-slip-btns">
+                  {isWeapon(res.id) && (
+                    <button className="hy-line" onClick={() => open("omikuji&at=try")}>
+                      試し斬り
                     </button>
-                  )
-                )}
+                  )}
+                  {s.auto ? (
+                    <p className="hy-slip-note">合う相手のときに、おまかせで装備します</p>
+                  ) : (
+                    !using && (
+                      <button className="hy-line" onClick={() => (isWeapon(res.id) ? equip(res.id) : wear(res.id))}>
+                        {isWeapon(res.id) ? "装備する" : "身につける"}
+                      </button>
+                    )
+                  )}
+                </div>
+                <p>{isWeapon(res.id) ? traitsOf(res.id).slice(0, 2).join("。") : trText(s, res.id)}</p>
               </div>
               )}
             </div>
@@ -248,6 +257,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           </button>
         </div>
       </div>
+      {trying && isWeapon(res.id) && <Trial s={s} id={res.id} onClose={onClose} />}
       {at === "lim" && (
         <Panel title={WEAPONS[tale.lim].name} sub={`${WEAPONS[tale.lim].yomi}　「${tale.name}」の限定`} rare={5} art={<div className="hy-fitting"><ItemIcon id={tale.lim} v={vrOf(s, tale.lim)} /></div>} onShut={onClose}>
           <Hero e={gistOf(s, tale.lim)} />

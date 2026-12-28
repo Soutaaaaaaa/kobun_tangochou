@@ -26,6 +26,8 @@ import { useWarmAuto } from "./Arms";
 import TypePanel from "./TypePanel";
 import { ItemIcon, Keep, RankBar, calm, rarity } from "./parts";
 import { Badges, edgeBadge, type Badge } from "./Badges";
+import { OUGI_FX } from "./ougi-fx";
+import { placeOf } from "./places";
 import { Breather, MissWords, needsRest } from "./Breather";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { useFuse } from "./useFuse";
@@ -460,7 +462,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     if (c.ki < KI || c.art || c.busy || c.flipped || c.ended || c.i < 0 || c.foe.rule === "noart" || c.foe.unit) return;
     buzz([30, 40, 90]);
     const p = place();
-    fx.current?.burst(p.x, p.y + 120, 40, [weapon.color, "#fff", "#ffe08a"], 9);
+    fx.current?.ougi(OUGI_FX[start.gear.eq], p.x, p.y, Math.max(0.6, p.k), weapon.color);
     let done: string[] = [];
     let gain = 0;
     updateHyakki((x) => {
@@ -794,7 +796,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
 
   return (
     <div ref={root} className={`hy-fight ${peril ? `od-${peril}` : ""}`}>
-      <Scene yokai={y.id} gold={!!y.then && !g.ended} pose={g.pose} poseKey={g.poseKey} rage={!g.ended && (g.phase === 2 || (y.armor && g.hp <= y.max / 2))} />
+      <Scene place={placeOf((y.then ?? y).id, (y.then ?? y).stage, s.stage)} yokai={y.id} gold={!!y.then && !g.ended} pose={g.pose} poseKey={g.poseKey} rage={!g.ended && (g.phase === 2 || (y.armor && g.hp <= y.max / 2))} />
       {!g.ended && <i className={`hy-heat hy-heat-${heat}`} aria-hidden="true" />}
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
       {me.act === "hurt" && !g.ended && <i key={me.k} className="hy-ouch" aria-hidden="true" />}

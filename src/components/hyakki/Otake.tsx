@@ -386,7 +386,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
   const over = g.step === "res";
   return (
     <div ref={root} className="hy-fight od-fight">
-      <Scene yokai="otake" pose={g.pose} poseKey={g.k} rage={g.step !== "end" && angry} />
+      <Scene place="yama" yokai="otake" pose={g.pose} poseKey={g.k} rage={g.step !== "end" && angry} />
       <canvas ref={canvas} className="hy-fx" aria-hidden="true" />
       {me.act === "hurt" && g.step !== "end" && <i key={me.k} className="hy-ouch" aria-hidden="true" />}
       {g.step === "end" ? (
