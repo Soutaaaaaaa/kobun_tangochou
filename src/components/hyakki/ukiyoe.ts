@@ -1,4 +1,4 @@
-/** 武器の絵（木版画ふう）の部品。座標は -6〜126。色は必ず "#…" の形で直に書く（金・ダイヤの版は、色の文字を置きかえて作るため） */
+/** 武器の絵（木版画ふう）の部品。座標は -6〜126。色は必ず "#…" の形で直に書く（金・ダイヤ・虹の版は、色の文字を置きかえて作るため） */
 export const C={ai:"#24466b",ai2:"#3f6b8c",ai3:"#7fa3b3",yoru:"#16243d",kami:"#ecdfc2",shu:"#bf4530",shu2:"#8c2c25",oudo:"#cf9f4c",sumi:"#1d1b24",kusa:"#6b7f4f",kusa2:"#3b4f3d",hai:"#8f9a9e",dai:"#d98a55"};
 export type V=[number,number];
 export const f=(n:number)=>String(Math.round(n*10)/10);export const P=(p:V)=>f(p[0])+" "+f(p[1]);

@@ -101,15 +101,15 @@ const AURA2 = `${Array.from({ length: 16 }, (_, k) => `<path transform="rotate($
 /** 絵の枠（-6〜126）の中の位置を、％に直す */
 const pc = (x: number) => `${(x / 132) * 100}%`;
 const FULL = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
-/** 武器・宝物の絵。ふだんは背景つきの1枚絵で、まだ持っていない物は色をぬいて暗くする。v＝1は金、2はダイヤの版（その物の所だけを塗りかえる） */
+/** 武器・宝物の絵。ふだんは背景つきの1枚絵で、まだ持っていない物は色をぬいて暗くする。v＝1は金、2はダイヤ、3は虹の版（その物の所だけを塗りかえる） */
 export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up = 0, bare }: { id: ItemId; v?: Variant; dark?: boolean; /** 覚醒の段階 */ up?: number; /** その物だけを、背景なしで出す（手に持つとき・戦いの印） */ bare?: boolean }) {
-  const star = v > 0 && !dark ? STAR[v as 1 | 2] : null;
+  const star = v > 0 && !dark ? STAR[v as 1 | 2 | 3] : null;
   // 回る光とまたたく星は、1つずつ別の SVG にして、その SVG ごと動かす（1枚の SVG の中で動かすと、毎コマ絵が描き直しになって重い）
   return (
     <span className="hy-icon hy-live" aria-hidden="true">
       {up > 0 && <svg className="hy-aura" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: up > 1 ? AURA2 : AURA }} />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={bare ? "hy-tile hy-bare" : `hy-tile ${up ? "hy-up" : ""}`} src={itemTile(id, dark ? 3 : v, bare)} alt="" draggable={false} />
+      <img className={bare ? "hy-tile hy-bare" : `hy-tile ${up ? "hy-up" : ""}`} src={itemTile(id, dark ? 4 : v, bare)} alt="" draggable={false} />
       {star && (
         <svg className="hy-twinkle" viewBox="-1 -1 2 2" style={{ position: "absolute", left: pc(star[0] - star[2] + 6), top: pc(star[1] - star[2] + 6), width: pc(2 * star[2]), height: pc(2 * star[2]) }}>
           <path d="M0-1Q0 0 1 0Q0 0 0 1Q0 0-1 0Q0 0 0-1Z" fill="#fff" />

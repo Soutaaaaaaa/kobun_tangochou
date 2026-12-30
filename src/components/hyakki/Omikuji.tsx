@@ -61,9 +61,9 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
   const cheer = (d: Drawn) => {
     const c = canvas.current;
     if (!c) return;
-    const n = d.lim ? 14 : Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9][d.v]);
+    const n = d.lim ? 14 : Math.max({ 超大吉: 9, 大吉: 5, 吉: 1, 小吉: 1 }[d.luck], [0, 5, 9, 14][d.v]);
     if (n > 1) buzz([40, 60, 160]);
-    const cols = d.v ? [VARIANTS[d.v].color, "#fff"] : d.lim ? [WEAPONS[tale.lim].color, "#fff", "#ffd34d", "#ff5d8f"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
+    const cols = d.v === 3 ? ["#ff8fa3", "#ffd34d", "#8ff0a8", "#7fd8ff", "#c3a2ff", "#fff"] : d.v ? [VARIANTS[d.v].color, "#fff"] : d.lim ? [WEAPONS[tale.lim].color, "#fff", "#ffd34d", "#ff5d8f"] : { 超大吉: ["#ffd34d", "#fff", "#ff5d8f", "#6fe8ff"], 大吉: ["#ffd34d", "#fff", "#e0263f"], 吉: ["#ff8455", "#fff", "#ffd9a0"], 小吉: ["#cbbfd9", "#fff"] }[d.luck];
     for (let i = 0; i < n; i++) setTimeout(() => fx.current?.burst(c.clientWidth / 2, c.clientHeight * 0.32, n > 1 ? 60 : 26, cols, n > 1 ? 9 : 5), i * 200);
   };
   /** めくっている途中で押したら、残りをすぐに全部めくる */
@@ -190,7 +190,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   <p className="hy-slip-new">
                     {isWeapon(res.id) ? `武器　攻撃${weaponAtk(s, res.id)}` : "宝物"}
                     <VBadge v={res.v} />
-                    <b>{res.wish && "天井で選んだ物・"}{res.refund ? `最高の段なので霊玉${REFUND}に` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}</b>
+                    <b>{res.v === 3 && "金とダイヤがそろって虹に・"}{res.wish && "天井で選んだ物・"}{res.refund ? `最高の段なので霊玉${REFUND}に` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}</b>
                   </p>
                 </div>
                 <Hero e={gistOf(s, res.id)} />
@@ -320,7 +320,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           集めた物<small>{have}/{ITEM_IDS.length}</small>
         </h2>
         <p className="hy-hint">
-          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />、{VARIANTS[2].rate}%で<VBadge v={2} />の特別な版になります。武器の攻撃は金で{VARIANTS[1].mul}倍、ダイヤで{VARIANTS[2].mul}倍。宝物は攻撃+{VARIANTS[1].atk}と+{VARIANTS[2].atk}。
+          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />、{VARIANTS[2].rate}%で<VBadge v={2} />の特別な版になります。武器の攻撃は金で{VARIANTS[1].mul}倍、ダイヤで{VARIANTS[2].mul}倍。宝物は攻撃+{VARIANTS[1].atk}と+{VARIANTS[2].atk}。同じ物で両方そろうと、最強の<VBadge v={3} />（{VARIANTS[3].mul}倍・+{VARIANTS[3].atk}）に。
         </p>
         <section className="hy-tier hy-r5">
           <h3>
@@ -361,8 +361,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                         {own && <Eff id={id} />}
                         {own && s.vr[id] > 0 && (
                           <i>
-                            {(s.vr[id] & 1) > 0 && <VBadge v={1} />}
-                            {(s.vr[id] & 2) > 0 && <VBadge v={2} />}
+                            <VBadge v={vrOf(s, id)} />
                           </i>
                         )}
                       </li>
@@ -392,5 +391,5 @@ function Later({ children }: { children: () => React.ReactNode }) {
 const FLIP = 130;
 const rareOf = (d: Drawn) => (d.lim ? 5 : luckNo(d.luck));
 /** 10連の中で、どれを先に見せるか */
-const worth = (d: Drawn) => (d.lim ? 50 : luckNo(d.luck) * 10) + d.v * 2 + (d.fresh ? 1 : 0);
+const worth = (d: Drawn) => (d.lim ? 50 : luckNo(d.luck) * 10) + (d.v === 3 ? 45 : d.v * 2) + (d.fresh ? 1 : 0);
 const luckNo = (l: Luck) => ({ 超大吉: 4, 大吉: 3, 吉: 2, 小吉: 1 })[l];

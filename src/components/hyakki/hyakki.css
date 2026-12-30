@@ -324,6 +324,7 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-v { display: inline-block; align-self: center; margin: 0 2px; padding: 0 8px; border-radius: 8px; font: 700 12px/20px var(--f-body); color: #2b1238; vertical-align: middle; white-space: nowrap; }
 .hy-v1 { background: linear-gradient(100deg, #ffe89a, #f0a91e); }
 .hy-v2 { background: linear-gradient(100deg, #fff, #7fe3ff); }
+.hy-v3 { background: linear-gradient(100deg, #ffa9b8, #ffe08a 28%, #a6f0b4 50%, #96dcff 72%, #d3b5ff); }
 /* 絵を重ねる ItemIcon。中の SVG の位置と大きさは parts.tsx */
 .hy-live { position: relative; display: block; }
 /* 武器の絵（木版画ふうの1枚絵） */

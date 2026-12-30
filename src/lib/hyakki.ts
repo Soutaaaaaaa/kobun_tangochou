@@ -160,12 +160,12 @@ export const atkOf = (id: WeaponId, lv: number) => WEAPONS[id].atk + Math.max(0,
 /** 今の段。霊玉で強化した分に、おみくじでまた出た回数を足す（おみくじ限定の武器は、最初の1回で手に入る） */
 export const lvOf = (s: HyakkiSave, id: WeaponId) => Math.min(MAX_LV, s.lv[id] + (DRAW_WEAPONS.includes(id) ? Math.max(0, s.wd[id] - 1) : s.wd[id]));
 
-/* ---------- 金とダイヤ：どの武器・宝物にも、低い割合で出る特別な版 ---------- */
-export type Variant = 0 | 1 | 2;
-/** mul＝武器の攻撃の倍率（段と覚醒の分もふくめて掛ける）、atk＝宝物に足す攻撃 */
-export const VARIANTS = { 1: { name: "金", rate: 4, mul: 1.5, atk: 10, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, mul: 2, atk: 25, color: "#a5f3ff" } } as const;
-/** 持っている中でいちばん上の版 */
-export const vrOf = (s: HyakkiSave, id: ItemId): Variant => (s.vr[id] & 2 ? 2 : s.vr[id] & 1 ? 1 : 0);
+/* ---------- 金とダイヤ：どの武器・宝物にも、低い割合で出る特別な版。両方そろうと虹（3）になる ---------- */
+export type Variant = 0 | 1 | 2 | 3;
+/** mul＝武器の攻撃の倍率（段と覚醒の分もふくめて掛ける）、atk＝宝物に足す攻撃。虹はくじから直には出ない（rate 0）。「あまりに強くしすぎないで」「もうちょい強くしてもいいかも」と言われ、ダイヤの2割増しほどにしてある */
+export const VARIANTS = { 1: { name: "金", rate: 4, mul: 1.5, atk: 10, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, mul: 2, atk: 25, color: "#a5f3ff" }, 3: { name: "虹", rate: 0, mul: 2.4, atk: 35, color: "#ff9fe5" } } as const;
+/** 持っている版。保存（vr）は金が1・ダイヤが2の足し算なので、両方あればそのまま3＝虹になる */
+export const vrOf = (s: HyakkiSave, id: ItemId) => (s.vr[id] & 3) as Variant;
 /**
  * 覚醒：最高の段の武器を、霊玉と鬼神の角（大嶽丸が落とす）で2回まで変える。
  * cost・horn＝その段階にするのに要る分、atk・crit＝その段階で足される合計。2段階目は、気が満ちた状態で戦いが始まる
@@ -273,7 +273,7 @@ const FX = {
   magatama: (l: number) => 6 + 3 * l,
   sugi: (l: number) => 8 + 2 * l,
 };
-/** 宝物の今の力（段と、金・ダイヤの分） */
+/** 宝物の今の力（段と、金・ダイヤ・虹の分） */
 export function trPower(s: HyakkiSave, id: TreasureId): Power {
   const p = TREASURES[id].at(trLv(s, id));
   const v = vrOf(s, id);
@@ -362,8 +362,8 @@ function kitBase(s: HyakkiSave) {
   if (!b) BASES.set(s, (b = freshBase(s)));
   return b;
 }
-/** 針の刀が刺す、残り体力の割合（ふつう・金・ダイヤ） */
-const STAB = [0.2, 0.3, 0.4] as const;
+/** 針の刀が刺す、残り体力の割合（ふつう・金・ダイヤ・虹）。攻撃の倍率とちがって体力の多い相手ほど効くので、虹でもダイヤより上げない */
+const STAB = [0.2, 0.3, 0.4, 0.4] as const;
 /** 2本目の武器の攻撃のうち、足される割合（ふつう・覚醒・極覚醒）。0だと、2本目に持った武器は段も覚醒も効かず、育てていない小吉と同じになる */
 export const SECOND = [0.3, 0.35, 0.4] as const;
 /** 武器2本・宝物2つ・蔵・組を合わせた強さ。攻撃の数字は1本目のものに、2本目の一部（SECOND）を足す */
@@ -416,6 +416,7 @@ export const isWeapon = (id: ItemId): id is WeaponId => id in WEAPONS;
 export const itemOf = (id: ItemId): Weapon | Treasure => (isWeapon(id) ? WEAPONS[id] : TREASURES[id]);
 export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] : s.tr[id]) > 0;
 /** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
+/** v＝出た版。これで金とダイヤがそろったときは 3（虹） */
 export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number; lim: boolean; /** 天井で、選んでおいた物が出た */ wish: boolean };
 /** 天井（超大吉が必ず出る回）でもらう物として選べる物：おみくじに入っている超大吉で、まだ最高の段でないもの。限定は入れない */
 export const wishable = (s: HyakkiSave) => ITEM_IDS.filter((id) => itemOf(id).luck === "超大吉" && !isLimited(id) && inBox(s, id) && (isWeapon(id) ? lvOf(s, id) < MAX_LV : trLv(s, id) < MAX_TR));
@@ -464,16 +465,17 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
     const from = mine.length > 0 && Math.random() < TALE_RATE ? mine : pool;
     const id = lim ? tale!.lim : wish ?? from[Math.floor(Math.random() * from.length)];
     const q = Math.random() * 100;
-    const v: Variant = q < VARIANTS[2].rate ? 2 : q < VARIANTS[2].rate + VARIANTS[1].rate ? 1 : 0;
+    const v = q < VARIANTS[2].rate ? 2 : q < VARIANTS[2].rate + VARIANTS[1].rate ? 1 : 0;
+    const vr = s.vr[id] | v;
     const w = isWeapon(id);
     const fresh = !ownItem(s, id);
     const had = w ? lvOf(s, id) : trLv(s, id);
     const refund = had >= (w ? MAX_LV : MAX_TR) ? REFUND : 0;
-    res = { id, luck, v, lv: refund ? had : had + 1, fresh, refund, lim, wish: !!wish };
+    res = { id, luck, v: vr === 3 && s.vr[id] !== 3 ? 3 : v, lv: refund ? had : had + 1, fresh, refund, lim, wish: !!wish };
     return {
       // 最高の段になったあとは数えない
       ...(refund ? {} : w ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : { tr: { ...s.tr, [id]: s.tr[id] + 1 } }),
-      vr: { ...s.vr, [id]: s.vr[id] | v },
+      vr: { ...s.vr, [id]: vr },
       draws: n,
       // 指名の点は、このしくみができてから引いた分だけ数える
       ...(s.nm.b < 0 ? { nm: { b: s.draws, u: 0 } } : {}),

@@ -573,7 +573,7 @@ function WeaponCard({ id, now, s, foe, st, gems, open, onShut }: Ctx & { id: Wea
             <b key={done} className={done ? "hy-up" : ""}>
               {atk}
             </b>
-            {v > 0 && <small>{VARIANTS[v as 1 | 2].name}で{VARIANTS[v as 1 | 2].mul}倍</small>}
+            {v > 0 && <small>{VARIANTS[v as 1 | 2 | 3].name}で{VARIANTS[v as 1 | 2 | 3].mul}倍</small>}
           </dd>
         </div>
         <div>
