@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AWAKE, DUO_GEM, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
+  AWAKE, DUO_GEM, artSure, GEM, KI, KOTODAMA, OTAKE, SWORDS, TO_END, WEAK, advise, askMean, askMeans, awake, comboFrom, duoNow, edgeOf, foeMul, freeDraw, gearOf, hitOtake, hornsFor, hornsOf, isWeakTo, kiAfter, kiFrom, kitFor, learnedTotal, makeFake, missCombo, otakeNow, ougiOf, pierce, putOn, rankOf, sameGear, strike, styleOf, swordCap, swordSec, tally, targetOf, typable, updateHyakki, useHyakki,
   type EdgeAt, type Ougi, type QuestId,
 } from "@/lib/hyakki";
 import { alike } from "@/lib/answer-match";
@@ -227,7 +227,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
         slain: 0, crits: c.crits, lastCrit: c.lastCrit, clean: c.miss.length === 0, means: w?.means.length ?? 1, missed: (p?.wrong_count ?? 0) > 0, idx: w ? c.i : 99, rest: Math.max(0, TURNS - 1 - c.i), spells: 0, vital: false, fired,
       };
       const duo = duoNow(start, at);
-      const hit = pierce(start, strike(weapon, start.atk, { combo, idx: at.idx, back: false, sure: !w || !!art?.sure, edge: edgeOf(start, at), mul: (big) => more * foeMul(start, { id: "otake", armor: false }, { weak: start.sharp, combo, big, broke: false, fast: quick, angry: false, art }) }), c.hp);
+      const hit = pierce(start, strike(weapon, start.atk, { combo, idx: at.idx, back: false, sure: !w || artSure(start, art), edge: edgeOf(start, at), mul: (big) => more * foeMul(start, { id: "otake", armor: false }, { weak: start.sharp, combo, big, broke: false, fast: quick, angry: false, art }) }), c.hp);
       // 剣が残っているうちは守られている。とどめは、守りを越えて入る
       if (w) hit.dmg = Math.min(hit.dmg, swordCap(foe.max, c.parry.filter((n) => n >= OTAKE.need).length));
       const hp = Math.max(0, c.hp - hit.dmg);

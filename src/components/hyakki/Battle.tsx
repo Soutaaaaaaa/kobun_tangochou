@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LAMPS, LATE, PERIL, TRICK, bossLimit, dareCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
   ASK, GOLD, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
-  guess, isWeakTo, kiAfter, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
+  guess, isWeakTo, kiAfter, artSure, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
 import { traitsOf } from "@/lib/hyakki-traits";
@@ -500,7 +500,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const spell = (big: boolean) => jutsuMul(start, js, c.sp, { hits: c.hits, big, means, n: w.n });
       const field = (big: boolean) => foeMul(start, y, { weak, combo, big, broke, fast, angry, art });
       const plain = strike(weapon, start.atk, {
-        combo, idx: back ? 99 : c.i, back, sure: !!art?.sure, edge: edgeOf(kit, at),
+        combo, idx: back ? 99 : c.i, back, sure: artSure(kit, art), edge: edgeOf(kit, at),
         mul: (big) => (y.raid ? start.boost : 1) * (c.late ? LATE : 1) * boonMul(start.boons, { idx: c.i, back, combo, big, missed: (was?.wrong_count ?? 0) > 0 }) * spell(big) * field(big),
       });
       const raw = pierce(start, plain, c.hp);
