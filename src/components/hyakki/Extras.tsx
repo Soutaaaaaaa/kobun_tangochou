@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  CHARMS, FUSE, FUSE_COST, ITEM_IDS, MEMORY, WEAPONS, canFuse, canName, fusable, fuse, gemsOf, guess, luckName, loadout, lvOf, memoryPct, nameCost, nameIt, nameable, namePts, ownItem, saveKit, storePct, useHyakki, vrOf, wearKit, wearingKit,
+  CHARMS, FUSE, FUSE_COST, ITEM_IDS, MEMORY, PITY_TOP, WEAPONS, canFuse, canName, fusable, fuse, gemsOf, guess, isWeapon, itemOf, luckName, loadout, lvOf, memoryPct, nameCost, nameIt, nameable, namePts, ownItem, saveKit, storePct, trLv, useHyakki, vrOf, wearKit, wearingKit, wishFor, wishOf, wishable,
   type Gear, type HyakkiSave, type Style, type Target, type WeaponId,
 } from "@/lib/hyakki";
 import { gistOf } from "@/lib/hyakki-gist";
@@ -202,6 +202,35 @@ export function NamePanel({ onShut }: { onShut: () => void }) {
         <span role="status">{got ? `${WEAPONS[got].name}が${lvOf(s, got)}段になった` : pick ? `${WEAPONS[pick].name}をもらう` : "武器を選ぶ"}</span>
         {pick && <small>{short > 0 ? `あと${short}点` : `${nameCost(pick)}点を使う`}</small>}
       </button>
+    </Panel>
+  );
+}
+
+/** 天井（超大吉が必ず出る回）でもらう物を選ぶ */
+export function WishPanel({ onShut }: { onShut: () => void }) {
+  const { s } = useHyakki();
+  const now = wishOf(s);
+  const left = Math.max(1, PITY_TOP - (s.draws - s.top));
+  return (
+    <Panel title="天井の超大吉" sub={left === 1 ? "次の1回で必ず出る" : `あと${left}回以内に必ず出る`} onShut={onShut}>
+      <p className="hy-src">
+        超大吉が{PITY_TOP - 1}回続けて出なかったとき、次の1回で、ここで選んだ物が必ず出ます。いつでも変えられます。その前に運よく出た超大吉は、どれが出るか決まっていません。
+      </p>
+      <ul className="hy-fuse">
+        {wishable(s).map((id) => (
+          <li key={id}>
+            <button aria-pressed={now === id} className={`hy-r${rarity(id)}`} onClick={() => (buzz(20), wishFor(now === id ? "" : id))}>
+              <ItemIcon id={id} v={vrOf(s, id)} />
+              <b>{itemOf(id).name}</b>
+              <em>{now === id ? "選んでいる" : ""}</em>
+              <small>
+                {isWeapon(id) ? "武器" : "宝物"}　{ownItem(s, id) ? `${isWeapon(id) ? lvOf(s, id) : trLv(s, id)}段` : "まだ持っていない"}　{gistOf(s, id).when} {gistOf(s, id).v}
+              </small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="hy-src">もう一度押すと、選ぶのをやめます。選んでいないときは、超大吉の中のどれかが出ます。最高の段の物と限定の武器は選べません。童子切と草薙剣は、強敵を倒して手に入れると選べます。</p>
     </Panel>
   );
 }

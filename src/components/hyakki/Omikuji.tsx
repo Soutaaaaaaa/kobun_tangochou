@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, namePts, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, namePts, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk, wishOf,
   type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
 import { traitsOf, useOf } from "@/lib/hyakki-traits";
@@ -13,7 +13,7 @@ import { makeFx, type Fx } from "./fx";
 import { gistOf } from "@/lib/hyakki-gist";
 import { Panel } from "./Panel";
 import { Hero } from "./Shelf";
-import { NamePanel } from "./Extras";
+import { NamePanel, WishPanel } from "./Extras";
 import Trial from "./Trial";
 import { calm, Gems, ItemIcon, rarity, VBadge } from "./parts";
 
@@ -112,6 +112,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
   const left = Math.max(1, PITY - (s.draws - s.big));
   const leftTop = Math.max(1, PITY_TOP - (s.draws - s.top));
   const leftLim = Math.max(1, LIMIT_PITY - (s.sd - s.sl));
+  const wish = wishOf(s);
   const have = ITEM_IDS.filter((id) => ownItem(s, id)).length;
   const using = res && (s.eq === res.id || s.tq === res.id || s.tq2 === res.id);
 
@@ -189,7 +190,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
                   <p className="hy-slip-new">
                     {isWeapon(res.id) ? `武器　攻撃${weaponAtk(s, res.id)}` : "宝物"}
                     <VBadge v={res.v} />
-                    <b>{res.refund ? `最高の段なので霊玉${REFUND}に` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}</b>
+                    <b>{res.wish && "天井で選んだ物・"}{res.refund ? `最高の段なので霊玉${REFUND}に` : res.fresh ? "新しく手に入れた" : `${res.lv}段に上がった`}</b>
                   </p>
                 </div>
                 <Hero e={gistOf(s, res.id)} />
@@ -240,6 +241,11 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
               </li>
             ))}
           </ul>
+          <button className={`hy-krow hy-wish ${got.length ? "hy-wish-low" : ""}`} disabled={shake} onClick={() => open("omikuji&at=wish")}>
+            <span>天井の超大吉</span>
+            <b>{wish ? itemOf(wish).name : "まだ選んでいない"}</b>
+            <em>{wish ? "変える" : "選ぶ"}</em>
+          </button>
           <div className="hy-pulls">
             <button className="hy-big" disabled={!ok || shake} onClick={() => draw(false)}>
               1回引く
@@ -283,6 +289,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
         </Panel>
       )}
       {at === "name" && <NamePanel onShut={onClose} />}
+      {at === "wish" && <WishPanel onShut={onClose} />}
       {at === "box" && (
         <Panel title="出る物と確率" onShut={onClose}>
           <p className="hy-src">{free || s.free === today ? "霊玉は単語を覚えるともらえます。お金はかかりません。" : "その日の最初の戦いを終えると、1回無料で引けます。霊玉は単語を覚えるともらえます。お金はかかりません。"}</p>

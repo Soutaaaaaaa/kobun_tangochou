@@ -49,6 +49,8 @@ export type HyakkiSave = {
   mm: Record<WeaponId, number>;
   /** 指名の点：b＝数え始めたときの draws（-1＝まだ数えていない）、u＝使った点。今の点は draws - b - u */
   nm: { b: number; u: number };
+  /** 天井（超大吉が必ず出る回）でもらう物。選んでいなければ空 */
+  wt: { at: number; id: ItemId | "" };
   /** 合成：1本目にする武器 → 効果を移した武器（時刻の新しいほうを残す）と、合成した回数（使った霊玉になる） */
   fz: Partial<Record<WeaponId, { at: number; id: WeaponId }>>;
   fzn: number;
@@ -211,6 +213,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
   const nb = obj(r.nb);
   const nm = obj(r.nm);
   const ks = obj(r.ks);
+  const wt = obj(r.wt);
   const fz: HyakkiSave["fz"] = {};
   for (const id of WEAPON_IDS) {
     const e = obj(obj(r.fz)[id]);
@@ -266,6 +269,7 @@ export function cleanHyakki(input: unknown): HyakkiSave {
     sm: day(r.sm),
     mm: nums(WEAPON_IDS, r.mm),
     nm: { b: typeof nm.b === "number" && nm.b >= 0 ? num(nm.b) : -1, u: num(nm.u) },
+    wt: { at: num(wt.at, 1e15), id: ITEM_IDS.find((id) => id === wt.id) ?? "" },
     fz,
     fzn: num(r.fzn, 9999),
     ks: { at: num(ks.at, 1e15), a: KITS.map((_, k) => kit(Array.isArray(ks.a) ? ks.a[k] : null)) },
@@ -343,6 +347,7 @@ export function mergeHyakki(a0: unknown, b0: unknown): HyakkiSave {
     sm: later(a.sm, b.sm),
     mm: maxOf(WEAPON_IDS, a.mm, b.mm),
     nm: { b: Math.max(a.nm.b, b.nm.b), u: Math.max(a.nm.u, b.nm.u) },
+    wt: a.wt.at >= b.wt.at ? a.wt : b.wt,
     fz,
     fzn: Math.max(a.fzn, b.fzn),
     ks: a.ks.at >= b.ks.at ? a.ks : b.ks,
