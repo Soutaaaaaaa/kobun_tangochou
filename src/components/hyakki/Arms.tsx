@@ -201,6 +201,8 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
     requestAnimationFrame(() => shelf.current?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }));
   };
   const best = list?.[0];
+  // ダメージは増えなくても、強敵などを倒しきれる見こみが上がることがある
+  const safer = !!best && !!foe.kind && best.win > now.win + 0.2;
   const better = best && !sameGear(best.gear, s) && best.dmg > now.dmg ? Math.round((best.dmg / Math.max(1, now.dmg) - 1) * 100) : 0;
   const weapon = WEAPON_IDS.find((id) => id === at && s.lv[id] > 0);
   const mixing = WEAPON_IDS.find((id) => at === `mix-${id}` && s.lv[id] > 0);
@@ -297,9 +299,9 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             </p>
           )}
           <div className="hy-two">
-            <button className={better > 0 ? "hy-better" : ""} disabled={!list} onClick={() => pick("best")}>
+            <button className={better > 0 || safer ? "hy-better" : ""} disabled={!list} onClick={() => pick("best")}>
               おすすめ
-              {better > 0 && <small>▲ {better >= 100 ? `${(better / 100 + 1).toFixed(1)}倍` : `${better}%`}</small>}
+              {safer ? <small>▲ 倒しやすい</small> : better > 0 && <small>▲ {better >= 100 ? `${(better / 100 + 1).toFixed(1)}倍` : `${better}%`}</small>}
             </button>
             <button onClick={() => pick("look")}>1枚ごとのダメージ</button>
           </div>
@@ -379,7 +381,7 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
               <p>
                 1戦で約<b className="hy-num">{a.dmg}</b>
                 {!on && <span className={a.dmg > now.dmg ? "hy-good" : ""}>今の{times(a.dmg, now.dmg)}倍</span>}
-                {goals.includes("gem") && a.gem > 0 && <span>霊玉 およそ+{a.gem}</span>}
+                {goals.includes("gem") && a.gem > 0 && <span>霊玉 およそ+{Math.round(a.gem)}</span>}
               </p>
               {!on && <Diff label="今の装備と" now={now.dmg} then={a.dmg} />}
               <details>
@@ -422,7 +424,7 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
         })}
       </ul>
       <p className="hy-hint">
-        持っている武器2本と宝物2つの組み合わせから、上で選んだ相手にいちばん合うものを探しています。ダメージは、10語のうち8語を正解したときの平均の目安です。霊玉は、1本目の武器の強化に使うと攻撃が上がります。
+        持っている武器2本と宝物2つの組み合わせから、上で選んだ相手にいちばん合うものを探しています。ダメージと霊玉は、10語のうち8語を正解したときの平均の目安です。霊玉には、倒した分と正解の分も入っています（依頼などの、装備で変わらない分は入れていません）。霊玉を武器の強化に使うと、攻撃が上がります。
       </p>
     </>
   );

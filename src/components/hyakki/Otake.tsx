@@ -21,7 +21,7 @@ import { BOSS_Y, Scene, sceneScale, type Pose } from "./Scene";
 import { GemCount, NextFoe, Ofuda } from "./Spoils";
 import TypePanel from "./TypePanel";
 import { useFuse } from "./useFuse";
-import { useKeyFit } from "./useKeyFit";
+import { useKeyFit, useStill } from "./useKeyFit";
 
 /**
  * 大嶽丸との戦い。ほかの戦いとちがって、札はめくらない。
@@ -369,6 +369,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
   const paper = useRef<HTMLDivElement>(null);
   const typing = g.step === "type" && !g.slip;
   // 閉じたあとの合わせ直しまで届くように、とどめに入ってから終わりまで見ておく
+  useStill(root);
   useKeyFit(root, g.i >= TURNS);
 
   // キーボードでも答えられるように（1〜4、とどめは Enter かスペース）

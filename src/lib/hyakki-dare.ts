@@ -23,7 +23,7 @@ function hash(text: string): number {
 
 /* ---------- 相手の強さ：今の装備が、1戦で与えるダメージに合わせる ---------- */
 /** 弱点もしかけもない、倒れない相手 */
-const wallOf = (size: number, rule?: Rule): Target => ({ kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0 });
+const wallOf = (size: number, rule?: Rule): Target => ({ kind: "", id: "andon", name: "", hp: 1e7, max: 1e7, heal: 0, armor: false, boost: 1, size, js: [], rule, stage: 0, rest: 1, floor: 0, prize: 0 });
 /** 巣の5語のうち、2語が「まだ」になる10通り */
 const NEST_SLIPS = [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].filter((b) => b > a).map((b) => [a, b]));
 /** 10語のうち、3語が「まだ」になる20通り（どの札も同じ回数だけ「まだ」になる） */

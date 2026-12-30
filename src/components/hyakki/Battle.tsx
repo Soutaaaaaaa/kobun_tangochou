@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  LAMPS, LATE, PERIL, TRICK, bossLimit, dareCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
-  ASK, GOLD, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, JUTSU_GEM, type JutsuId, type Spell,
+  LAMPS, LATE, PERIL, TRICK, bossLimit, dareCap, kiFrom, perilSec, BOSSES, BOSS_HAND, BOSS_WEAPON, FAST, GEM, GHOST, HAND, KI, RAID, RECALL_BOOST, recallIn, STAGE_WEAPONS, TOWER_TOP, TO_END, WEAK, WEAK_MUL, WEAPONS, WIND, advise, awake, bossGem, duoNow, bossMax, calmGhost, comboFrom, edgeNotes, edgeOf, foeInfo, foeMul, freeDraw, gearOf, haunt, ghostOf, ghostToday, ghostsIn, hitRaid,
+  ASK, GOLD, killGem, towerGem, carry, goldRate, lensOf, readyFor, makeFake, omen, slipped, turnInto, turned, type Fake, armsFree, bossJutsu, dwellers, jutsuMul, jutsuOn, raidJutsu, regrow, seesWeak, spellOf, spill, through, towerJutsu, unarmed, yokaiJutsu, type JutsuId, type Spell,
   guess, isWeakTo, kiAfter, artSure, kitFor, learnedTotal, makeRiddle, missCombo, ougiOf, pierce, pickHand, putOn, raidNow, rankOf, sameGear, strike, styleOf, tally, towerAt, updateHyakki, useHyakki, yokaiAt,
   type BossId, type EdgeAt, type FoeId, type FoeKind, type Gear, type HandKind, type HyakkiSave, type Ougi, type QuestId, type Riddle, type WeaponId,
 } from "@/lib/hyakki";
@@ -32,7 +32,7 @@ import { placeOf } from "./places";
 import { Breather, MissWords, needsRest } from "./Breather";
 import { Onmyoji, type Act } from "./Onmyoji";
 import { useFuse } from "./useFuse";
-import { useKeyFit } from "./useKeyFit";
+import { useKeyFit, useStill } from "./useKeyFit";
 import { GemCount, NextFoe, Ofuda } from "./Spoils";
 
 /** 戦い方：ふつう・苦手・敬語・怨霊・例文・忘れかけ・百物語・大妖怪・強敵・いろいろな挑戦 */
@@ -316,6 +316,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
     };
   }, []);
 
+  useStill(root);
   useKeyFit(root, typed);
   // 答えの判定に使う表を、はじめる前に作っておく
   // 狐の問い・なりすましは、作るのに時間がかかる。めくった瞬間に止まらないよう、手の空いたときに1つ先に作っておく
@@ -626,9 +627,9 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
         } else if (killed && y.then) gain += GOLD.gem;
         else if (killed && y.boss) gain += bossGem(x.boss[y.boss]);
         else if (killed && y.floor) {
-          if (y.floor > x.tower) gain += y.floor % 10 === 0 ? TOWER.ten : TOWER.gem;
+          if (y.floor > x.tower) gain += towerGem(y.floor);
           patch.tower = Math.max(x.tower, y.floor);
-        } else if (killed && !y.raid) gain += GEM.kill + JUTSU_GEM * y.js.length;
+        } else if (killed && !y.raid) gain += killGem(y.js);
         if (y.raid) {
           const r = hitRaid(x, day, y.max - hp);
           Object.assign(patch, r.patch);
