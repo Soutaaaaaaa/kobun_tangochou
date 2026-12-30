@@ -7,6 +7,12 @@ export type ChangeEntry = { date: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-30",
+    items: [
+      "おみくじの今日の限定が数日前と同じだったのを直し、「竹取の鉈」に",
+    ],
+  },
+  {
     date: "2026-12-29",
     items: [
       "弱かった超大吉と限定の武器6本（護身剣・童子切・竹取の鉈など）を強く",

@@ -413,10 +413,14 @@ export const itemOf = (id: ItemId): Weapon | Treasure => (isWeapon(id) ? WEAPONS
 export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] : s.tr[id]) > 0;
 /** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
 export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number; lim: boolean };
-/** 今日の物語と、明日の物語。日付だけで決まるので、どの端末でも同じ */
+/**
+ * 今日の物語と、明日の物語。日付だけで決まるので、どの端末でも同じ。
+ * +1 は、3日ごとから毎日に変えたとき（12-26）に平家物語がすぐまた来たのを、12-30に1日ずらして直した分。
+ * 回し方や TALES の数・順を変えるときは、最近出た物語がまた来ないかを確かめる
+ */
 export function taleNow(today: string): { tale: Tale; next: Tale } {
   const d = parseDayKey(today);
-  const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) + 1;
   return { tale: TALES[n % TALES.length], next: TALES[(n + 1) % TALES.length] };
 }
 /** その限定の武器が次に出るまでの日数（0＝今日出る） */
