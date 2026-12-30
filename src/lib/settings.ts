@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { isBookId, type BookId } from "./words";
+import { gameBook, isBookId, type BookId } from "./words";
 
 /**
  * 表示・学習の設定。このブラウザの localStorage に置き、ログイン中はアカウント（kg_prefs.settings）にも保存して
@@ -28,6 +28,8 @@ export type Settings = {
   haptics: boolean;
   /** 百鬼夜行モード：トップを妖怪退治のゲームにする */
   hyakki: boolean;
+  /** 百鬼夜行で混ぜて使う単語帳（2冊以上。空なら currentBook だけ） */
+  hyakkiBooks: BookId[];
   /** 百鬼夜行の戦い方：true＝意味をタイプする、false＝カード */
   hyakkiType: boolean;
   /** 「タイプ」で、1回まちがえたらその語は「まだ」になる（一発勝負） */
@@ -54,6 +56,7 @@ export const DEFAULTS: Settings = {
   autoNext: false,
   haptics: true,
   hyakki: false,
+  hyakkiBooks: [],
   hyakkiType: false,
   hyakkiOnce: false,
   showForms: false,
@@ -76,6 +79,7 @@ export function sanitize(input: unknown): Partial<Settings> {
   if (raw.oneHand === "off" || raw.oneHand === "right" || raw.oneHand === "left") out.oneHand = raw.oneHand;
   if (raw.resumeMode === "ask" || raw.resumeMode === "resume" || raw.resumeMode === "fresh") out.resumeMode = raw.resumeMode;
   if (typeof raw.currentBook === "string" && isBookId(raw.currentBook)) out.currentBook = raw.currentBook;
+  if (Array.isArray(raw.hyakkiBooks)) out.hyakkiBooks = [...new Set(raw.hyakkiBooks.filter(isBookId))];
   if (THEMES.includes(raw.theme as Theme)) out.theme = raw.theme as Theme;
   if (FONT_SIZES.includes(raw.fontSize as FontSize)) out.fontSize = raw.fontSize as FontSize;
   return out;
@@ -180,4 +184,10 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
     else changedBeforeSync = true;
   }, []);
   return [s, set];
+}
+
+/** 百鬼夜行の出題範囲（混ぜているときは "kobun400+taikei" の形） */
+export function useGameBook() {
+  const [{ currentBook, hyakkiBooks }] = useSettings();
+  return gameBook(currentBook, hyakkiBooks);
 }

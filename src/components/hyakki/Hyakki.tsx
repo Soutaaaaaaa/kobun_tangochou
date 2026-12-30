@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BOOKS } from "@/lib/books";
+import { BOOKS, booksName } from "@/lib/books";
 import {
   LAMPS, OTAKE, PERIL, SWORDS, hornsFor, hornsOf, otakeNow, perilSec, BOSSES, BOSS_HAND, BOSS_IDS, BOSS_WEAPON, GHOST, QUEST_ALL, QUEST_GEMS, RAID, RECALL_BOOST, TOWER, TOWER_TOP, turned, turnInto, yokaiJutsu, autoDwell, WEAK, WEAPONS, YOKAI, awake, bossGem, bossMax, canDraw, foeInfo, freeDraw, gemsOf, ghostToday, ghostsIn, hasEx, questCount, questsOf, raidNow, recallIn, towerAt, typable, useHyakki, vrOf, yokaiAt,
 } from "@/lib/hyakki";
@@ -11,9 +11,9 @@ import { NEST, adaOpen, adaWords, canSail, kaguyaNow, kimoPot, kimoToday, tabiNo
 import { useFight } from "@/lib/hyakki-fight";
 import { isNight, morningWords, nightWords, sawTonight } from "@/lib/hyakki-night";
 import { isKnown } from "@/lib/progress";
-import { useSettings } from "@/lib/settings";
+import { getSettings, useGameBook, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
-import { GAME_MIN, MINE, gameBook, gameWords, headwords, isKeigo, type BookId } from "@/lib/words";
+import { GAME_MIN, MINE, booksOf, gameWords, headwords, isKeigo, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Arms, { GearTip, useWarmPower } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
@@ -67,8 +67,8 @@ export default function Hyakki() {
 
   // 覚えた語を、装備している武器に自動で宿す（戦っているあいだは変えない）
   const { progress, loading } = useProgress();
-  const [{ currentBook: picked, oneHand }] = useSettings();
-  const currentBook = gameBook(picked);
+  const [{ oneHand }] = useSettings();
+  const currentBook = useGameBook();
   const { s } = useHyakki();
   const fighting = kind !== undefined || view === "otake";
   useEffect(() => {
@@ -127,8 +127,8 @@ export default function Hyakki() {
 
 function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほかの戦い方」の札を出しているか */ ways: boolean; onClose: () => void }) {
   const { progress, recall, loading, days, prefs, todayAnswers } = useProgress();
-  const [{ currentBook: picked, hyakkiType, includeRelated, oneHand }] = useSettings();
-  const currentBook = gameBook(picked);
+  const [{ hyakkiType, includeRelated, oneHand }] = useSettings();
+  const currentBook = useGameBook();
   const { s } = useHyakki();
   const fight = useFight();
   // 妖怪を押すと、自分が斬りかかる。3回に1回は、おどかし返される（遊び。体力は減らない）
@@ -318,7 +318,7 @@ function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほ�
           <KitRow />
           <button className="hy-way" onClick={() => open("range")}>
             <b>出題範囲</b>
-            <span>{BOOKS.find((b) => b.id === currentBook)?.name}</span>
+            <span>{booksName(booksOf(currentBook))}</span>
           </button>
           <ul className="hy-ways">
             {(
@@ -403,8 +403,7 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
   useWarmPower();
   const { s } = useHyakki();
   const { loading, progress, todayAnswers } = useProgress();
-  const [{ currentBook: picked }] = useSettings();
-  const currentBook = gameBook(picked);
+  const currentBook = useGameBook();
   const today = dayKey();
   const raid = raidNow(s, today);
   const souls = useMemo(() => ghostsIn(s, currentBook, progress), [s, currentBook, progress]);
@@ -629,29 +628,35 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
   );
 }
 
+/** 出題範囲：1冊でも、何冊か混ぜてもよい。「決定」を押すまでは変えない */
 function RangePick({ onClose }: { onClose: () => void }) {
   const { progress } = useProgress();
-  const [{ currentBook }, setSettings] = useSettings();
+  const now = useGameBook();
+  const [, setSettings] = useSettings();
+  const [on, setOn] = useState<BookId[]>(() => booksOf(now));
+  // 自分の単語だけで戦うには10語いる。ほかの単語帳と混ぜるなら、少なくてもよい
+  const short = on.length === 1 && on[0] === "mine" ? GAME_MIN - gameWords() : 0;
+  const total = on.reduce((n, b) => n + headwords(b).length, 0);
   return (
     <Sheet title="出題範囲" onClose={onClose}>
+      <p className="hy-hint">いくつか選ぶと、混ぜて出題します。</p>
       <ul className="hy-range">
         {BOOKS.filter((b) => b.ready && (b.id !== "mine" || MINE.length > 0)).map((b) => {
-          const short = b.id === "mine" ? GAME_MIN - gameWords() : 0;
-          const ws = headwords(b.id as BookId);
+          const id = b.id as BookId;
+          const ws = headwords(id);
           const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
           return (
-            <li key={b.id}>
+            <li key={id}>
               <button
-                disabled={short > 0}
-                aria-pressed={currentBook === b.id}
-                onClick={() => {
-                  setSettings({ currentBook: b.id as BookId });
-                  onClose();
-                }}
+                role="checkbox"
+                aria-checked={on.includes(id)}
+                // 並びはいつも単語帳の順にそろえる
+                onClick={() => setOn((x) => BOOKS.map((o) => o.id as BookId).filter((o) => (o === id ? !x.includes(o) : x.includes(o))))}
               >
+                <i className="hy-tick" aria-hidden="true" />
                 <b>{b.name}</b>
                 <span>
-                  {short > 0 ? `意味のある語をあと${short}語ふやすと使えます` : `覚えた ${k}/${ws.length}`}
+                  覚えた {k}/{ws.length}
                 </span>
                 <div className="hy-meter">
                   <i style={{ width: `${(k / ws.length) * 100}%` }} />
@@ -662,6 +667,21 @@ function RangePick({ onClose }: { onClose: () => void }) {
         })}
       </ul>
       <p className="hy-hint">1戦の10語は、苦手な語・まだの語・しばらく見ていない語から選びます。最後に学習した日が昔の語ほど出やすくなります。</p>
+      <div className="hy-rangego">
+        <button
+          className="hy-big"
+          disabled={!on.length || short > 0}
+          onClick={() => {
+            // ふつうの単語帳で選んでいる本が入っていれば、そちらは変えない
+            const { currentBook } = getSettings();
+            setSettings({ hyakkiBooks: on.length > 1 ? on : [], currentBook: on.includes(currentBook) ? currentBook : on[0] });
+            onClose();
+          }}
+        >
+          {!on.length ? "1冊は選んでください" : short > 0 ? `意味のある語が、あと${short}語いります` : `${on.length > 1 ? `この${on.length}冊` : "この1冊"}に決める`}
+          {on.length > 0 && short <= 0 && <small>{total}語</small>}
+        </button>
+      </div>
     </Sheet>
   );
 }

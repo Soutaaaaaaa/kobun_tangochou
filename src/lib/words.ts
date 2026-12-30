@@ -391,7 +391,35 @@ export function setMine(list: Omit<Word, "no" | "book" | "head">[]) {
 /** 百鬼夜行で使う単語帳。自分の単語は、1戦の10語がそろうまで使えない（そのあいだは古文単語400） */
 export const GAME_MIN = 10;
 export const gameWords = () => MINE.filter((w) => w.means.length > 0 && w.ask !== "yomi").length;
-export const gameBook = (b: BookId): BookId => (b === "mine" && gameWords() < GAME_MIN ? "kobun400" : b);
+/** 単語帳1冊、または「+」でつないだ数冊（"kobun400+taikei+goho"）。配列だと描き直すたびに別物になるので、文字列で持つ */
+export type Books = BookId | `${BookId}+${string}`;
+export const booksOf = (b: Books) => b.split("+") as BookId[];
+/** picked が今の単語帳をふくむ数冊なら、まとめて使う。今の単語帳をほかの物に替えたら、その1冊だけに戻る */
+export function gameBook(b: BookId, picked: readonly BookId[]): Books {
+  if (picked.length > 1 && picked.includes(b)) return picked.join("+") as Books;
+  return b === "mine" && gameWords() < GAME_MIN ? "kobun400" : b;
+}
+/**
+ * 数冊を混ぜたときに、かたよらないように並べる：今までに選んだ語（had）が少ない単語帳から1語ずつ。同じ単語帳の中の順はそのまま。
+ * 1冊だけなら何も変えない
+ */
+export function evenByBook(ws: Word[], had: readonly Word[] = []): Word[] {
+  const by = new Map<BookId, Word[]>();
+  for (const w of ws) {
+    const at = by.get(w.book);
+    if (at) at.push(w);
+    else by.set(w.book, [w]);
+  }
+  if (by.size < 2) return ws;
+  const lists = shuffle([...by]).map(([b, l]) => ({ l, at: 0, n: had.filter((w) => w.book === b).length }));
+  const out: Word[] = [];
+  while (out.length < ws.length) {
+    const x = lists.filter((o) => o.at < o.l.length).reduce((a, b) => (b.n < a.n ? b : a));
+    out.push(x.l[x.at++]);
+    x.n++;
+  }
+  return out;
+}
 
 export function catOf(n: number): Category {
   let c = CAT_OF.get(n);
@@ -412,7 +440,7 @@ const findCat = (n: number): Category => {
 export const sectionWords = (s: Pick<Section, "from" | "to"> & { book?: BookId }, includeRelated = false) =>
   BOOK_WORDS[s.book ?? "kobun400"].filter((w) => Math.floor(w.head) >= s.from && Math.floor(w.head) <= s.to && (includeRelated || !w.rel));
 /** 見出し語（関連語とおまけは含めない） */
-export const headwords = (b: BookId) => BOOK_WORDS[b].filter((w) => !w.rel && !w.extra);
+export const headwords = (b: Books) => booksOf(b).flatMap((x) => BOOK_WORDS[x]).filter((w) => !w.rel && !w.extra);
 /** カテゴリに入る語（覚えた数を数える単位）。おまけはおまけの語すべて */
 export const catWords = (c: Category) =>
   c.extra ? EXTRA315.filter((w) => w.head >= c.from && w.head <= c.to) : headwords(c.book).filter((w) => Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to);

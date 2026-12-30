@@ -450,10 +450,16 @@ html[data-game="1"] .status-strip, html[data-game="1"] body > div[class$="-sky"]
 .hy-sub small { margin-left: 10px; font-size: 13px; font-weight: 500; color: #cbbfd9; }
 .hy-now { color: #ffd9a0; font-weight: 700; }
 .hy-range { display: grid; gap: 10px; padding-top: 10px; }
-.hy-range button { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; padding: 16px; border-radius: 12px; background: rgba(255, 255, 255, .08); text-align: left; font-variant-numeric: tabular-nums; }
+.hy-range button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; padding: 16px; border-radius: 12px; background: rgba(255, 255, 255, .08); text-align: left; font-variant-numeric: tabular-nums; }
 .hy-range b { font-size: 17px; }
-.hy-range .hy-meter { grid-column: 1 / 3; }
-.hy-range button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffd9a0; }
+.hy-range .hy-meter { grid-column: 1 / 4; }
+.hy-range button[aria-checked="true"] { box-shadow: inset 0 0 0 2px #ffd9a0; }
+.hy-tick { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #cbbfd9; border-radius: 6px; }
+[aria-checked="true"] > .hy-tick { border-color: #ffd9a0; background: #ffd9a0; }
+[aria-checked="true"] > .hy-tick::after { content: ""; width: 7px; height: 12px; margin-top: -3px; border: solid #2b1238; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+/* 選んだあとの「決定」は、下に送らなくても押せるようにする */
+.hy-rangego { position: sticky; bottom: 0; padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
+.hy-rangego .hy-big { width: 100%; } .hy-rangego small { margin-left: 8px; font-size: 14px; font-weight: 500; }
 
 /* 小さい画面や大きい文字のトップ：大事なボタンが下に切れないように、説明を減らす */
 @container (max-height: 700px) {

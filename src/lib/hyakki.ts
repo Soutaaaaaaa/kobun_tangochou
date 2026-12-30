@@ -12,7 +12,7 @@ import { dueWords, type RecallMap } from "./recall";
 import { reviewPool } from "./review";
 import { addDays, dayKey, parseDayKey } from "./streak";
 import { agedByProgress } from "./weight";
-import { isKeigo, headwords, shuffle, splitMean, type BookId, type Word } from "./words";
+import { booksOf, isKeigo, headwords, shuffle, splitMean, evenByBook, type Books, type Word } from "./words";
 
 export * from "./hyakki-data";
 export type { QuestId } from "./hyakki-save";
@@ -787,15 +787,15 @@ export type HandKind = "" | "weak" | "ghost" | "ex" | "recall" | "keigo" | "asa"
 /** 忘れかけの語（忘れかけ復習で今日出る語）で戦うときの攻撃の倍率 */
 export const RECALL_BOOST = 1.2;
 /** 忘れかけの語のうち、戦いに出せるもの（忘れかけている順）。範囲は、ふつうの画面の忘れかけ復習と同じ */
-export function recallIn(book: BookId, rel: boolean, progress: ProgressMap, recall: RecallMap | null, today: string, typed: boolean): Word[] {
-  return recall ? dueWords(reviewPool(book, book === "kobun315" && rel, progress), recall, today).filter((w) => (typed ? typable(w) : w.means.length > 0)) : [];
+export function recallIn(book: Books, rel: boolean, progress: ProgressMap, recall: RecallMap | null, today: string, typed: boolean): Word[] {
+  return recall ? dueWords(booksOf(book).flatMap((b) => reviewPool(b, b === "kobun315" && rel, progress)), recall, today).filter((w) => (typed ? typable(w) : w.means.length > 0)) : [];
 }
 /**
  * 1戦の語（ふつうは10語、強敵は15語）。苦手3割・番号順でまだの語3割・覚えた語2割 を目安に、残りは3日以上見ていない語、まだの語の順に補う。
  * 苦手も覚えた語も、最後に学習した日が昔の語ほど、ずっと出やすい（`agedWeight`）。
  * 苦手の中に怨霊がいれば、2語まで先に出す（souls＝今日まだ正解していない怨霊）。宿した語（hosts＝今日まだ出ていないもの）があれば1語まぜる。due は「忘れかけ」で戦うときの語。typed は、意味をタイプできる語だけにする
  */
-export function pickHand(book: BookId, progress: ProgressMap, { kind = "", size = HAND, typed = false, souls = [], due = [], hosts = [] }: { kind?: HandKind; size?: number; typed?: boolean; souls?: Word[]; due?: Word[]; hosts?: Word[] } = {}): Word[] {
+export function pickHand(book: Books, progress: ProgressMap, { kind = "", size = HAND, typed = false, souls = [], due = [], hosts = [] }: { kind?: HandKind; size?: number; typed?: boolean; souls?: Word[]; due?: Word[]; hosts?: Word[] } = {}): Word[] {
   const ok = (w: Word) => (kind === "ex" ? hasEx(w) : typed ? typable(w) : w.means.length > 0);
   const gs = agedByProgress(souls.filter(ok), progress);
   if (kind === "ghost") return gs.slice(0, size);
@@ -817,10 +817,15 @@ export function pickHand(book: BookId, progress: ProgressMap, { kind = "", size 
   const c = Math.round(size * 0.2);
   const gone = (w: Word) => daysSince(progress.get(w.n)?.last_studied_at) ?? 0;
   // 今日もう出た語は、ほかに語がないときだけ出す
-  const out = [...top, ...rest.filter((w) => gone(w) >= 1).slice(0, a), ...fresh.slice(0, b), ...known.filter((w) => w === host || gone(w) >= 1).slice(0, c)];
+  // 数冊を混ぜているときは、どの種類からも、まだ少ない単語帳の語を先に取る
+  const out = [...top];
+  const take = (ws: Word[], n: number) => out.push(...evenByBook(ws, out).slice(0, Math.max(0, n)));
+  take(rest.filter((w) => gone(w) >= 1), a);
+  take(known.filter((w) => w === host || gone(w) >= 1), c);
+  take(fresh, b);
   const left = agedByProgress([...rest, ...known], progress);
   const long = left.filter((w) => gone(w) >= 3);
-  for (const w of [...long, ...fresh, ...left]) {
+  for (const w of evenByBook([...long, ...fresh, ...left].filter((w) => !out.includes(w)), out)) {
     if (out.length >= size) break;
     if (out.includes(w)) continue;
     out.push(w);
@@ -840,7 +845,7 @@ export function ghostOf(s: HyakkiSave, p?: WordProgress): number | null {
 }
 /** 今日はもう正解したか */
 export const ghostToday = (s: HyakkiSave, n: number, today: string) => s.gh[n]?.[1] === today;
-export const ghostsIn = (s: HyakkiSave, book: BookId, progress: ProgressMap) =>
+export const ghostsIn = (s: HyakkiSave, book: Books, progress: ProgressMap) =>
   headwords(book).flatMap((w) => {
     const done = w.means.length > 0 ? ghostOf(s, progress.get(w.n)) : null;
     return done === null ? [] : [{ w, done }];
@@ -940,7 +945,7 @@ export type Riddle = { mean: string; words: Word[]; ok: number };
  * 今の戦いの札は答えを見たばかりで簡単なので、前に覚えた語（まちがえたことのある語を先に）から出す。
  * 覚えた語が足りないときだけ、この戦いでもう答えた語を使う
  */
-export function makeRiddle(book: BookId, progress: ProgressMap, deck: Word[], done: Word[]): Riddle | null {
+export function makeRiddle(book: Books, progress: ProgressMap, deck: Word[], done: Word[]): Riddle | null {
   const now = new Set(deck.map((w) => w.n));
   const known = shuffle(headwords(book).filter((w) => w.means.length > 0 && !now.has(w.n) && isKnown(progress.get(w.n))));
   const hard = known.filter((w) => (progress.get(w.n)?.wrong_count ?? 0) > 0);

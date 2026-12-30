@@ -390,8 +390,9 @@ export default function SettingsPage() {
                 <button
                   className="btn border-shu bg-shu-soft text-shu hover:bg-shu-soft"
                   onClick={() => {
-                    const { currentBook, includeRelated, hyakki, ...rest } = DEFAULTS;
+                    const { currentBook, includeRelated, hyakki, hyakkiBooks, ...rest } = DEFAULTS;
                     void hyakki;
+                    void hyakkiBooks;
                     void currentBook;
                     void includeRelated;
                     setSettings(rest);

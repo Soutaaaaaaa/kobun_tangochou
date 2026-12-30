@@ -8,7 +8,7 @@ import { distractors } from "./distractors";
 import { isKnown, type ProgressMap } from "./progress";
 import { dayKey, parseDayKey } from "./streak";
 import { agedByProgress } from "./weight";
-import { BYNUM, headwords, shuffle, type BookId, type Word } from "./words";
+import { BYNUM, headwords, shuffle, type Books, type Word } from "./words";
 
 /** いろいろな挑戦（肝試し・五つの難題・土佐日記の旅・妖怪の巣・敵討ち・意味総取り）の決まりと計算 */
 export const isDare = (kind: string): kind is DareKind => DARES.includes(kind as DareKind);
@@ -278,7 +278,7 @@ export function adaWords(s: HyakkiSave, progress: ProgressMap, today: string): {
 /* ---------- 意味総取り ---------- */
 export const SOUDORI = { hand: 5, clean: 150, any: 60 };
 /** 意味が3つ以上ある語を5つ（苦手2・まだ2・覚えた1が目安） */
-export function soudoriHand(book: BookId, progress: ProgressMap): Word[] {
+export function soudoriHand(book: Books, progress: ProgressMap): Word[] {
   const all = headwords(book).filter((w) => typable(w) && w.means.length >= 3);
   const weak = agedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
   const known = agedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !weak.includes(w)), progress);
@@ -305,7 +305,7 @@ export const kimoPot = (n: number) => (n > 0 ? KIMO.first * 2 ** (n - 1) : 0);
 /** ask＝大きく見せる言葉（語か意味）、ok＝正解の番号 */
 export type KimoQ = { word: Word; kind: KimoKind; ask: string; sec: number; choices: string[]; ok: number[] };
 /** 2問目からは苦手な語が先に出る。やめて開き直しても、同じ日の同じ段なら同じ語が出る */
-export function kimoQuiz(book: BookId, progress: ProgressMap, today: string, n: number, used: readonly number[]): KimoQ | null {
+export function kimoQuiz(book: Books, progress: ProgressMap, today: string, n: number, used: readonly number[]): KimoQ | null {
   const all = headwords(book).filter((w) => typable(w) && !used.includes(w.n));
   const seen = all.filter((w) => progress.has(w.n));
   const hard = seen.filter((w) => progress.get(w.n)?.is_weak || (progress.get(w.n)?.wrong_count ?? 0) >= 2);
@@ -409,7 +409,7 @@ export function dareTag(s: HyakkiSave, kind: DareKind, today: string): string {
 /** 1語正解するごとに、体力が1ずつ減る相手（武器の強さは関係ない） */
 export const UNIT: Partial<Record<DareKind, { id: FoeId; name: string }>> = { ada: { id: "shuten", name: "仇" }, soudori: { id: "tengu", name: "大天狗" } };
 /** 挑戦で出す語。挑めないときは空 */
-export function dareHand(s: HyakkiSave, kind: DareKind, book: BookId, progress: ProgressMap, today: string, usual: (size: number) => Word[]): Word[] {
+export function dareHand(s: HyakkiSave, kind: DareKind, book: Books, progress: ProgressMap, today: string, usual: (size: number) => Word[]): Word[] {
   if (kind === "ada") return adaOpen(today) ? shuffle(adaWords(s, progress, today).left.slice(0, HAND)) : [];
   if (kind === "soudori") return soudoriHand(book, progress);
   if (kind === "su") return s.su.run?.room ? usual(NEST.hand) : [];

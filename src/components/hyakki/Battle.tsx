@@ -14,10 +14,10 @@ import { noteMix } from "@/lib/drill-store";
 import { clearFight, loadFight, saveFight, type FightSave } from "@/lib/hyakki-fight";
 import { warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
-import { buzz, useSettings } from "@/lib/settings";
+import { buzz, useGameBook, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { BYNUM, CIRC, askTag, gameBook, homographHint, type Word } from "@/lib/words";
+import { BYNUM, CIRC, askTag, homographHint, type Word } from "@/lib/words";
 import { FormHints, MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Portrait, Scene, sceneScale, type Pose } from "./Scene";
@@ -159,8 +159,8 @@ function meet(foe: Foe, hp: number, s: HyakkiSave, today: string): Foe {
 export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: BattleKind; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
   const kind = from?.kind ?? kind0;
   const { progress, recall, recallFailed, loading } = useProgress();
-  const [{ currentBook: picked, hyakkiType, includeRelated }] = useSettings();
-  const currentBook = gameBook(picked);
+  const [{ hyakkiType, includeRelated }] = useSettings();
+  const currentBook = useGameBook();
   const { s } = useHyakki();
   const boss = kind in BOSSES;
   // 百物語は、合っているかをアプリが見る「タイプ」だけ。例文は、意味が文によって変わるので「カード」だけ
@@ -195,8 +195,8 @@ export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: 
 
 function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { hand: Word[]; kind: BattleKind; typed: boolean; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
   const { progress, record, days } = useProgress();
-  const [{ currentBook: picked, hyakkiOnce }] = useSettings();
-  const currentBook = gameBook(picked);
+  const [{ hyakkiOnce }] = useSettings();
+  const currentBook = useGameBook();
   // 戦い方は、始めたときのものを最後まで使う
   const [typed] = useState(typed0);
   const [from] = useState(from0);
@@ -945,8 +945,8 @@ function Result({
 }) {
   useWarmAuto(foeKind(kind));
   const { progress, recall } = useProgress();
-  const [{ currentBook: picked, hyakkiType, includeRelated }] = useSettings();
-  const currentBook = gameBook(picked);
+  const [{ hyakkiType, includeRelated }] = useSettings();
+  const currentBook = useGameBook();
   const more = kind === "recall" ? recallIn(currentBook, includeRelated, progress, recall, dayKey(), hyakkiType).length : 0;
   const r = rankOf(learnedTotal(progress));
   const win = g.slain.length > 0;

@@ -8,10 +8,10 @@ import {
 import { alike } from "@/lib/answer-match";
 import { distractors } from "@/lib/distractors";
 import { isKnown, isWeak, type ProgressMap } from "@/lib/progress";
-import { buzz, useSettings } from "@/lib/settings";
+import { buzz, useGameBook } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { agedByProgress } from "@/lib/weight";
-import { gameBook, headwords, shuffle, type BookId, type Word } from "@/lib/words";
+import { headwords, shuffle, type Books, type Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { useWarmAuto } from "./Arms";
 import { makeFx, type Fx } from "./fx";
@@ -31,7 +31,7 @@ import { useKeyFit } from "./useKeyFit";
 const TURNS = SWORDS.length * OTAKE.cuts;
 type Q = { sword: number; w: Word; head: string; font: boolean; opts: string[]; ok: number; truth: string };
 /** 出す語：もう答えたことのある語（まちがえた語が出やすい）から。足りない分だけ、はじめての語 */
-function handFor(book: BookId, progress: ProgressMap): Word[] {
+function handFor(book: Books, progress: ProgressMap): Word[] {
   const all = headwords(book).filter((w) => w.means.length > 0);
   const seen = agedByProgress(all.filter((w) => progress.has(w.n)), progress).slice(0, TURNS + 5);
   return [...shuffle(seen), ...shuffle(all.filter((w) => !progress.has(w.n))).slice(0, Math.max(0, TURNS + 5 - seen.length))];
@@ -67,8 +67,7 @@ type G = {
 
 export default function Otake(p: { onAgain: () => void; onClose: () => void }) {
   const { progress, loading, days } = useProgress();
-  const [{ currentBook: picked }] = useSettings();
-  const currentBook = gameBook(picked);
+  const currentBook = useGameBook();
   const { s } = useHyakki();
   const hand = useRef<Word[] | null>(null);
   if (!loading && !hand.current) hand.current = handFor(currentBook, progress);
