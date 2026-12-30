@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import {
-  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, namePts, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk, wishOf,
+  DRAW_COST, DRAW_WEAPONS, ITEM_IDS, LIMITED, LIMIT_PITY, LIMIT_RATE, LUCK, LUCKS, PITY, PITY_TOP, REFUND, TALES, TEN, TOP_VR, TREASURES, VARIANTS, WEAPONS, canDraw, canTen, drawOmikuji, drawTen, freeDraw, gemsOf, isLimited, isWeapon, inBox, itemOf, limitedIn, namePts, ownItem, taleNow, tenCost, trText, useHyakki, vrOf, weaponAtk, wishOf,
   type Drawn, type ItemId, type Luck,
 } from "@/lib/hyakki";
 import { traitsOf, useOf } from "@/lib/hyakki-traits";
@@ -320,7 +320,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
           集めた物<small>{have}/{ITEM_IDS.length}</small>
         </h2>
         <p className="hy-hint">
-          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />、{VARIANTS[2].rate}%で<VBadge v={2} />の特別な版になります。武器の攻撃は金で{VARIANTS[1].mul}倍、ダイヤで{VARIANTS[2].mul}倍。宝物は攻撃+{VARIANTS[1].atk}と+{VARIANTS[2].atk}。同じ物で両方そろうと、最強の<VBadge v={3} />（{VARIANTS[3].mul}倍・+{VARIANTS[3].atk}）に。
+          どれを引いても、{VARIANTS[1].rate}%で<VBadge v={1} />、{VARIANTS[2].rate}%で<VBadge v={2} />の特別な版になります。<b>超大吉と限定は金{TOP_VR[1]}%・ダイヤ{TOP_VR[2]}%</b>で、同じ版は重ならず、まだ持っていないほうになります。武器の攻撃は金で{VARIANTS[1].mul}倍、ダイヤで{VARIANTS[2].mul}倍。宝物は攻撃+{VARIANTS[1].atk}と+{VARIANTS[2].atk}。同じ物で両方そろうと、最強の<VBadge v={3} />（{VARIANTS[3].mul}倍・+{VARIANTS[3].atk}）に。
         </p>
         <section className="hy-tier hy-r5">
           <h3>

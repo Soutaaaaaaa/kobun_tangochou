@@ -164,6 +164,8 @@ export const lvOf = (s: HyakkiSave, id: WeaponId) => Math.min(MAX_LV, s.lv[id] +
 export type Variant = 0 | 1 | 2 | 3;
 /** mul＝武器の攻撃の倍率（段と覚醒の分もふくめて掛ける）、atk＝宝物に足す攻撃。虹はくじから直には出ない（rate 0）。「あまりに強くしすぎないで」「もうちょい強くしてもいいかも」と言われ、ダイヤの2割増しほどにしてある */
 export const VARIANTS = { 1: { name: "金", rate: 4, mul: 1.5, atk: 10, color: "#ffd34d" }, 2: { name: "ダイヤ", rate: 1, mul: 2, atk: 25, color: "#a5f3ff" }, 3: { name: "虹", rate: 0, mul: 2.4, atk: 35, color: "#ff9fe5" } } as const;
+/** 超大吉と限定で、金・ダイヤが出る割合（%）。同じ物が何十回に1回しか出ないので、ふつうの割合では虹にまず届かない。片方だけ持っていれば、必ずもう片方になる */
+export const TOP_VR = { 1: 20, 2: 10 } as const;
 /** 持っている版。保存（vr）は金が1・ダイヤが2の足し算なので、両方あればそのまま3＝虹になる */
 export const vrOf = (s: HyakkiSave, id: ItemId) => (s.vr[id] & 3) as Variant;
 /**
@@ -418,9 +420,9 @@ export const ownItem = (s: HyakkiSave, id: ItemId) => (isWeapon(id) ? s.lv[id] :
 /** v＝今回出た版、refund＝もう最高の段で、代わりに返した霊玉 */
 /** v＝出た版。これで金とダイヤがそろったときは 3（虹） */
 export type Drawn = { id: ItemId; luck: Luck; v: Variant; lv: number; fresh: boolean; refund: number; lim: boolean; /** 天井で、選んでおいた物が出た */ wish: boolean };
-/** 天井（超大吉が必ず出る回）でもらう物として選べる物：おみくじに入っている超大吉で、まだ最高の段でないもの。限定は入れない */
-export const wishable = (s: HyakkiSave) => ITEM_IDS.filter((id) => itemOf(id).luck === "超大吉" && !isLimited(id) && inBox(s, id) && (isWeapon(id) ? lvOf(s, id) < MAX_LV : trLv(s, id) < MAX_TR));
-/** 選んでいる物。最高の段になったあとなどは、選んでいないのと同じ */
+/** 天井（超大吉が必ず出る回）でもらう物として選べる物：おみくじに入っている超大吉で、最高の段で虹にもなっている物は除く。限定は入れない */
+export const wishable = (s: HyakkiSave) => ITEM_IDS.filter((id) => itemOf(id).luck === "超大吉" && !isLimited(id) && inBox(s, id) && (vrOf(s, id) < 3 || (isWeapon(id) ? lvOf(s, id) < MAX_LV : trLv(s, id) < MAX_TR)));
+/** 選んでいる物。選べない物になったあとは、選んでいないのと同じ */
 export const wishOf = (s: HyakkiSave) => wishable(s).find((id) => id === s.wt.id) ?? null;
 export const wishFor = (id: ItemId | "") => updateHyakki(() => ({ wt: { at: Date.now(), id } }));
 /**
@@ -465,13 +467,15 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
     const from = mine.length > 0 && Math.random() < TALE_RATE ? mine : pool;
     const id = lim ? tale!.lim : wish ?? from[Math.floor(Math.random() * from.length)];
     const q = Math.random() * 100;
-    const v = q < VARIANTS[2].rate ? 2 : q < VARIANTS[2].rate + VARIANTS[1].rate ? 1 : 0;
+    const [gold, dia] = luck === "超大吉" ? [TOP_VR[1], TOP_VR[2]] : [VARIANTS[1].rate, VARIANTS[2].rate];
+    const roll = q < dia ? 2 : q < dia + gold ? 1 : 0;
+    const v = luck === "超大吉" && roll && s.vr[id] === roll ? 3 - roll : roll;
     const vr = s.vr[id] | v;
     const w = isWeapon(id);
     const fresh = !ownItem(s, id);
     const had = w ? lvOf(s, id) : trLv(s, id);
     const refund = had >= (w ? MAX_LV : MAX_TR) ? REFUND : 0;
-    res = { id, luck, v: vr === 3 && s.vr[id] !== 3 ? 3 : v, lv: refund ? had : had + 1, fresh, refund, lim, wish: !!wish };
+    res = { id, luck, v: vr === 3 && s.vr[id] !== 3 ? 3 : (v as Variant), lv: refund ? had : had + 1, fresh, refund, lim, wish: !!wish };
     return {
       // 最高の段になったあとは数えない
       ...(refund ? {} : w ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : { tr: { ...s.tr, [id]: s.tr[id] + 1 } }),
