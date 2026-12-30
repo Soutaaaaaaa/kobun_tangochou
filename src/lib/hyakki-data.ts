@@ -15,7 +15,7 @@ export const WEAK_MUL = 2;
 const BOWS: WeaponId[] = ["yumi", "kuwa", "yoshitsune", "yoichi", "raijodo", "azusa", "makako", "moroya", "michinaga", "hama", "akuta", "tametomo", "hidesato"];
 export const WEAK: Record<FoeId, { ids: WeaponId[]; name: string; why: string }> = {
   kitsune: { ids: BOWS, name: "弓", why: "玉藻前は、那須野で武士の矢に射られた。能『殺生石』" },
-  nekomata: { ids: ["uzuchi", "yumi", "ayame", "hama"], name: "卯槌・桃の弓・菖蒲の太刀・破魔弓", why: "退治した話はないので、魔よけの道具が効く" },
+  nekomata: { ids: ["uzuchi", "yumi", "ayame"], name: "卯槌・桃の弓・菖蒲の太刀", why: "退治した話はないので、魔よけの道具が効く" },
   oni: { ids: ["higekiri", "onimaru", "hari"], name: "髭切・鬼丸・針の刀", why: "渡辺綱が、羅生門の鬼の腕を斬った。能『羅生門』。針の刀は、一寸法師が鬼を追いはらった刀" },
   tsuchigumo: { ids: ["hizamaru"], name: "膝丸", why: "源頼光が斬り、刀は「蜘蛛切」とよばれた。『平家物語』剣巻" },
   tengu: { ids: ["juzumaru", "yoshitsune", "sanko"], name: "数珠丸・義経の弓・三鈷杵", why: "仏の力に負ける話が多い。能『鞍馬天狗』では、牛若（義経）に兵法を教えた" },
