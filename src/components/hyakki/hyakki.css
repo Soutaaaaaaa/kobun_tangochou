@@ -859,7 +859,7 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 .hy-parade .hy-lap { width: auto; padding: 3px 9px; border-radius: 12px; background: #ffd9a0; box-shadow: none; color: #2b1238; font-size: 12px; white-space: nowrap; }
 
 /* 図鑑：妖怪の札 */
-.hy-tabs.hy-tabs3 { grid-template-columns: repeat(3, 1fr); margin-top: 10px; } .hy-tabs3 small { margin-left: 5px; font-size: 12px; font-weight: 500; }
+.hy-tabs.hy-tabs3 { grid-template-columns: repeat(3, 1fr); margin-top: 10px; } .hy-tabs + .hy-tabs.hy-tabs3 { margin-top: -8px; } .hy-tabs3 small { margin-left: 5px; font-size: 12px; font-weight: 500; }
 .hy-foecards .hy-cell { grid-template-rows: none; padding: 0 0 10px; gap: 1px; }
 .hy-foecards .hy-token { width: 100%; margin-bottom: 4px; border-radius: 11px 11px 0 0; }
 .hy-foecards .hy-cell > small { padding: 0 6px; color: #d9c8ea; text-wrap: balance; }

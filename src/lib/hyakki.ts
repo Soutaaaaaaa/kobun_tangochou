@@ -440,6 +440,8 @@ export function limitedIn(today: string, id: WeaponId): { tale: Tale; days: numb
   const k = TALES.findIndex((x) => x.lim === id);
   return { tale: TALES[k], days: (k - TALES.indexOf(taleNow(today).tale) + TALES.length) % TALES.length };
 }
+/** 身につける所が空いていれば、新しい宝物をそのまま身につける */
+const wearNew = (s: HyakkiSave, id: ItemId): Partial<HyakkiSave> => (isWeapon(id) || (s.tq && s.tq2) || ownItem(s, id) ? {} : { ...(s.tq ? { tq2: id } : { tq: id }), tqAt: Date.now() });
 /**
  * tale＝物語のおみくじ。運の決まり方は同じで、その中の半分が物語の物になる。
  * ほかに、小吉の一部が限定の武器に変わる。LIMIT_PITY 回以内に必ず出る。
@@ -490,31 +492,35 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
       big: !lim && (luck === "大吉" || luck === "超大吉") ? n : s.big,
       top: !lim && luck === "超大吉" ? n : s.top,
       got: s.got + refund,
-      // 身につける所が空いていれば、新しい宝物をそのまま身につける
-      ...(w || (s.tq && s.tq2) || !fresh ? {} : { ...(s.tq ? { tq2: id } : { tq: id }), tqAt: Date.now() }),
+      ...wearNew(s, id),
     };
   });
   return res;
 }
 
-/* ---------- 指名：おみくじを引くたびに1点。たまった点で、好きな武器を1段もらう。金・ダイヤの版も選べる ---------- */
+/* ---------- 指名：おみくじを引くたびに1点。たまった点で、好きな武器か宝物を1段もらう。金・ダイヤの版も選べる ---------- */
 export type NameV = 0 | 1 | 2;
 /**
  * 運ごとの点（ふつう・金・ダイヤ）。版の力は小吉でも同じ倍率なので、掛け算ではなく、小吉でも高めにする。
- * くじでは、どれか1つが金になるのが25回に1回、ダイヤが100回に1回。好きな武器を選べる分、それより高い
+ * くじでは、どれか1つが金になるのが25回に1回、ダイヤが100回に1回。好きな物を選べる分、それより高い
  */
 export const NAME_COST: Record<Luck | "限定", readonly [number, number, number]> = { 小吉: [10, 50, 120], 吉: [20, 70, 150], 大吉: [40, 100, 200], 超大吉: [100, 200, 300], 限定: [150, 250, 400] };
-export const nameCost = (id: WeaponId, v: NameV = 0) => NAME_COST[luckName(id)][v];
+export const nameCost = (id: ItemId, v: NameV = 0) => NAME_COST[luckName(id)][v];
 export const namePts = (s: HyakkiSave) => (s.nm.b < 0 ? 0 : Math.max(0, s.draws - s.nm.b - s.nm.u));
 /** まだ段が上がるか（持っていない物もふくむ） */
-const canGrow = (s: HyakkiSave, id: WeaponId) => s.lv[id] === 0 || lvOf(s, id) < MAX_LV;
-/** 指名できる武器。金・ダイヤは、その版をまだ持っていなければ、最高の段の武器でも選べる */
-export const nameable = (s: HyakkiSave, v: NameV = 0) => WEAPON_IDS.filter((id) => (DRAW_WEAPONS.includes(id) || s.lv[id] > 0) && (v ? !(s.vr[id] & v) : canGrow(s, id)));
-export const canName = (s: HyakkiSave, id: WeaponId, v: NameV = 0) => nameable(s, v).includes(id) && namePts(s) >= nameCost(id, v);
-export const nameIt = (id: WeaponId, v: NameV = 0) =>
+const canGrow = (s: HyakkiSave, id: ItemId) => !ownItem(s, id) || (isWeapon(id) ? lvOf(s, id) < MAX_LV : trLv(s, id) < MAX_TR);
+/** 指名できる物。金・ダイヤは、その版をまだ持っていなければ、最高の段の物でも選べる */
+export const nameable = (s: HyakkiSave, v: NameV = 0) => ITEM_IDS.filter((id) => (!isWeapon(id) || DRAW_WEAPONS.includes(id) || s.lv[id] > 0) && (v ? !(s.vr[id] & v) : canGrow(s, id)));
+export const canName = (s: HyakkiSave, id: ItemId, v: NameV = 0) => nameable(s, v).includes(id) && namePts(s) >= nameCost(id, v);
+export const nameIt = (id: ItemId, v: NameV = 0) =>
   updateHyakki((s) =>
     canName(s, id, v)
-      ? { ...(canGrow(s, id) ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : {}), vr: { ...s.vr, [id]: s.vr[id] | v }, nm: { ...s.nm, u: s.nm.u + nameCost(id, v) } }
+      ? {
+          ...(!canGrow(s, id) ? {} : isWeapon(id) ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : { tr: { ...s.tr, [id]: s.tr[id] + 1 } }),
+          vr: { ...s.vr, [id]: s.vr[id] | v },
+          nm: { ...s.nm, u: s.nm.u + nameCost(id, v) },
+          ...wearNew(s, id),
+        }
       : {},
   );
 

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   CHARMS, FUSE, FUSE_COST, ITEM_IDS, MEMORY, PITY_TOP, VARIANTS, WEAPONS, canFuse, canName, fusable, fuse, gemsOf, guess, isWeapon, itemOf, luckName, loadout, lvOf, memoryPct, nameCost, nameIt, nameable, namePts, ownItem, saveKit, storePct, trLv, useHyakki, vrOf, wearKit, wearingKit, wishFor, wishOf, wishable,
-  type Gear, type HyakkiSave, type NameV, type Style, type Target, type Variant, type WeaponId,
+  type Gear, type HyakkiSave, type ItemId, type NameV, type Style, type Target, type Variant, type WeaponId,
 } from "@/lib/hyakki";
 import { gistOf } from "@/lib/hyakki-gist";
 import { traitsOf } from "@/lib/hyakki-traits";
@@ -173,26 +173,35 @@ export function FusePanel({ id, foe, st, gearFor, onShut }: { id: WeaponId; foe:
   );
 }
 
-/** 指名：おみくじを引いてたまった点で、好きな武器をもらう。金・ダイヤの版も選べる */
+/** 指名：おみくじを引いてたまった点で、好きな武器か宝物をもらう。金・ダイヤの版も選べる */
 export function NamePanel({ onShut }: { onShut: () => void }) {
   const { s } = useHyakki();
+  const [kind, setKind] = useState<"武器" | "宝物">("武器");
   const [v, setV] = useState<NameV>(0);
   const [got, setGot] = useState("");
-  const [pick, setPick] = useState<WeaponId | null>(null);
+  const [pick, setPick] = useState<ItemId | null>(null);
   const pts = namePts(s);
-  const list = useMemo(() => nameable(s, v).sort((a, b) => nameCost(a, v) - nameCost(b, v) || Number(s.lv[a] > 0) - Number(s.lv[b] > 0)), [s, v]);
+  const list = useMemo(() => nameable(s, v).filter((id) => isWeapon(id) === (kind === "武器")).sort((a, b) => nameCost(a, v) - nameCost(b, v) || Number(ownItem(s, a)) - Number(ownItem(s, b))), [s, v, kind]);
   const short = pick ? nameCost(pick, v) - pts : 0;
+  const bonus = (x: 1 | 2 | 3) => (kind === "武器" ? `攻撃${VARIANTS[x].mul}倍` : `攻撃+${VARIANTS[x].atk}`);
   /** もらったあとの版（金とダイヤがそろうと虹） */
-  const after = (id: WeaponId) => (s.vr[id] | v) as Variant;
-  const take = (id: WeaponId) => {
+  const after = (id: ItemId) => (s.vr[id] | v) as Variant;
+  const take = (id: ItemId) => {
     const up = after(id);
     nameIt(id, v);
     buzz([40, 60, 160]);
-    setGot(v ? `${WEAPONS[id].name}が${VARIANTS[up as 1 | 2 | 3].name}になった` : `${WEAPONS[id].name}をもらった`);
+    setGot(v ? `${itemOf(id).name}が${VARIANTS[up as 1 | 2 | 3].name}になった` : `${itemOf(id).name}をもらった`);
     setPick(null);
   };
   return (
     <Panel title="指名" sub={`いま${pts}点。おみくじを1回引くと1点`} onShut={onShut}>
+      <div className="hy-tabs" role="group" aria-label="もらう物">
+        {(["武器", "宝物"] as const).map((x) => (
+          <button key={x} aria-pressed={kind === x} onClick={() => (setKind(x), setPick(null), setGot(""))}>
+            {x}
+          </button>
+        ))}
+      </div>
       <div className="hy-tabs hy-tabs3" role="group" aria-label="もらう版">
         {([0, 1, 2] as const).map((x) => (
           <button key={x} aria-pressed={v === x} onClick={() => (setV(x), setPick(null), setGot(""))}>
@@ -202,8 +211,8 @@ export function NamePanel({ onShut }: { onShut: () => void }) {
       </div>
       <p className="hy-src">
         {v
-          ? `好きな武器の${VARIANTS[v].name}の版が手に入ります。段も1つ上がります（最高の段ならそのまま）。${VARIANTS[v].name}は武器の攻撃が${VARIANTS[v].mul}倍。金とダイヤがそろうと虹（${VARIANTS[3].mul}倍）になります。`
-          : "好きな武器が、おみくじで1回出たときと同じように手に入ります。"}
+          ? `${VARIANTS[v].name}は${bonus(v)}。金とダイヤがそろうと虹（${bonus(3)}）になります。段も1つ上がります。`
+          : `好きな${kind}が、おみくじで1回出たときと同じように手に入ります。`}
       </p>
       <ul className="hy-fuse">
         {list.map((id) => (
@@ -211,19 +220,19 @@ export function NamePanel({ onShut }: { onShut: () => void }) {
             <button aria-pressed={pick === id} className={`hy-r${rarity(id)}`} onClick={() => (setPick(id), setGot(""))}>
               <ItemIcon id={id} v={pick === id ? after(id) : vrOf(s, id)} />
               <b>
-                {WEAPONS[id].name} {v > 0 && after(id) === 3 && <VBadge v={3} />}
+                {itemOf(id).name} {v > 0 && after(id) === 3 && <VBadge v={3} />}
               </b>
               <em className={pts < nameCost(id, v) ? "hy-far" : ""}>{nameCost(id, v)}点</em>
               <small>
-                {luckName(id)}　{s.lv[id] ? `${lvOf(s, id)}段` : "まだ持っていない"}　{gistOf(s, id).when} {gistOf(s, id).v}
+                {luckName(id)}　{ownItem(s, id) ? `${isWeapon(id) ? lvOf(s, id) : trLv(s, id)}段` : "まだ持っていない"}　{gistOf(s, id).when} {gistOf(s, id).v}
               </small>
             </button>
           </li>
         ))}
       </ul>
-      {list.length === 0 && <p className="hy-none">もらえる武器は、もうありません</p>}
+      {list.length === 0 && <p className="hy-none">もらえる{kind}は、もうありません</p>}
       <button className="hy-big hy-paybtn" disabled={!pick || !canName(s, pick, v)} onClick={() => pick && take(pick)}>
-        <span role="status">{got || (pick ? `${v ? `${VARIANTS[v].name}の` : ""}${WEAPONS[pick].name}をもらう` : "武器を選ぶ")}</span>
+        <span role="status">{got || (pick ? `${v ? `${VARIANTS[v].name}の` : ""}${itemOf(pick).name}をもらう` : `${kind}を選ぶ`)}</span>
         {pick && <small>{short > 0 ? `あと${short}点` : `${nameCost(pick, v)}点を使う`}</small>}
       </button>
     </Panel>

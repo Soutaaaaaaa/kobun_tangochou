@@ -264,7 +264,7 @@ export default function Omikuji({ at, open, onClose }: { at: string; open: (v: s
               確率・集めた物 {have}/{ITEM_IDS.length}
             </button>
             <button className="hy-link" onClick={() => open("omikuji&at=name")}>
-              好きな武器を指名 {namePts(s)}点
+              好きな物を指名 {namePts(s)}点
             </button>
           </div>
         </div>

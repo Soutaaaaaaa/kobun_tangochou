@@ -104,7 +104,8 @@ export function gistOf(s: HyakkiSave, id: ItemId): Gist {
   const fx = FX_GIST[id];
   // 説明の文の最後の数字（「最初の3枚が1.5倍」なら 1.5倍）
   if (fx) return fx(TREASURES[id].fx!(Math.max(1, trLv(s, id))).match(/\+?[\d.]+(?:倍|%)/g)?.at(-1) ?? "");
-  const p = trPower(s, id);
+  // まだ持っていない物は、手に入れたとき（1段）の力で見せる。0段のままだと、力が0の物で落ちる
+  const p = trPower(trLv(s, id) ? s : { ...s, tr: { ...s.tr, [id]: 1 } }, id);
   const key = MAIN[id] ?? (Object.keys(p) as (keyof Power)[]).find((k) => p[k])!;
   return POWER_GIST[key](p[key] ?? 0);
 }
