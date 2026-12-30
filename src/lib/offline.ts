@@ -16,7 +16,7 @@ const READY = "/__ready";
 const BUILT = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
 /** /section/kg-any は、どのセクションにも使う見本（sw.js が番号を入れかえる） */
-const PATHS = ["/", "/study", "/words", "/review", "/recall", "/weak", "/random", "/mix", "/grammar", "/timeattack", "/calendar", "/settings", "/settings/updates", "/account", "/mine", "/section/kg-any"];
+const PATHS = ["/", "/study", "/words", "/review", "/recall", "/weak", "/random", "/mix", "/grammar", "/calendar", "/settings", "/settings/updates", "/account", "/mine", "/section/kg-any"];
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 

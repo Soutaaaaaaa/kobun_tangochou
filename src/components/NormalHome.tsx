@@ -169,12 +169,11 @@ export default function NormalHome() {
               <Icon.chev />
             </span>
           </Link>
-          <div className="home-tiles grid grid-cols-2 gap-2">
+          <div className="home-tiles grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-full">
             <Tile href="/random" icon={<Icon.dice />} label="ランダム出題" sub="範囲を選んで" />
             <Tile href="/weak" icon={<Icon.flag />} label="苦手リスト" sub={loading ? "–" : `${weak}語`} tone="shu" />
             <Tile href="/mix" icon={<Icon.split />} label="見分けドリル" sub="似た語を2択で" />
             <Tile href="/grammar" icon={<Icon.pen />} label="助動詞・敬語" sub="例文で見分ける" />
-            <Tile href="/timeattack" icon={<span aria-hidden className="text-lg leading-none">💣</span>} label="タイムアタック" sub="時間内に答える" />
             <Tile href="/calendar" icon={<Icon.cal />} label="カレンダー" sub="学習の記録" />
           </div>
         </section>

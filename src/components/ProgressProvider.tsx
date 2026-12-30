@@ -464,7 +464,7 @@ export default function ProgressProvider({
     };
   }, [supabase, userId, sendEdited]);
 
-  // ---------- 中断中の学習・タイムアタックの自己ベストをアカウントに保存する（kg_saves / cloud-store） ----------
+  // ---------- 中断中の学習・百鬼夜行などの記録をアカウントに保存する（kg_saves / cloud-store） ----------
   useEffect(() => {
     let alive = true;
     const pending = new Map<string, unknown>();

@@ -7,18 +7,16 @@ import { mergeMine, sameMine } from "./mine-merge";
 /**
  * 端末（localStorage）に置いている記録のうち、アカウント（Supabase の kg_saves）にも保存するもの：
  *   kobun-session:…  中断中の学習（新しく保存した方を残す。終えた・やめたものは「消した印」で、ほかの端末からも消す）
- *   kobun-ta-best:…  タイムアタックの自己ベスト（良い方を残す）
  *   kobun-game:…     百鬼夜行モードの武器・霊玉など（両方を合わせて、進んでいる方を残す）
  *   kobun-drill:…    見分けドリル・助動詞ドリルの記録（項目ごとに新しい方を残す）
  *   kobun-mine:…     自分で足した単語・漢字（語ごとに新しい方を残す）
  * アカウント側の名前は「kobun-」を取ったもの。通信するのは ProgressProvider。
  */
 const SESSION = "kobun-session:";
-const BEST = "kobun-ta-best:";
 const GAME = "kobun-game:";
 const DRILL = "kobun-drill:";
 const MINE = "kobun-mine:";
-const PREFIXES = [SESSION, BEST, GAME, DRILL, MINE];
+const PREFIXES = [SESSION, GAME, DRILL, MINE];
 
 export type CloudRow = { key: string; value: unknown };
 type Deleted = { deleted: true; at: number };
@@ -64,16 +62,6 @@ export const CLOUD_SYNCED = "kobun-cloud-synced";
 const isDeleted = (v: unknown): v is Deleted => !!v && typeof v === "object" && (v as Deleted).deleted === true;
 const atOf = (v: unknown) => (v && typeof v === "object" && typeof (v as { at?: unknown }).at === "number" ? (v as { at: number }).at : 0);
 
-/** 自己ベストの良さ（大きいほど良い）。数だけのもの＝解除数、{cleared,timeMs}＝解除数が多く、同じなら速い方 */
-function bestScore(v: unknown): number {
-  if (typeof v === "number") return v;
-  if (v && typeof v === "object") {
-    const { cleared, timeMs } = v as { cleared?: unknown; timeMs?: unknown };
-    if (typeof cleared === "number" && typeof timeMs === "number") return cleared * 1e9 - timeMs;
-  }
-  return -Infinity;
-}
-
 function readLocal(localKey: string): unknown {
   try {
     const raw = localStorage.getItem(localKey);
@@ -106,6 +94,8 @@ export function mergeFromCloud(rows: CloudRow[]): CloudRow[] {
 
   const gone = readGone();
   for (const key of keys) {
+    // 廃止したタイムアタックの自己ベスト（ta-best:）など、今は使わない記録には触らない
+    if (!isSynced(key)) continue;
     const local = readLocal(key) ?? (key.startsWith(SESSION) && gone[key] ? ({ deleted: true, at: gone[key] } satisfies Deleted) : undefined);
     const cloud = remote.get(key);
     if (key.startsWith(SESSION)) {
@@ -125,16 +115,10 @@ export function mergeFromCloud(rows: CloudRow[]): CloudRow[] {
       const merged = mergeDrill(local, cloud);
       if (local === undefined || !sameDrill(local, merged)) writeLocal(key, merged);
       if (cloud === undefined || !sameDrill(cloud, merged)) upload.push({ key: toCloud(key), value: merged });
-    } else if (key.startsWith(MINE)) {
+    } else {
       const merged = mergeMine(local, cloud);
       if (local === undefined || !sameMine(local, merged)) writeLocal(key, merged);
       if (cloud === undefined || !sameMine(cloud, merged)) upload.push({ key: toCloud(key), value: merged });
-    } else {
-      // 自己ベストは良い方を残す
-      const l = bestScore(local);
-      const c = bestScore(cloud);
-      if (c > l) writeLocal(key, cloud);
-      else if (l > c) upload.push({ key: toCloud(key), value: local });
     }
   }
   return upload;

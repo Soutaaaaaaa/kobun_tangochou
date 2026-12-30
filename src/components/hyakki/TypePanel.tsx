@@ -9,7 +9,7 @@ import { useSettings } from "@/lib/settings";
 import { CIRC, askTag, formOf, homographHint, saysOf, splitMean, type Word } from "@/lib/words";
 import { Keep } from "./parts";
 
-/** 1語の持ち時間（秒）・言えた・まちがえたときの増減。タイムアタックの「普通」と同じ */
+/** 1語の持ち時間（秒）・言えた・まちがえたときの増減 */
 const BASE = 30;
 const PER_MEAN = 12;
 const BONUS = 6;

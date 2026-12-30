@@ -306,7 +306,7 @@ export default function SettingsPage() {
           <Toggle
             id="haptics"
             label="振動"
-            desc="クイズやタイムアタックで、正解・不正解のときに端末を短く振動させます（対応している端末だけ。iPhone のブラウザは非対応）。"
+            desc="クイズや百鬼夜行で、正解・不正解のときに端末を短く振動させます（対応している端末だけ。iPhone のブラウザは非対応）。"
             checked={settings.haptics}
             onChange={(v) => {
               setSettings({ haptics: v });
@@ -327,7 +327,7 @@ export default function SettingsPage() {
           <Toggle
             id="show-forms"
             label="決まった形を先に表示"
-            desc="「さま」の「さま（を）変ふ」のように、決まった形のときだけの意味に、答える前からその形を出します。単語カードの表・タイムアタック・百鬼夜行に出ます。"
+            desc="「さま」の「さま（を）変ふ」のように、決まった形のときだけの意味に、答える前からその形を出します。単語カードの表と百鬼夜行に出ます。"
             checked={settings.showForms}
             onChange={(v) => setSettings({ showForms: v })}
           />
@@ -335,7 +335,7 @@ export default function SettingsPage() {
           <Toggle
             id="hide-count"
             label="意味の数をかくす"
-            desc="答える前に、意味がいくつあるかを出しません。1つ言うと「まだある」とだけ出て、全部言えると正解です。タイムアタックと百鬼夜行で使えます。"
+            desc="答える前に、意味がいくつあるかを出しません。1つ言うと「まだある」とだけ出て、全部言えると正解です。百鬼夜行で意味をタイプするときに使えます。"
             checked={settings.hideCount}
             onChange={(v) => setSettings({ hideCount: v })}
           />

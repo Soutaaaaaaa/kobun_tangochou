@@ -64,7 +64,7 @@ export default function GoalSettings() {
         <span className="grid gap-0.5 text-sm">
           <span className="font-bold">1日の目標問題数</span>
           <span className="text-xs leading-relaxed text-muted">
-            単語カード・クイズ・今日の復習で答えた数を数えます（カレンダーの数と同じ。タイムアタックは数えません）。達成するとお祝いが出て、トップに表示されます。
+            単語カード・クイズ・今日の復習で答えた数を数えます（カレンダーの数と同じ）。達成するとお祝いが出て、トップに表示されます。
           </span>
         </span>
         <div role="group" aria-label="1日の目標問題数" className="grid grid-cols-3 gap-1.5 min-[420px]:grid-cols-6">

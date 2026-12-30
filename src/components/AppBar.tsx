@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { canGoBackInApp } from "@/lib/nav-history";
 
-/** compact：クイズ・単語カード・タイムアタックなど学習中の画面。上の帯を低くして、問題を広く見せる */
+/** compact：クイズ・単語カードなど学習中の画面。上の帯を低くして、問題を広く見せる */
 type Props = { title: string; back?: string; right?: React.ReactNode; compact?: boolean };
 
 export default function AppBar({ title, back, right, compact }: Props) {

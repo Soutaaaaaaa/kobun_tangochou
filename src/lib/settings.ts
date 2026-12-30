@@ -36,7 +36,7 @@ export type Settings = {
   hyakkiOnce: boolean;
   /** 決まった形で使う意味に、答える前からその形（「さま（を）変ふ」で）を出す */
   showForms: boolean;
-  /** 答える前に、意味がいくつあるかを出さない（カードの表・タイムアタック・百鬼夜行） */
+  /** 答える前に、意味がいくつあるかを出さない（カードの表・百鬼夜行） */
   hideCount: boolean;
   /** 百鬼夜行の片手モード：ボタンを、その手の親指が届く下側に集める */
   oneHand: OneHand;
