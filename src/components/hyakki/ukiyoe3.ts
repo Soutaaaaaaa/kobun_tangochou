@@ -1,9 +1,8 @@
 /** 武器の絵（木版画ふう）。1本ごとに、名前の由来の場面を描く */
-import { te, C, P, fl, ln, at, br, katana, kt, ken, sky, grain, honoo, yu, fit, ya, kumo, foam, umi, maru, tsuki, kaze, ame, hanabira, hana, momiji, ha, kusa, hibana, yama, oni, hebi, obi, nagae, susuki, mato, tsume, ogi, type V } from "./ukiyoe";
+import { te, C, P, fl, ln, at, br, katana, kt, ken, sky, grain, honoo, yu, fit, ya, kumo, foam, umi, maru, tsuki, kaze, ame, hanabira, hana, momiji, ha, kusa, hibana, yama, oni, hebi, obi, nagae, susuki, mato, tsume, ogi, hikari, type V } from "./ukiyoe";
 const NIGHT:[string,number][]=[[C.yoru,0],["#1a2d4b",28],[C.ai,58],["#335d7e",88]];
 const DUSK:[string,number][]=[["#b0573f",0],[C.dai,18],["#e6b77c",38],[C.kami,62]];
 const g1=grain(C.kami,.05),g2=grain(C.sumi,.06);
-const hikari=(x:number,y:number,n:number,c:string,o:number,r=150,w=5,d0=0,span=360)=>Array.from({length:n},(_,i)=>{const a=(d0+i*span/n)*Math.PI/180,b=w*Math.PI/180;return fl(`M${x} ${y}L${P([x+r*Math.cos(a-b),y+r*Math.sin(a-b)])}L${P([x+r*Math.cos(a+b),y+r*Math.sin(a+b)])}Z`,c,o)}).join("");
 /** 星をつなぐ線 */
 const seiza=(ps:V[],c:string,w=1.4)=>ln("M"+ps.map(P).join("L"),c,w,.8)+ps.map(([x,y],i)=>maru(x,y,i%3?2.6:3.4,C.sumi)+maru(x,y,i%3?1.9:2.7,c)).join("");
 export const SCENES3={
