@@ -6,7 +6,7 @@ import { loadPart } from "@/lib/load-part";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AWAKE, MAX_AW, VARIANTS, canAwake, hornsOf, otakeNow, JUTSU, TRICK, BOSSES, BOSS_IDS, BOSS_WEAPON, DRAW_WEAPONS, luckName, nextSecond, DUOS, DUO_AT, DUO_GEM, GOALS, MAX_LV, MAX_TR, SETS, STAGE_WEAPONS, STYLES, TOWER_TOP, TREASURES, TREASURE_IDS, breakers, readyFor, WEAK, WEAK_MUL, WEAPONS, WEAPON_IDS, YOKAI,
-  adviseSoon, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, storePct, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
+  adviseSoon, anyFoe, awake, charmOf, duoOf, duoText, dwellMul, gemsOf, guess, lookAt, isWeakTo, isWeapon, loadout, lvOf, ougiOf, ownItem, powerText, putOn, raidNow, sameGear, setFull, storePct, styleOf, trLv, trText, upCost, useHyakki, vrOf, weaponAtk, weaponName,
   type Advice, type Bent, type FoeKind, type Gear, type Goal, type ItemId, type Look, type TreasureId, type YokaiId, type WeaponId,
 } from "@/lib/hyakki";
 import { useSettings } from "@/lib/settings";
@@ -86,7 +86,7 @@ function marksOf(s: ReturnType<typeof useHyakki>["s"], gear: Gear, foe: ReturnTy
 }
 
 /** 弱点と、1戦で与えるダメージの目安。もっと合う装備があれば、その場で変えられる */
-export function GearTip(p: { kind?: FoeKind; /** しかけを見せる、いつもの妖怪 */ trick?: YokaiId }) {
+export function GearTip(p: { kind?: FoeKind; /** どの相手にも合うおすすめを開く */ onAny?: () => void; /** しかけを見せる、いつもの妖怪 */ trick?: YokaiId }) {
   const { s } = useHyakki();
   const st = useStyle(p.kind ?? "");
   const [, redraw] = useState(0);
@@ -95,7 +95,7 @@ export function GearTip(p: { kind?: FoeKind; /** しかけを見せる、いつ�
   useEffect(() => (ready ? undefined : readyFoe(s, p.kind ?? "", st, () => redraw((n) => n + 1))), [ready, s, st, p.kind]);
   return ready ? <Tip {...p} /> : <p className="hy-foenote"><span>相手の強さを計算中</span></p>;
 }
-function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
+function Tip({ kind = "", trick, onAny }: { kind?: FoeKind; trick?: YokaiId; onAny?: () => void }) {
   const { s, foe, st, now, list } = useAdvice(kind, "max");
   const best = list?.[0];
   const [done, setDone] = useState(false);
@@ -122,14 +122,15 @@ function Tip({ kind = "", trick }: { kind?: FoeKind; trick?: YokaiId }) {
       ) : (
         done && <span className="hy-sharp">おすすめの装備にした</span>
       )}
+      {onAny && <button onClick={onAny}>どの相手にも合う装備</button>}
     </div>
   );
 }
 
 /** おすすめの理由。強さに効いている物を、短く並べる */
-function reasons(gear: Gear, foe: { id: Parameters<typeof isWeakTo>[1] }) {
+function reasons(gear: Gear, foe?: { id: Parameters<typeof isWeakTo>[1] }) {
   const out: [string, string][] = [];
-  for (const id of [gear.eq, gear.eq2]) if (id) out.push([WEAPONS[id].name, `${WEAK[foe.id].ids.includes(id) ? `弱点で${WEAK_MUL}倍。` : ""}${traitsOf(id).join("。")}`]);
+  for (const id of [gear.eq, gear.eq2]) if (id) out.push([WEAPONS[id].name, `${foe && WEAK[foe.id].ids.includes(id) ? `弱点で${WEAK_MUL}倍。` : ""}${traitsOf(id).join("。")}`]);
   return out;
 }
 
@@ -221,7 +222,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   }, [at, arms]);
   return (
     <>
-      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "look" || at.startsWith("fu-") || at === "kits" || at === "store" || mixing)}>
+      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "any" || at === "look" || at.startsWith("fu-") || at === "kits" || at === "store" || mixing)}>
         <div className="hy-foes" role="group" aria-label="戦う相手">
           {kinds.map((k) => {
             const f = foeFor(s, k, today, st);
@@ -336,11 +337,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
       {at === "kits" && <KitPanel onShut={onClose} />}
       {at === "store" && <StorePanel onShut={onClose} />}
       {mixing && <FusePanel id={mixing} foe={foe} st={st} gearFor={mixGear} onShut={onClose} />}
-      {at === "best" && (
-        <Panel title="おすすめの装備" sub={`${foe.name}と戦うとき`} onShut={onClose}>
-          {list && list.length > 1 ? <Picks list={list} {...ctx} /> : <p className="hy-none">計算中</p>}
-        </Panel>
-      )}
+      {(at === "best" || at === "any") && <BestPanel any={at === "any"} list={list} onShut={onClose} {...ctx} />}
       {at === "look" && (
         <Panel title="1枚ごとのダメージ" sub={`${foe.name}と戦うとき`} onShut={onClose}>
           <Bars look={now} />
@@ -359,6 +356,116 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
 }
 
 type Ctx = Pick<ReturnType<typeof useAdvice>, "s" | "foe" | "st"> & { now: Look };
+
+/** おすすめの装備。選んだ相手に合うものと、どの相手にも合うものを切り替える */
+function BestPanel({ any, list, onShut, ...ctx }: { any: boolean; list: Advice[] | null; onShut: () => void } & Ctx) {
+  const [all, setAll] = useState(any);
+  return (
+    <Panel title="おすすめの装備" sub={all ? "相手をえらばない" : `${ctx.foe.name}と戦うとき`} onShut={onShut}>
+      <div className="hy-tabs">
+        <button aria-pressed={!all} onClick={() => setAll(false)}>
+          この相手に
+        </button>
+        <button aria-pressed={all} onClick={() => setAll(true)}>
+          どの相手にも
+        </button>
+      </div>
+      {all ? <AnyPicks {...ctx} /> : list && list.length > 1 ? <Picks list={list} {...ctx} /> : <p className="hy-none">計算中</p>}
+    </Panel>
+  );
+}
+
+const ANY = {
+  max: { name: "ダメージが出やすい", text: "弱点や妖術がちがう8体と戦った平均で、ダメージがいちばん大きい" },
+  gem: { name: "霊玉が集まりやすい", text: "これから出てくる妖怪8体から始めた平均で、1戦の霊玉がいちばん多い" },
+};
+/** 相手をしぼらないおすすめ。ダメージと霊玉は、比べる相手がちがうので別々に計算する */
+function AnyPicks({ s, st }: Ctx) {
+  // 装備を替えたときは、計算し直すあいだも前の答えを出しておく（一瞬消えないように）
+  const [got, setGot] = useState<Partial<Record<"max" | "gem", { a: Advice; dmg: number; gem: number }>>>({});
+  useEffect(() => {
+    let stop = () => {};
+    const run = (goals: ("max" | "gem")[]) => {
+      const [goal, ...rest] = goals;
+      if (!goal) return;
+      const foe = anyFoe(s, goal);
+      stop = adviseSoon(s, foe, st, [goal], ([a]) => {
+        const { dmg, gem } = guess(s, foe, st);
+        setGot((old) => ({ ...old, [goal]: { a, dmg, gem } }));
+        run(rest);
+      });
+    };
+    run(["max", "gem"]);
+    return () => stop();
+  }, [s, st]);
+  return (
+    <>
+      <ul className="hy-picks">
+        {(["max", "gem"] as const).map((goal) => {
+          const x = got[goal];
+          const on = !!x && sameGear(x.a.gear, s);
+          const [then, now] = !x ? [0, 0] : goal === "gem" ? [Math.round(x.a.gem), Math.round(x.gem)] : [x.a.dmg, x.dmg];
+          return (
+            <li key={goal} className={on ? "hy-on" : ""}>
+              <h2 className="hy-brush">{ANY[goal].name}</h2>
+              <p className="hy-src">{ANY[goal].text}</p>
+              {!x ? (
+                <p className="hy-none">計算中</p>
+              ) : (
+                <>
+                  <Four gear={x.a.gear} s={s} />
+                  <p>
+                    {goal === "gem" ? "1戦で霊玉 およそ+" : "1戦で約"}
+                    <b className="hy-num">{then}</b>
+                    {!on && <span className={then > now ? "hy-good" : ""}>今の{times(then, now)}倍</span>}
+                  </p>
+                  {!on && <Diff label="今の装備と" now={now} then={then} />}
+                  <details>
+                    <summary>くわしく見る</summary>
+                    <Why gear={x.a.gear} s={s} />
+                  </details>
+                  <button className="hy-big" disabled={on} onClick={() => putOn(x.a.gear)}>
+                    {on ? "装備中" : "この装備にする"}
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hy-hint">
+        相手を選ばずに使える組み合わせです。1体だけなら「この相手に」のほうが強いことがあります。10語のうち8語を正解したときの平均の目安で、ダメージは、倒れない相手に当て続けたときの合計です。
+      </p>
+    </>
+  );
+}
+
+/** 武器の強みと、相棒の技・宝物の効果 */
+function Why({ gear, s, foe }: { gear: Gear; s: Ctx["s"]; foe?: Ctx["foe"] }) {
+  const d = duoOf(gear);
+  return (
+    <dl>
+      {reasons(gear, foe).map(([n, t]) => (
+        <div key={n}>
+          <dt>{n}</dt>
+          <dd>{t}</dd>
+        </div>
+      ))}
+      {d && s.pl.includes(d.id) && (
+        <div>
+          <dt>相棒の技</dt>
+          <dd>「{d.name}」{duoText(d)}</dd>
+        </div>
+      )}
+      {[gear.tq, gear.tq2].map((id) => id && (
+        <div key={id}>
+          <dt>{TREASURES[id].name}</dt>
+          <dd>{trText(s, id)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
   // 中身が同じおすすめは、1つにまとめる
@@ -392,29 +499,7 @@ function Picks({ list, now, s, foe, st }: { list: Advice[] } & Ctx) {
                     <BarKey ghost />
                   </>
                 )}
-              <dl>
-                {reasons(a.gear, foe).map(([n, t]) => (
-                  <div key={n}>
-                    <dt>{n}</dt>
-                    <dd>{t}</dd>
-                  </div>
-                ))}
-                {(() => {
-                  const d = duoOf(a.gear);
-                  return d && s.pl.includes(d.id) ? (
-                    <div>
-                      <dt>相棒の技</dt>
-                      <dd>「{d.name}」{duoText(d)}</dd>
-                    </div>
-                  ) : null;
-                })()}
-                {[a.gear.tq, a.gear.tq2].map((id) => id && (
-                  <div key={id}>
-                    <dt>{TREASURES[id].name}</dt>
-                    <dd>{trText(s, id)}</dd>
-                  </div>
-                ))}
-              </dl>
+                <Why gear={a.gear} s={s} foe={foe} />
               </details>
               <button className="hy-big" disabled={on} onClick={() => putOn(a.gear)}>
                 {on ? "装備中" : "この装備にする"}

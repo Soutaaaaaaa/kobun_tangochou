@@ -1135,7 +1135,9 @@ export type Target = { kind: FoeKind; id: FoeId; name: string; hp: number; max: 
   /** 倒したあとに出てくる、いつもの妖怪の番号と残り体力。百物語は何話目か */
   stage: number; rest: number; floor: number;
   /** 倒したときの霊玉（挑戦の分は、装備で変わらないので0） */
-  prize: number };
+  prize: number;
+  /** 特定の相手にしぼらないとき（anyFoe）の、いろいろな相手。DEALS の1通りごとに1体ずつ当てる */
+  many?: readonly Target[] };
 /** いつもの妖怪を倒したときの霊玉。js＝使ってくる妖術（装備で消していても、もらえる） */
 export const killGem = (js: readonly JutsuId[]) => GEM.kill + JUTSU_GEM * js.length;
 /** 百物語の1話を終えたときの霊玉 */
@@ -1162,6 +1164,20 @@ export function targetOf(s: HyakkiSave, kind: FoeKind, today: string): Target {
     return { ...usual, kind, id: kind as BossId, name: b.name, hp: max, max, heal: b.heal, armor: b.armor, size: BOSS_HAND, js: bossJutsu(kind as BossId, s.boss[kind as BossId]), prize: bossGem(s.boss[kind as BossId]) };
   }
   return usual;
+}
+
+/**
+ * どの相手にも合う装備を探すときの相手。DEALS の8通りの戦いに、ちがう相手を1体ずつ当てて平均する。妖術は、今出てくる相手と同じ数。
+ * max＝倒れない8体（いつもの妖怪5・強敵3。倒すと残りのダメージがむだになるので、体力でそろえる）、gem＝これから出てくる8体（倒すほど霊玉が入る）
+ */
+export function anyFoe(s: HyakkiSave, goal: "max" | "gem"): Target {
+  const base: Target = { ...targetOf(s, "", ""), id: "andon", name: "いろいろな相手", js: [], many: undefined };
+  const many = DEALS.map((_, k): Target => {
+    if (goal === "gem") return targetOf({ ...s, stage: s.stage + k, dmg: 0 }, "", "");
+    const id: FoeId = k < YOKAI.length ? YOKAI[k].id : BOSS_IDS[k - YOKAI.length];
+    return { ...base, id, hp: 1e12, max: 1e12, js: yokaiJutsu(s.stage + k), prize: 0 };
+  });
+  return { ...base, many };
 }
 
 /** その相手を倒したあとに出てくる相手（実際の戦いと同じ順）。おすすめを探すとき何千回も呼ぶので、答えを覚えておく */
@@ -1357,7 +1373,7 @@ export type Guess = { dmg: number; gem: number; slain: number; win: number };
 function average(k: Kit, gear: Gear, foe: Target, st: Style, deals: readonly Deal[] = DEALS, often = false): Guess {
   const sum = { dmg: 0, gem: 0, slain: 0, win: 0 };
   for (const d of deals) {
-    const r = trial(k, gear, foe, st, d, { slips: often ? d.often : d.slips });
+    const r = trial(k, gear, foe.many?.[DEALS.indexOf(d)] ?? foe, st, d, { slips: often ? d.often : d.slips });
     sum.dmg += r.dmg;
     sum.gem += r.gem;
     sum.slain += r.slain;

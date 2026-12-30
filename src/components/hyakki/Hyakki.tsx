@@ -235,7 +235,7 @@ function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほ�
               体力 {left}/{y.max}
             </span>
           </div>
-          <GearTip trick={y.id} />
+          <GearTip trick={y.id} onAny={() => open("arms&at=any")} />
           <Parade stage={s.stage} now={y.id} />
           <p className="hy-todo">{goal > 0 && todayAnswers >= goal && todo.v === "battle" ? "今日の目標は達成。もう1戦するなら" : "今日やること"}</p>
           <div className="hy-go">
