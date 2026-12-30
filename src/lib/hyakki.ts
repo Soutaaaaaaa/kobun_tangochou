@@ -497,13 +497,26 @@ export function drawOmikuji(today: string, tale: Tale | null = null): Drawn | nu
   return res;
 }
 
-/* ---------- 指名：おみくじを引くたびに1点。たまった点で、好きな武器を1段もらう（金・ダイヤにはならない） ---------- */
-export const NAME_COST = { 小吉: 10, 吉: 20, 大吉: 40, 超大吉: 100, 限定: 150 } as const;
-export const nameCost = (id: WeaponId) => (isLimited(id) ? NAME_COST["限定"] : NAME_COST[WEAPONS[id].luck]);
+/* ---------- 指名：おみくじを引くたびに1点。たまった点で、好きな武器を1段もらう。金・ダイヤの版も選べる ---------- */
+export type NameV = 0 | 1 | 2;
+/**
+ * 運ごとの点（ふつう・金・ダイヤ）。版の力は小吉でも同じ倍率なので、掛け算ではなく、小吉でも高めにする。
+ * くじでは、どれか1つが金になるのが25回に1回、ダイヤが100回に1回。好きな武器を選べる分、それより高い
+ */
+export const NAME_COST: Record<Luck | "限定", readonly [number, number, number]> = { 小吉: [10, 50, 120], 吉: [20, 70, 150], 大吉: [40, 100, 200], 超大吉: [100, 200, 300], 限定: [150, 250, 400] };
+export const nameCost = (id: WeaponId, v: NameV = 0) => NAME_COST[luckName(id)][v];
 export const namePts = (s: HyakkiSave) => (s.nm.b < 0 ? 0 : Math.max(0, s.draws - s.nm.b - s.nm.u));
-export const nameable = (s: HyakkiSave) => WEAPON_IDS.filter((id) => (DRAW_WEAPONS.includes(id) || s.lv[id] > 0) && (s.lv[id] === 0 || lvOf(s, id) < MAX_LV));
-export const canName = (s: HyakkiSave, id: WeaponId) => nameable(s).includes(id) && namePts(s) >= nameCost(id);
-export const nameIt = (id: WeaponId) => updateHyakki((s) => (canName(s, id) ? { wd: { ...s.wd, [id]: s.wd[id] + 1 }, nm: { ...s.nm, u: s.nm.u + nameCost(id) } } : {}));
+/** まだ段が上がるか（持っていない物もふくむ） */
+const canGrow = (s: HyakkiSave, id: WeaponId) => s.lv[id] === 0 || lvOf(s, id) < MAX_LV;
+/** 指名できる武器。金・ダイヤは、その版をまだ持っていなければ、最高の段の武器でも選べる */
+export const nameable = (s: HyakkiSave, v: NameV = 0) => WEAPON_IDS.filter((id) => (DRAW_WEAPONS.includes(id) || s.lv[id] > 0) && (v ? !(s.vr[id] & v) : canGrow(s, id)));
+export const canName = (s: HyakkiSave, id: WeaponId, v: NameV = 0) => nameable(s, v).includes(id) && namePts(s) >= nameCost(id, v);
+export const nameIt = (id: WeaponId, v: NameV = 0) =>
+  updateHyakki((s) =>
+    canName(s, id, v)
+      ? { ...(canGrow(s, id) ? { wd: { ...s.wd, [id]: s.wd[id] + 1 } } : {}), vr: { ...s.vr, [id]: s.vr[id] | v }, nm: { ...s.nm, u: s.nm.u + nameCost(id, v) } }
+      : {},
+  );
 
 /** 10回続けて引く。1回ずつ引くのと、確率も「必ず出る」までの数え方も同じ */
 export function drawTen(today: string, tale: Tale | null = null): Drawn[] {

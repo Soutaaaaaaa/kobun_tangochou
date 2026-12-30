@@ -1086,7 +1086,7 @@ html[data-motion="reduce"] :is(.hy-try-cut, .hy-try-shot, .hy-try-ougi, .hy-try-
 .hy-fuse { display: grid; gap: 8px; }
 .hy-fuse button { display: grid; grid-template-columns: 48px 1fr auto; gap: 0 12px; align-items: center; width: 100%; min-height: 64px; padding: 6px 12px 6px 8px; border-radius: 12px; background: rgb(255 255 255 / .09); text-align: left; }
 .hy-fuse button[aria-pressed="true"] { background: rgb(255 217 160 / .2); box-shadow: inset 0 0 0 2px #ffd9a0; } .hy-fuse button:disabled { opacity: .55; }
-.hy-fuse .hy-icon { grid-row: 1 / 3; width: 48px; height: 48px; } .hy-fuse b { font-size: 16px; } .hy-fuse em { font-style: normal; font-weight: 700; color: #ffd63a; } .hy-fuse .hy-far { color: #cbbfd9; } .hy-fuse small { grid-column: 2 / 4; font-size: 12px; line-height: 1.45; color: #cbbfd9; }
+.hy-fuse .hy-icon { grid-row: 1 / 3; width: 48px; height: 48px; } .hy-fuse b { font-size: 16px; } .hy-fuse button > em { font-style: normal; font-weight: 700; color: #ffd63a; } .hy-fuse .hy-far { color: #cbbfd9; } .hy-fuse small { grid-column: 2 / 4; font-size: 12px; line-height: 1.45; color: #cbbfd9; }
 .hy-paybtn { position: sticky; bottom: 0; z-index: 2; } .hy-paybtn:disabled { opacity: 1; background: #5c3a4c; color: #d9c8d4; }
 .hy-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hy-links .hy-link { padding: 0; white-space: nowrap; }
 .hy-paybtn { display: grid; place-content: center; justify-items: center; line-height: 1.3; } .hy-paybtn small { margin: 0; }
