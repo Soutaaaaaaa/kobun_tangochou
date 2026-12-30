@@ -12,7 +12,7 @@ import {
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
-import { WEAPON_RANK, type RankRow } from "@/lib/weapon-rank-raw";
+import { TREASURE_RANK, WEAPON_RANK, type RankRow } from "@/lib/hyakki-rank-raw";
 import { termsOf, traitsOf, useOf } from "@/lib/hyakki-traits";
 import { aimFor, foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
@@ -319,8 +319,10 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             <em>+{kit.store}%</em>
           </button>
           <button className="hy-krow" onClick={() => pick("rank")}>
-            <b>武器ランキング</b>
-            <span>{WEAPON_IDS.length}本を同じ条件で比べた順位</span>
+            <b>ランキング</b>
+            <span>
+              武器{WEAPON_IDS.length}本と宝物{TREASURE_IDS.length}種の、強さの順位
+            </span>
           </button>
         </div>
         <div ref={shelf} className="hy-tabs hy-tabs4">
@@ -448,12 +450,20 @@ function AnyPicks({ s, st }: Ctx) {
 
 /** 同じ点数なら、同じ順位 */
 const placeOf = (list: RankRow[], score: number) => list.findIndex((r) => r[1] === score) + 1;
-/** 武器ランキング：全部の武器を、同じ条件で比べた順位（持ち物では変わらない） */
-function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: WeaponId) => void; onShut: () => void }) {
+/** ランキング：全部の武器と宝物を、同じ条件で比べた順位（持ち物では変わらない） */
+function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: ItemId) => void; onShut: () => void }) {
+  const [what, setWhat] = useState<"武器" | "宝物">("武器");
   const [goal, setGoal] = useState<"max" | "gem">("max");
-  const list = WEAPON_RANK[goal];
+  const list: RankRow[] = (what === "武器" ? WEAPON_RANK : TREASURE_RANK)[goal];
   return (
-    <Panel title="武器ランキング" sub="最高まで鍛えたときの強さ" onShut={onShut}>
+    <Panel title={`${what}ランキング`} sub="最高まで鍛えたときの強さ" onShut={onShut}>
+      <div className="hy-tabs">
+        {(["武器", "宝物"] as const).map((k) => (
+          <button key={k} aria-pressed={what === k} onClick={() => setWhat(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
       <div className="hy-tabs">
         <button aria-pressed={goal === "max"} onClick={() => setGoal("max")}>
           ダメージ
@@ -462,12 +472,12 @@ function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: WeaponId) 
           霊玉
         </button>
       </div>
-      <p className="hy-src">その武器を入れた、いちばん{goal === "max" ? "ダメージが出る" : "霊玉が集まる"}組どうしで比べています。数字は、1位を100としたときの{goal === "max" ? "ダメージ" : "霊玉"}です。</p>
+      <p className="hy-src">その{what}を入れた、いちばん{goal === "max" ? "ダメージが出る" : "霊玉が集まる"}組どうしで比べています。数字は、1位を100としたときの{goal === "max" ? "ダメージ" : "霊玉"}です。</p>
       <ol className="hy-rank">
         {list.map(([id, score, eq, eq2, tq, tq2]) => {
           const n = placeOf(list, score);
-          const own = s.lv[id] > 0;
-          const mates = [eq === id ? eq2 : eq, tq, tq2].filter((x): x is ItemId => !!x).map(nameOf);
+          const own = isWeapon(id) ? s.lv[id] > 0 : s.tr[id] > 0;
+          const mates = [eq, eq2, tq, tq2].filter((x): x is ItemId => !!x && x !== id).map(nameOf);
           const row = (
             <>
               <strong className="hy-brush">{n}</strong>
@@ -484,7 +494,7 @@ function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: WeaponId) 
                   <i style={{ width: `${score}%` }} />
                 </i>
                 <small>
-                  {eq === id ? "1本目" : "2本目"}に。合うのは {mates.join("・")}
+                  {eq === id ? "1本目に。" : eq2 === id ? "2本目に。" : ""}合うのは {mates.join("・")}
                 </small>
               </span>
               <em>{Math.round(score)}</em>
@@ -498,7 +508,7 @@ function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: WeaponId) 
         })}
       </ol>
       <p className="hy-hint">
-        どの武器も10段・極覚醒、宝物は最高の段とし、武器2本と宝物2つの組み合わせを全部試した結果です。弱点や妖術がちがう8体と戦い、10語のうち8語を正解したときの平均で比べました。金・ダイヤの版、護符、合成は入れていません。今の持ち物でいちばん強い組は「おすすめ」に出ます。
+        どの武器も10段・極覚醒、宝物は最高の段とし、武器2本と宝物2つの組み合わせを全部試した結果です。弱点や妖術がちがう8体と戦い、10語のうち8語を正解したときの平均で比べました。蔵の力は、全部集めたときの大きさです。金・ダイヤの版、護符、合成は入れていません。今の持ち物でいちばん強い組は「おすすめ」に出ます。
       </p>
     </Panel>
   );
