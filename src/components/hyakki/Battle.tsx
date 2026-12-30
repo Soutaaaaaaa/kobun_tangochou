@@ -195,7 +195,7 @@ export default function Battle({ kind: kind0, from, onAgain, onClose }: { kind: 
 
 function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { hand: Word[]; kind: BattleKind; typed: boolean; from: SavedFight | null; onAgain: () => void; onClose: () => void }) {
   const { progress, record, days } = useProgress();
-  const [{ hyakkiOnce }] = useSettings();
+  const [{ hyakkiOnce, hideCount }] = useSettings();
   const currentBook = useGameBook();
   // 戦い方は、始めたときのものを最後まで使う
   const [typed] = useState(typed0);
@@ -763,7 +763,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
   const note: Badge | null = trick && trick.tone !== "good" && (start.ids.includes("uzuchi") || start.ids.includes("goshin") || start.fu === "nu") && (y.id === "nekomata" || y.id === "tsuchigumo") ? { icon: trick.icon, name: "防いだ", text: `${start.fu === "nu" ? "「ず」の護符" : "魔よけ"}で、しかけが効かない`, tone: "good" } : trick;
   const js = jutsuOn(start, y.js);
   const sharp = start.sharp(y.id) && !y.then && !y.unit && seesWeak(js, g.hits);
-  const spells = jutsuNotes(start, js, { ...g, typed }, w);
+  const spells = jutsuNotes(start, js, { ...g, typed }, w, hideCount);
   const edges = w && !g.busy && !y.unit ? edgeNotes(armsFree(js, g.combo + 1) ? start : unarmed(start), edgeAt(g, w, progress.get(w.n), comboFrom(start, g.combo, g.saved) + 1, false, typed, start), g.saved) : [];
   const soul = w && g.phase === 1 ? start.souls.get(w.n) : undefined;
   const theirs: Badge[] = [
@@ -1125,7 +1125,7 @@ function trickNote(g: G, typed: boolean): Badge | null {
 }
 
 /** 妖術のうち、次の1枚に関わるものの印 */
-function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { typed: boolean }, w?: Word): Badge[] {
+function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { typed: boolean }, w: Word | undefined, hideCount: boolean): Badge[] {
   // 護身剣があれば、攻撃は下がらない
   const shield = k.ids.includes("goshin");
   const out: Badge[] = [];
@@ -1134,7 +1134,7 @@ function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { t
   if (g.foe.rule === "three") add("three", "まだ", `「まだ」が3回で負け（いま${g.miss}回）`, { dots: [g.miss, 3] });
   if (g.foe.rule === "fast" && w) {
     const sec = g.typed ? FAST.type * saysOf(w).length : FAST.card;
-    add("toki", "急げ", g.typed ? `${sec}秒以内に全部言えば当たる` : `${sec}秒以内にめくれば当たる`, { big: `${sec}秒` });
+    add("toki", "急げ", g.typed ? (hideCount ? `意味1つにつき${FAST.type}秒以内に、全部言えば当たる` : `${sec}秒以内に全部言えば当たる`) : `${sec}秒以内にめくれば当たる`, g.typed && hideCount ? {} : { big: `${sec}秒` });
   }
   if (g.foe.rule === "combo") add("ren", g.combo >= 2 ? "当たる" : "連で当たる", g.combo >= 2 ? "3連になるので当たる" : `あと${2 - g.combo}連で当たるようになる`, g.combo >= 2 ? { tone: "good" } : { dots: [g.combo, 2] });
   if (g.foe.then) add("nigeru", "逃げる", `あと${g.sp.bite}枚で逃げる`, { big: `${g.sp.bite}枚` });
@@ -1155,7 +1155,8 @@ function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { t
     }
     if (id === "fuin" && g.combo < 2) add(id, "武器封じ", `武器の強みが効かない。あと${3 - g.combo}連`, { dots: [g.combo, 3] });
     if (id === "kakushi" && g.hits < 2) add(id, "弱点隠し", `弱点が効かない。あと${2 - g.hits}回当てる`, { dots: [g.hits, 2] });
-    if (id === "kyusho" && w && w.means.length >= 3) add(id, "急所", "意味が3つ以上ある語なので、攻撃が2倍", { big: "×2", tone: "good" });
+    if (id === "kyusho" && hideCount) add(id, "急所", "意味が3つ以上ある語なら、攻撃が2倍", { tone: "off" });
+    else if (id === "kyusho" && w && w.means.length >= 3) add(id, "急所", "意味が3つ以上ある語なので、攻撃が2倍", { big: "×2", tone: "good" });
   }
   return out;
 }

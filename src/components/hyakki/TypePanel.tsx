@@ -61,7 +61,7 @@ export default function TypePanel({
   if (st.turn !== turn) setSt(fresh());
   // 答えた瞬間に待たせないように、この語の意味を比べる準備を先にしておく
   useEffect(() => (w ? prepareMeans(saysOf(w)) : undefined), [w]);
-  const [{ showForms }] = useSettings();
+  const [{ showForms, hideCount }] = useSettings();
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
   const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));
   // キーボードを出しておくとき true。閉じている（答えを見せている・終わった）ときは、フォーカスを戻さない
@@ -160,7 +160,7 @@ export default function TypePanel({
     }
     if (hit.length) {
       buzz(15);
-      say(`あと${saysOf(w).length - found.size}つ`, true);
+      say(hideCount ? "正解　まだある" : `あと${saysOf(w).length - found.size}つ`, true);
     } else {
       buzz(60);
       say(`ちがう　−${PENALTY}秒`, false);
@@ -215,20 +215,23 @@ export default function TypePanel({
                 </Keep>
               )}
             </div>
-            <ol aria-label={`意味は${saysOf(w).length}つ`}>
+            <ol aria-label={hideCount ? "言えた意味" : `意味は${saysOf(w).length}つ`}>
               {saysOf(w).map((m, k) => {
                 const ok = st.found.has(k);
                 const { tag, text } = splitMean(m);
+                // 番号や空きの札でも意味の数がわかるので、言えたもの（と、先に出す形）だけを並べる
+                if (hideCount && !ok && !(showForms && formOf(m))) return null;
                 return (
                   <li key={k} className={ok ? "hy-hitm" : ""}>
-                    {CIRC[k]}
+                    {!hideCount && CIRC[k]}
                     {ok ? (tag ? `［${tag}］${text}` : text) : showForms && formOf(m)}
                   </li>
                 );
               })}
+              {hideCount && st.found.size < saysOf(w).length && <li aria-hidden="true">？</li>}
             </ol>
           </div>
-          <div className={`hy-time ${st.left <= 5 ? "hy-late" : ""}`} role="img" aria-label={`残り${Math.ceil(st.left)}秒`}>
+          <div className={`hy-time ${st.left <= 5 ? "hy-late" : ""}`} role="img" aria-label={hideCount && st.left > 10 ? "残り時間" : `残り${Math.ceil(st.left)}秒`}>
             <i style={{ transform: `scaleX(${st.left / st.full})` }} />
           </div>
         </>

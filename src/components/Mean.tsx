@@ -69,14 +69,15 @@ export function QuizMean({ w }: { w: Word }) {
 
 /** カードの表に出す、決まった形で使う意味の形（④「さま（を）変ふ」で）。設定がオフか、なければ何も出さない */
 export function FormHints({ w, className }: { w: Word; className: string }) {
-  const [{ showForms }] = useSettings();
+  const [{ showForms, hideCount }] = useSettings();
   const list = showForms ? w.means.map((m, i) => [CIRC[i], formOf(m)] as const).filter(([, f]) => f) : [];
   if (!list.length) return null;
   return (
     <span className={className}>
       {list.map(([c, f]) => (
         <span key={c} className="block">
-          {w.means.length > 1 && c}
+          {/* 番号でも意味の数がわかるので、かくす設定では出さない */}
+          {w.means.length > 1 && !hideCount && c}
           {f}
         </span>
       ))}

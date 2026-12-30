@@ -431,7 +431,7 @@ function Game({
     const add = L.bonus * fresh.length;
     setDeadline((d) => d + add * 1000);
     setFull((f) => Math.max(f, remain + add));
-    flash(wrong.length ? `正解！ ＋${add}秒（ちがう答え −${L.penalty}秒）` : `正解！ ＋${add}秒`, true);
+    flash(wrong.length ? `正解！ ＋${add}秒（ちがう答え −${L.penalty}秒）` : hideCount ? `正解！ まだある　＋${add}秒` : `正解！ ＋${add}秒`, true);
   };
 
   useEffect(() => {
@@ -440,7 +440,9 @@ function Game({
     return () => clearTimeout(t);
   }, [toast]);
 
-  const [{ showForms }] = useSettings();
+  const [{ showForms, hideCount }] = useSettings();
+  // 爆発したあとは答えを見せるので、かくさない
+  const veil = hideCount && !exploded;
   const hint = homographHint(w);
   const showKanji = L.showKanji && w.kanji && w.book !== "kanbun";
 
@@ -459,7 +461,8 @@ function Game({
         <div className="flex items-center justify-center gap-3">
           <Bomb frac={remain / full} danger={remain <= 5} exploded={exploded && remain <= 0} />
           <div className={`font-word text-[44px] font-black tabular-nums leading-none ${remain <= 5 ? "text-shu" : ""}`} aria-live="off">
-            {remain.toFixed(1)}
+            {/* 持ち時間は意味の数で変わるので、かくす設定では残り10秒から出す */}
+            {veil && remain > 10 ? "？" : remain.toFixed(1)}
             <small className="ml-1 font-body text-sm font-medium text-muted">秒</small>
           </div>
         </div>
@@ -515,13 +518,14 @@ function Game({
           「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。反語は「<b>いや〜ない</b>」や「<b>〜ない</b>」だけでもOK
         </p>
         <p className="text-center text-[13px] text-muted">
-          意味は <b className="text-ink">{saysOf(w).length}</b> つ。すべて答えると解除！
+          {veil ? "意味の数はかくしています。" : <>意味は <b className="text-ink">{saysOf(w).length}</b> つ。</>}すべて答えると解除！
         </p>
         <ol className="grid gap-1.5">
           {saysOf(w).map((m, i) => {
             const ok = found.has(i);
             const lost = exploded && !ok;
             const { tag, text } = splitMean(m);
+            if (veil && !ok && !(showForms && formOf(m))) return null;
             return (
               <li
                 key={i}
@@ -529,7 +533,7 @@ function Game({
                   ok ? "border-take bg-take-soft" : lost ? "border-shu bg-shu-soft" : "border-dashed border-line bg-surface-2"
                 }`}
               >
-                <span className="font-bold text-muted">{CIRC[i] ?? i + 1}</span>
+                {!veil && <span className="font-bold text-muted">{CIRC[i] ?? i + 1}</span>}
                 {ok || lost ? (
                   <span>
                     {tag && <span className="mr-1 text-xs text-muted">[{tag}]</span>}

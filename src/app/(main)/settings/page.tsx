@@ -332,6 +332,14 @@ export default function SettingsPage() {
             onChange={(v) => setSettings({ showForms: v })}
           />
           <Divider />
+          <Toggle
+            id="hide-count"
+            label="意味の数をかくす"
+            desc="答える前に、意味がいくつあるかを出しません。1つ言うと「まだある」とだけ出て、全部言えると正解です。タイムアタックと百鬼夜行で使えます。"
+            checked={settings.hideCount}
+            onChange={(v) => setSettings({ hideCount: v })}
+          />
+          <Divider />
           <div className="grid gap-2">
             <span className="grid gap-0.5 text-sm">
               <span className="font-bold">中断した学習を開いたとき</span>
