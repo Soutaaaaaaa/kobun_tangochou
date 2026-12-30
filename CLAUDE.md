@@ -2,7 +2,7 @@
 
 ## 編集してよいリポジトリ
 
-- このアプリ（古文単語帳アプリ「古典学習帳」）の作業では、このリポジトリ（GitHub `Soutaaaaaaa/-`、フォルダ `/home/user/-`）だけを編集する。
+- このアプリ（古文単語帳アプリ「古典学習帳」）の作業では、このリポジトリ（GitHub `Soutaaaaaaa/kobun_tangochou`。前の名前は `Soutaaaaaaa/-`。フォルダは、この `CLAUDE.md` がある所＝`/home/user/kobun_tangochou` か `/home/user/-`）だけを編集する。
 - ほかのリポジトリ（大学受験計画アプリ「勉強クエスト」＝ `Soutaaaaaaa/benkyo-quest`、隣のフォルダ `/home/user/benkyo-quest` など）のファイル編集・コミット・プッシュ・PR 作成はしない。参考に読むのはよい。`.claude/hooks/guard-repo.sh` が隣のフォルダへの書き込みを自動で止める。
 - ほかのリポジトリの変更が必要になったら、勝手に変更せず、必要な変更の内容を伝えてユーザーに確認する。
 - `/clear` で会話を消したあとも、新しい会話でも、このルールを守る。
