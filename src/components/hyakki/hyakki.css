@@ -681,6 +681,14 @@ html[data-motion="reduce"] .hy-dmg, html[data-motion="reduce"] .hy-note { transf
 .hy-puts .hy-gain { background: none; color: #fff; font-size: 13px; }
 .hy-forge { margin: 0; } .hy-forge:disabled { opacity: .5; } .hy-forge small { margin-left: 10px; font-weight: 500; }
 .hy-scroll .hy-four { margin: 6px 0; }
+.hy-rank { display: grid; margin: 10px 0 0; padding: 0; list-style: none; }
+.hy-rank > li { border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.hy-rank > li > * { display: grid; grid-template-columns: 34px 48px minmax(0, 1fr) 34px; align-items: center; gap: 10px; width: 100%; padding: 10px 0; text-align: left; }
+.hy-rank strong { font-size: 24px; font-weight: 400; text-align: center; color: #cbbcd8; } .hy-rank .hy-top strong { font-size: 32px; color: #ffce3a; }
+.hy-rank .hy-icon { width: 48px; height: 48px; }
+.hy-rank .hy-rtx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; white-space: normal; min-width: 0; line-height: 1.4; } .hy-rank b { font-size: 15px; } .hy-rank small { white-space: normal; font-size: 12px; font-weight: 500; color: #cbbcd8; } .hy-rank b small { margin-left: 8px; color: var(--r); }
+.hy-rank .hy-rtx > i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); } .hy-rank i > i { display: block; height: 100%; border-radius: 3px; background: var(--r); }
+.hy-rank em { font-style: normal; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .hy-scroll .hy-picks > li:last-child { border: 0; }
 .hy-scroll .hy-picks h2 { font-size: 25px; }
 .hy-picks summary { width: fit-content; min-height: 44px; line-height: 44px; font-size: 14px; color: #ffd9a0; cursor: pointer; }

@@ -12,6 +12,7 @@ import {
 import { useSettings } from "@/lib/settings";
 import { isKnown } from "@/lib/progress";
 import { gistOf } from "@/lib/hyakki-gist";
+import { WEAPON_RANK, type RankRow } from "@/lib/weapon-rank-raw";
 import { termsOf, traitsOf, useOf } from "@/lib/hyakki-traits";
 import { aimFor, foeFor, foeReady, readyFoe, warmPower } from "@/lib/hyakki-dare";
 import { computeStreak, dayKey } from "@/lib/streak";
@@ -222,7 +223,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
   }, [at, arms]);
   return (
     <>
-      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "any" || at === "look" || at.startsWith("fu-") || at === "kits" || at === "store" || mixing)}>
+      <Sheet title="武器蔵" right={<Gems n={gems} />} onClose={onClose} inert={!!(weapon || treasure || at === "best" || at === "any" || at === "rank" || at === "look" || at.startsWith("fu-") || at === "kits" || at === "store" || mixing)}>
         <div className="hy-foes" role="group" aria-label="戦う相手">
           {kinds.map((k) => {
             const f = foeFor(s, k, today, st);
@@ -317,6 +318,10 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             <span>集めるほど、攻撃が上がる</span>
             <em>+{kit.store}%</em>
           </button>
+          <button className="hy-krow" onClick={() => pick("rank")}>
+            <b>武器ランキング</b>
+            <span>{WEAPON_IDS.length}本を同じ条件で比べた順位</span>
+          </button>
         </div>
         <div ref={shelf} className="hy-tabs hy-tabs4">
           {TABS.map(([k, name]) => (
@@ -335,6 +340,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
       {treasure && <TreasureCard key={treasure} id={treasure} {...ctx} onShut={onClose} />}
       {at.startsWith("fu-") && <CharmCard id={at.slice(3)} {...ctx} onShut={onClose} />}
       {at === "kits" && <KitPanel onShut={onClose} />}
+      {at === "rank" && <RankPanel s={s} onPick={pick} onShut={onClose} />}
       {at === "store" && <StorePanel onShut={onClose} />}
       {mixing && <FusePanel id={mixing} foe={foe} st={st} gearFor={mixGear} onShut={onClose} />}
       {(at === "best" || at === "any") && <BestPanel any={at === "any"} list={list} onShut={onClose} {...ctx} />}
@@ -437,6 +443,64 @@ function AnyPicks({ s, st }: Ctx) {
         相手を選ばずに使える組み合わせです。1体だけなら「この相手に」のほうが強いことがあります。10語のうち8語を正解したときの平均の目安で、ダメージは、倒れない相手に当て続けたときの合計です。
       </p>
     </>
+  );
+}
+
+/** 同じ点数なら、同じ順位 */
+const placeOf = (list: RankRow[], score: number) => list.findIndex((r) => r[1] === score) + 1;
+/** 武器ランキング：全部の武器を、同じ条件で比べた順位（持ち物では変わらない） */
+function RankPanel({ s, onPick, onShut }: { s: Ctx["s"]; onPick: (id: WeaponId) => void; onShut: () => void }) {
+  const [goal, setGoal] = useState<"max" | "gem">("max");
+  const list = WEAPON_RANK[goal];
+  return (
+    <Panel title="武器ランキング" sub="最高まで鍛えたときの強さ" onShut={onShut}>
+      <div className="hy-tabs">
+        <button aria-pressed={goal === "max"} onClick={() => setGoal("max")}>
+          ダメージ
+        </button>
+        <button aria-pressed={goal === "gem"} onClick={() => setGoal("gem")}>
+          霊玉
+        </button>
+      </div>
+      <p className="hy-src">その武器を入れた、いちばん{goal === "max" ? "ダメージが出る" : "霊玉が集まる"}組どうしで比べています。数字は、1位を100としたときの{goal === "max" ? "ダメージ" : "霊玉"}です。</p>
+      <ol className="hy-rank">
+        {list.map(([id, score, eq, eq2, tq, tq2]) => {
+          const n = placeOf(list, score);
+          const own = s.lv[id] > 0;
+          const mates = [eq === id ? eq2 : eq, tq, tq2].filter((x): x is ItemId => !!x).map(nameOf);
+          const row = (
+            <>
+              <strong className="hy-brush">{n}</strong>
+              <ItemIcon id={id} />
+              <span className="hy-rtx">
+                <b>
+                  {nameOf(id)}
+                  <small>
+                    {luckName(id)}
+                    {!own && "・まだ持っていない"}
+                  </small>
+                </b>
+                <i aria-hidden="true">
+                  <i style={{ width: `${score}%` }} />
+                </i>
+                <small>
+                  {eq === id ? "1本目" : "2本目"}に。合うのは {mates.join("・")}
+                </small>
+              </span>
+              <em>{Math.round(score)}</em>
+            </>
+          );
+          return (
+            <li key={id} className={`hy-r${rarity(id)} ${n <= 3 ? "hy-top" : ""}`}>
+              {own ? <button onClick={() => onPick(id)}>{row}</button> : <div>{row}</div>}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="hy-hint">
+        どの武器も10段・極覚醒、宝物は最高の段とし、武器2本と宝物2つの組み合わせを全部試した結果です。弱点や妖術がちがう8体と戦い、10語のうち8語を正解したときの平均で比べました。金・ダイヤの版、護符、合成は入れていません。今の持ち物でいちばん強い組は「おすすめ」に出ます。
+      </p>
+    </Panel>
   );
 }
 
