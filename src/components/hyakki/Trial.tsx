@@ -65,7 +65,7 @@ export default function Trial({ s, id, onClose }: { s: HyakkiSave; id: WeaponId;
           )}
         </div>
         <div key={k} className={`hy-try-arm ${step ? (w.bow ? "hy-try-shot" : "hy-try-cut") : ""}`}>
-          <ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} />
+          <ItemIcon id={id} v={vrOf(s, id)} up={awake(s, id)} bare />
         </div>
         <h2 className="hy-brush">{w.name}</h2>
         <div className="hy-try-foot">

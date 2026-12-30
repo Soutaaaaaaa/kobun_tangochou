@@ -1,10 +1,10 @@
 "use client";
 
 import { memo, useCallback, useRef } from "react";
-import { ONCE_BOOST, TYPE_BOOST, VARIANTS, isLimited, itemOf, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
+import { ONCE_BOOST, TYPE_BOOST, VARIANTS, isLimited, isWeapon, itemOf, learnedTotal, rankOf, type ItemId, type Variant } from "@/lib/hyakki";
 import type { ProgressMap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
-import { ITEM_ART, STARS, variantArt } from "./art3";
+import { STARS, TREASURES, variantArt, weaponTile } from "./art3";
 
 /** 動きを減らす設定か */
 export const calm = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,17 +101,24 @@ const AURA2 = `${Array.from({ length: 16 }, (_, k) => `<path transform="rotate($
 /** 絵の枠（-6〜126）の中の位置を、％に直す */
 const pc = (x: number) => `${(x / 132) * 100}%`;
 const FULL = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
-/** 武器・宝物の絵。v＝1は金、2はダイヤの版 */
-export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up = 0 }: { id: ItemId; v?: Variant; dark?: boolean; /** 覚醒の段階 */ up?: number }) {
-  const art = v && !dark ? variantArt(ITEM_ART[id], v) : ITEM_ART[id];
-  if (dark || (!v && !up)) return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
+/** 武器・宝物の絵。v＝1は金、2はダイヤの版（武器は、武器の所だけを塗りかえる） */
+export const ItemIcon = memo(function ItemIcon({ id, v = 0, dark, up = 0, bare }: { id: ItemId; v?: Variant; dark?: boolean; /** 覚醒の段階 */ up?: number; /** 武器だけを、背景なしで出す（手に持つとき） */ bare?: boolean }) {
+  const tile = isWeapon(id);
+  const art = tile ? "" : v && !dark ? variantArt(TREASURES[id], v) : TREASURES[id];
+  if (!tile && (dark || (!v && !up))) return <svg className="hy-icon" viewBox="-6 -6 132 132" aria-hidden="true" style={dark ? { filter: "brightness(0) invert(.45)", opacity: 0.6 } : undefined} dangerouslySetInnerHTML={{ __html: art }} />;
   // 回る光とまたたく星は、1つずつ別の SVG にして、その SVG ごと動かす（1枚の SVG の中で動かすと、毎コマ絵が描き直しになって重い）
   return (
     <span className="hy-icon hy-live" aria-hidden="true">
       {up > 0 && <svg className="hy-aura" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: up > 1 ? AURA2 : AURA }} />}
-      <svg className="hy-art" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: art }} />
-      {v > 0 &&
-        STARS[v as 1 | 2].map(([x, y, r], k) => (
+      {tile ? (
+        // ふだんは背景つきの1枚絵。まだ持っていない武器は、色をぬいて暗くする
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={bare ? "hy-tile hy-bare" : `hy-tile ${up ? "hy-up" : ""}`} src={weaponTile(id, dark ? 3 : v, bare)} alt="" draggable={false} />
+      ) : (
+        <svg className="hy-art" viewBox="-6 -6 132 132" style={FULL} dangerouslySetInnerHTML={{ __html: art }} />
+      )}
+      {v > 0 && !dark &&
+        STARS[v as 1 | 2].slice(0, tile ? 1 : 4).map(([x, y, r], k) => (
           <svg key={k} className="hy-twinkle" viewBox="-1 -1 2 2" style={{ position: "absolute", left: pc(x - r + 6), top: pc(y - r + 6), width: pc(2 * r), height: pc(2 * r), animationDelay: `${-k * 0.7}s` }}>
             <path d="M0-1Q0 0 1 0Q0 0 0 1Q0 0-1 0Q0 0 0-1Z" fill="#fff" />
           </svg>

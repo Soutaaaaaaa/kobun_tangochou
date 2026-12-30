@@ -900,7 +900,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
               {g.flipped ? (
                 <>
                   <button className="hy-ok" onClick={() => judge(true)}>
-                    <ItemIcon id={start.gear.eq} />← 覚えた
+                    <ItemIcon id={start.gear.eq} bare />← 覚えた
                   </button>
                   <button className="hy-ng" onClick={() => judge(false)}>
                     まだ →

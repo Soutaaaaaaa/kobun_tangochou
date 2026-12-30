@@ -1,27 +1,13 @@
-/** おみくじで出る武器と宝物の絵（120×120）。金・ダイヤの版は、同じ絵の明るさに色を当て直して作る */
-import type { ItemId, TreasureId, WeaponId } from "@/lib/hyakki-save";
-import { WEAPON_ART, katana } from "./art";
-import { TREASURE_ART, WEAPON_ART2 } from "./art2";
-import { arrow, beads, bow, diag } from "./art-parts";
-import { TREASURES4, WEAPONS4 } from "./art4";
-import { WEAPONS5 } from "./art5";
-import { TREASURES6, WEAPONS6 } from "./art6";
-
-const WEAPONS3: Partial<Record<WeaponId, string>> = {
-  uzuchi: `<g transform="rotate(-20 60 50)"><path d="M56 50H66V104H56Z" fill="#c98443"/><rect x="24" y="20" width="74" height="38" rx="8" fill="#e8b27a"/><path d="M24 28C24 22 28 20 32 20V58C28 58 24 56 24 50ZM98 28C98 22 94 20 90 20V58C94 58 98 56 98 50Z" fill="#a9623a"/><path d="M44 20V58M78 20V58" stroke="#e0263f" stroke-width="6"/></g><path d="M62 62C40 70 34 88 24 112M66 62C58 80 58 96 52 114M70 62C78 80 82 96 84 114M72 60C92 70 98 88 106 106" stroke-width="4.5" fill="none" stroke-linecap="round" stroke="#ffc94d"/><path d="M64 62C48 76 46 94 38 114M71 61C86 76 92 94 96 112" stroke-width="4" fill="none" stroke-linecap="round" stroke="#46b8a8"/>`,
-  kuwa: `${bow("#8a5a34", "#b9d873")}<path d="M20 30L92 94" stroke="#a8bf6a" stroke-width="4" stroke-linecap="round"/><path d="M99 101L78 94 90 81Z" fill="#e6edc9"/><path d="M20 30C8 34 8 46 18 50 22 44 24 38 20 30ZM22 30C24 18 36 14 44 22 38 30 30 32 22 30ZM30 40C24 48 28 58 38 58 40 50 38 44 30 40ZM34 38C40 30 50 32 52 42 44 46 38 44 34 38Z" fill="#7fae4a"/>`,
-  yoshitsune: `<path d="M4 88C16 78 26 78 38 88S60 98 72 88 94 78 116 88V116H4Z" fill="#2f78c4"/><path d="M4 98C16 90 26 90 38 98S60 106 72 98 94 90 116 98" stroke="#cfe9ff" stroke-width="3" fill="none"/><g transform="rotate(8 60 60) translate(4 -10)">${bow("#1c2b52", "#e0263f")}</g><path d="M4 106C20 98 34 98 48 106S84 112 116 104V118H4Z" fill="#7cc4ff" opacity=".85"/>`,
-  iwatoshi: diag(`<g transform="translate(-9 6) scale(.95)"><rect x="-18" y="56" width="92" height="8" rx="4" fill="#7a2a22"/><path d="M-6 56V64M6 56V64M18 56V64M30 56V64M42 56V64" stroke="#ffc94d" stroke-width="3"/><rect x="68" y="50" width="8" height="20" rx="3" fill="#ffc94d"/><path d="M76 54C96 56 112 50 128 30 134 54 116 72 76 68Z" fill="#dfe8f5"/><path d="M78 66C104 68 122 56 128 36" stroke="#fff" stroke-width="2.4" fill="none"/></g>`),
-  yoichi: `<path d="M84 112L56 62 112 62Z" fill="#e0263f"/><circle cx="84" cy="78" r="9" fill="#ffd34d"/><path d="M84 112L70 62M84 112L98 62M84 112V62" stroke="#fff0cf" stroke-width="1.6"/>${bow("#2b1b45", "#ff5d5d")}<path d="M20 30L78 82" stroke="#fff0cf" stroke-width="4" stroke-linecap="round"/><path d="M74 74L88 78 94 98 76 90 70 84Z" fill="#ffd9a0"/><path d="M20 30L18 45 30 52 33 41ZM20 30L35 26 43 37 33 41Z" fill="#fff"/>`,
-  nukemaru: `${katana("#d8f3dc", "#ffc94d", "#14463f", "#9be3a5")}${diag(`<path d="M78 82C96 80 114 74 128 66L131 76C116 86 98 92 79 93Z" fill="#1f6d57"/><path d="M90 80L92 92M106 76L110 88" stroke="#ffc94d" stroke-width="3.5"/>`)}<path d="M14 36C24 26 34 40 26 48S14 62 28 66" stroke="#2f9d6b" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="14" cy="34" r="6" fill="#2f9d6b"/><circle cx="12" cy="32" r="1.8" fill="#ffd34d"/>`,
-  raijodo: `${bow("#3b2470", "#ffe45c", "#ffe45c")}${arrow("#ffe9a8", "#ffe45c", "#8f7bff")}<path d="M70 4L48 36H62L50 62 84 28H68L82 4Z" fill="#ffe45c"/><path d="M104 70L92 88H100L94 104 114 82H105L112 70Z" fill="#ffe45c"/>`,
-  juzumaru: `${katana("#e6dcf7", "#ffc94d", "#3b2470", "#d6b0ff")}${beads([[30, 82], [22, 90], [18, 100], [24, 109], [34, 112], [44, 109], [48, 100], [45, 90], [38, 83]], 5.5, "#8f5bd0")}<circle cx="34" cy="80" r="7.5" fill="#ffc94d"/><path d="M34 116V122" stroke="#e0263f" stroke-width="6"/>`,
-  odenta: `${diag(`<path d="M34 51C64 49 94 45 120 36 117 52 98 66 34 70Z" fill="#ffe3e0"/><path d="M36 66C70 65 100 58 116 42" stroke="#fff" stroke-width="2.4" fill="none"/><path d="M42 58H80" stroke="#e59a9a" stroke-width="3"/><rect x="26" y="45" width="9" height="30" rx="3" fill="#ffc94d"/><rect x="-4" y="53" width="31" height="14" rx="5" fill="#a81e33"/><path d="M2 53L10 67M10 53L18 67M18 53L25 67M10 53L2 67M18 53L10 67M25 53L18 67" stroke="#fff0cf" stroke-width="2"/>`)}`,
-  mikazuki: `<path d="M44 6A40 40 0 1 0 92 58 32 32 0 1 1 44 6Z" fill="#ffe9a8" opacity=".95"/>${katana("#cfe0ff", "#ffc94d", "#1b2a63", "#a9c8ff", 11)}${diag(`<g fill="none" stroke="#5f8fe0" stroke-width="2.2" stroke-linecap="round"><path d="M50 53A5 5 0 0 0 58 55"/><path d="M68 51A5 5 0 0 0 76 53"/><path d="M86 48A5 5 0 0 0 94 49"/></g>`)}`,
-  futsu: `<g stroke="#fff2b0" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M96 4V14M116 24H106M112 6L104 14M72 10L78 18M110 48L102 42"/></g>${diag(`<path d="M32 53H92C104 53 114 48 120 40 124 58 112 68 92 68H32Z" fill="#f3e7b8"/><path d="M34 65H92C104 65 114 60 119 50" stroke="#fff" stroke-width="2.6" fill="none"/><path d="M34 57H86" stroke="#c9a23a" stroke-width="2"/><rect x="24" y="47" width="9" height="27" rx="2" fill="#c9a23a"/><rect x="2" y="54" width="23" height="13" rx="3" fill="#8a5a1c"/><circle cx="-4" cy="60.5" r="9" fill="none" stroke="#ffd34d" stroke-width="5"/>`)}`,
-  ohabari: `<path d="M116 6C104 14 96 8 88 20 80 14 76 26 66 28 70 38 56 40 56 50L78 66C92 62 88 52 100 48 100 38 112 34 108 24Z" fill="#ff5a2a"/><path d="M108 14C100 22 94 20 90 30 82 28 76 38 70 42L82 56C88 50 88 44 96 40 96 32 106 28 108 14Z" fill="#ffc94d"/>${diag(`<path d="M30 50L98 47 126 60 98 73 30 70Z" fill="#ffd9c4"/><path d="M30 60H124" stroke="#e0552a" stroke-width="3"/><path d="M30 50L98 47 126 60H30Z" fill="#fff" opacity=".5"/><path d="M20 38L34 48V72L20 82 25 60Z" fill="#ffc94d"/><rect x="-4" y="54" width="27" height="12" rx="3" fill="#7a1f1a"/><path d="M-4 48V72" stroke="#ffc94d" stroke-width="8" stroke-linecap="round"/>`)}`,
-  nuboko: `<path d="M2 96C18 86 30 86 44 96S74 106 90 96 110 90 118 94V120H2Z" fill="#1f6fa8"/><path d="M2 106C18 98 30 98 44 106S74 114 90 106 110 100 118 104" stroke="#9fe8ff" stroke-width="3" fill="none"/><path d="M96 12L38 86" stroke="#b9862b" stroke-width="7" stroke-linecap="round"/><path d="M88 22L80 33M72 43L64 53" stroke="#fff0cf" stroke-width="7"/><path d="M46 64L58 74 20 108 30 78Z" fill="#6fe8ff"/><path d="M52 69L22 106" stroke="#fff" stroke-width="2.5"/><circle cx="52" cy="68" r="9" fill="#2fbf8f"/><circle cx="50" cy="65" r="3" fill="#fff"/><circle cx="99" cy="9" r="8" fill="#e0476c"/><path d="M78 74C84 82 86 86 82 90S72 88 74 82ZM98 58C102 64 104 68 100 71S92 69 94 65Z" fill="#9fe8ff"/>`,
-};
+/** おみくじの宝物の絵（120×120）と、武器の絵（ukiyoe1〜3）のまとめ役。金・ダイヤの版は、同じ絵の明るさに色を当て直して作る */
+import type { TreasureId, WeaponId } from "@/lib/hyakki-save";
+import { TREASURE_ART } from "./art2";
+import { beads } from "./art-parts";
+import { TREASURES4 } from "./art4";
+import { TREASURES6 } from "./art6";
+import { held } from "./ukiyoe";
+import { SCENES1 } from "./ukiyoe1";
+import { SCENES2 } from "./ukiyoe2";
+import { SCENES3 } from "./ukiyoe3";
 
 const TREASURES3: Partial<Record<TreasureId, string>> = {
   takimono: `<path d="M50 40C40 28 60 22 50 6M70 40C62 30 80 22 72 10" stroke="#e8dcff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/><path d="M34 46H86L92 56H28Z" fill="#ffc94d"/><path d="M42 46V52M52 46V52M62 46V52M72 46V52" stroke="#7a3b2a" stroke-width="4"/><path d="M20 56H100C102 84 86 98 60 98S18 84 20 56Z" fill="#46307c"/><path d="M26 66C40 72 80 72 94 66" stroke="#ffc94d" stroke-width="4" fill="none"/><circle cx="60" cy="80" r="8" fill="#e0476c"/><path d="M34 92L28 112H40L46 96ZM86 92L92 112H80L74 96Z" fill="#ffc94d"/>`,
@@ -37,16 +23,19 @@ const TREASURES3: Partial<Record<TreasureId, string>> = {
   kusuri: `<path d="M4 116L38 72 48 80 60 66 72 80 82 72 116 116Z" fill="#46548f"/><path d="M38 72L48 80 60 66 72 80 82 72 74 62H46Z" fill="#eaf2ff"/><path d="M60 62C44 46 74 36 58 20 50 10 62 4 60 -4" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".6"/><path d="M48 30H72V42C90 48 94 66 88 80 84 90 74 94 60 94S36 90 32 80C26 66 30 48 48 42Z" fill="#fff0cf"/><path d="M33 62C46 70 74 70 87 62 91 76 84 90 60 90S29 76 33 62Z" fill="#c46bff"/><path d="M46 24H74V34H46Z" fill="#e0263f"/><path d="M44 36H76" stroke="#ffc94d" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="76" r="4" fill="#fff" opacity=".8"/><circle cx="68" cy="72" r="3" fill="#fff" opacity=".8"/>`,
 };
 
-export const ITEM_ART = { ...WEAPON_ART, ...WEAPON_ART2, ...WEAPONS3, ...WEAPONS4, ...WEAPONS5, ...WEAPONS6, ...TREASURE_ART, ...TREASURES3, ...TREASURES4, ...TREASURES6 } as Record<ItemId, string>;
+export const TREASURES = { ...TREASURE_ART, ...TREASURES3, ...TREASURES4, ...TREASURES6 } as Record<TreasureId, string>;
+/** 武器の絵。1枚が大きいので、使うときに作る */
+const SCENES: Record<WeaponId, () => string> = { ...SCENES1, ...SCENES2, ...SCENES3 };
 
 /** 金（1）・ダイヤ（2）の絵の上でまたたく星 [中心x, 中心y, 半径]。絵の中では動かさず、ItemIcon が1つずつ別の層で重ねる */
 export const STARS: Record<1 | 2, [number, number, number][]> = { 1: [[98, 26, 13], [24, 90, 9]], 2: [[98, 24, 17], [22, 88, 12], [82, 96, 9], [26, 26, 8]] };
 /** 明るさ（0・¼・½・¾・1）ごとの色 [赤, 緑, 青]。あいだの明るさは、両どなりを混ぜる */
-const RAMP: Record<1 | 2, number[][]> = {
+const RAMP: Record<1 | 2 | 3, number[][]> = {
   1: [[0.36, 0.72, 0.96, 1, 1], [0.16, 0.42, 0.72, 0.88, 0.98], [0.02, 0.06, 0.16, 0.45, 0.82]],
   2: [[0.1, 0.22, 0.45, 0.8, 1], [0.22, 0.58, 0.88, 0.98, 1], [0.58, 0.92, 1, 1, 1]],
+  3: [[0.06, 0.13, 0.2, 0.27, 0.34], [0.04, 0.1, 0.16, 0.23, 0.3], [0.1, 0.18, 0.26, 0.34, 0.42]],
 };
-function tint(hex: string, v: 1 | 2): string {
+function tint(hex: string, v: 1 | 2 | 3): string {
   const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
   const [r, g, b] = [0, 2, 4].map((k) => parseInt(full.slice(k, k + 2), 16) / 255);
   const at = (0.34 * r + 0.5 * g + 0.16 * b) * 4;
@@ -55,13 +44,34 @@ function tint(hex: string, v: 1 | 2): string {
 }
 const MADE = new Map<string, string>();
 /**
- * 金（1）・ダイヤ（2）の版。絵の色を1つずつ、明るさに合わせた金・ダイヤの色に置きかえる。
+ * 金（1）・ダイヤ（2）の版と、まだ持っていない武器の暗い版（3）。絵の色を1つずつ、明るさに合わせた金・ダイヤの色に置きかえる。
  * SVG の filter は使わない：iPhone では粗い画像にしてから引きのばされ、大きく出すとガビガビになる
  */
-export function variantArt(art: string, v: 1 | 2): string {
+export function variantArt(art: string, v: 1 | 2 | 3): string {
   const key = v + art;
   let made = MADE.get(key);
   // 色の指定がない所は黒なので、黒を置きかえた色を外側に付けておく
   if (!made) MADE.set(key, (made = `<g fill="#${tint("000", v)}">${art.replace(/"#([0-9a-f]{6}|[0-9a-f]{3})"/gi, (_, c: string) => `"#${tint(c, v)}"`)}</g>`));
+  return made;
+}
+
+const TILES = new Map<string, string>();
+/**
+ * 武器の絵を、<img> の src に入れる文字にする。1枚に線が100本ほどあるので、画面に直に置かず画像として出す
+ * （一覧で何十本も並べても、部品の数が増えず軽い）。bare は、背景のない武器だけの絵（手に持つとき）
+ */
+export function weaponTile(id: WeaponId, v: 0 | 1 | 2 | 3, bare = false): string {
+  const key = `${v}${bare ? "-" : "+"}${id}`;
+  let made = TILES.get(key);
+  if (!made) {
+    // 金・ダイヤの版は、武器の所だけ塗りかえて、細いふちを付ける（場面まで塗ると、ぎらついて見える）
+    held.tint = (a) => (v === 1 || v === 2 ? variantArt(a, v) : a);
+    let art = SCENES[id]();
+    if (bare) art = held.art; // 場面を描くと、その武器だけの絵がここに残る
+    else if (v === 3) art = variantArt(art, 3);
+    else if (v) art += `<rect x="-4" y="-4" width="128" height="128" rx="15.5" fill="none" stroke="${v > 1 ? "#a9dcf5" : "#e3b04b"}" stroke-width="4"/><rect x="-1.4" y="-1.4" width="122.8" height="122.8" rx="13" fill="none" stroke="#1d1a26" stroke-width="1.2"/>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='528' height='528' viewBox='-6 -6 132 132'>${art.replace(/"/g, "'")}</svg>`;
+    TILES.set(key, (made = `data:image/svg+xml,${svg.replace(/[%#<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`));
+  }
   return made;
 }

@@ -32,7 +32,7 @@ export const Onmyoji = memo(function Onmyoji({ s, eq, act, k, glow, aura, heat =
         <svg viewBox="0 0 160 220" dangerouslySetInnerHTML={body} />
         <div className={`hy-me-arm ${WEAPONS[eq].bow ? "hy-me-bow" : ""}`}>
           <span>
-            <ItemIcon id={eq} v={vrOf(s, eq)} up={awake(s, eq)} />
+            <ItemIcon id={eq} v={vrOf(s, eq)} up={awake(s, eq)} bare />
           </span>
           <svg viewBox="0 0 160 220" dangerouslySetInnerHTML={arm} />
         </div>

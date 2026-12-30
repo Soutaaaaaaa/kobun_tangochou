@@ -1,15 +1,5 @@
-/** 武器とおみくじの宝物の絵（SVG の中身） */
-import type { TreasureId, WeaponId } from "@/lib/hyakki-save";
-
-/* ---------- 足した武器 ---------- */
-const katana = (blade: string, tsuba: string, hilt: string, wrap: string, mark = "") =>
-  `<g transform="rotate(-45 60 60)"><path d="M34 55.5C64 52.5 92 47.5 116 39.5 112 51.8 96 62 34 64.5Z" fill="${blade}"/><path d="M36 62.5C66 62 92 58 112 48" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"/>${mark}<rect x="28" y="49" width="7" height="22" rx="3" fill="${tsuba}"/><rect x="0" y="55" width="29" height="10" rx="4" fill="${hilt}"/><path d="M5 55L12 65M12 55L19 65M19 55L26 65M12 55L5 65M19 55L12 65M26 55L19 65" stroke="${wrap}" stroke-width="2"/></g>`;
-export const WEAPON_ART2: Partial<Record<WeaponId, string>> = {
-  kogitsune: katana("#fff1e0", "#ff8455", "#c4365a", "#fff"),
-  onimaru: katana("#c9b6e6", "#e0263f", "#1c0a2b", "#ff8455"),
-  // 小烏丸は、切っ先が両刃
-  kogarasu: `<g transform="rotate(-45 60 60)"><path d="M34 54L88 51 118 47 92 62 34 66Z" fill="#7f8fb5"/><path d="M34 60L118 47" stroke="#e8edff" stroke-width="2"/><rect x="28" y="49" width="7" height="22" rx="3" fill="#ffc94d"/><rect x="0" y="55" width="29" height="10" rx="4" fill="#12061f"/><path d="M5 55L12 65M12 55L19 65M19 55L26 65M12 55L5 65M19 55L12 65M26 55L19 65" stroke="#8fa2d8" stroke-width="2"/></g>`,
-};
+/** おみくじの宝物の絵（SVG の中身） */
+import type { TreasureId } from "@/lib/hyakki-save";
 
 /* ---------- おみくじの宝物（120×120） ---------- */
 export const TREASURE_ART: Partial<Record<TreasureId, string>> = {

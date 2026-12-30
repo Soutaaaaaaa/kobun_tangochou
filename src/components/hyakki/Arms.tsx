@@ -237,7 +237,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             {below && <Portrait yokai={foe.id} />}
           </div>
           <button className={`hy-main hy-r${rarity(s.eq)} ${swing ? `hy-lunge${swing % 2}` : ""}`} aria-label={`1本目　${nameOf(s.eq)}`} onClick={() => pick(s.eq)}>
-            <ItemIcon id={s.eq} v={vrOf(s, s.eq)} up={awake(s, s.eq)} />
+            <ItemIcon id={s.eq} v={vrOf(s, s.eq)} up={awake(s, s.eq)} bare />
           </button>
           {seats.map(([label, t, id], k) => {
             const e = id ? gistOf(s, id) : null;

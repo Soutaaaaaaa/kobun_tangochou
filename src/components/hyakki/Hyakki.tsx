@@ -239,7 +239,7 @@ function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほ�
           <div className="hy-go">
             <button className="hy-big" disabled={loading} onClick={() => open(todo.v)}>
               <span>
-                <ItemIcon id={s.eq} v={vrOf(s, s.eq)} />
+                <ItemIcon id={s.eq} v={vrOf(s, s.eq)} bare />
                 {todo.name}
               </span>
               <small>{todo.sub}</small>

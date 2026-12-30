@@ -64,7 +64,7 @@ export const Glyph = ({ icon }: Pick<Badge, "icon">) =>
       <path d={ICON[icon]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ) : (
-    <ItemIcon id={icon.item} />
+    <ItemIcon id={icon.item} bare />
   );
 
 /** 印の並び。up＝説明を上に出す（下のほうに置くとき） */
