@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CLOUD_SYNCED, mergeFromCloud, setCloudPusher, type CloudRow } from "@/lib/cloud-store";
 import { createClient } from "@/lib/supabase/client";
+import { applyMine, onMine } from "@/lib/mine-store";
 import { fromNo, fromRow, type ProgressMap, type StudyMode, type WordProgress } from "@/lib/progress";
 import { applyRemoteSettings, buzz, clearSettingsUnsaved, getSettings, settingsUnsavedMark, setSettingsSaver, settingsChangedBeforeSync, type Settings } from "@/lib/settings";
 import { stepRecall, type RecallMap } from "@/lib/recall";
@@ -276,6 +277,17 @@ export default function ProgressProvider({
     };
   }, [supabase, userId]);
 
+  // 自分で足した単語を単語帳に入れる。変わったら、数や一覧を数え直すように記録を新しい入れ物にする（どの画面も記録が変わると数え直す）
+  useEffect(() => {
+    const stop = onMine(() => setProgress((p) => new Map(p)));
+    applyMine();
+    window.addEventListener(CLOUD_SYNCED, applyMine);
+    return () => {
+      stop();
+      window.removeEventListener(CLOUD_SYNCED, applyMine);
+    };
+  }, []);
+
   // 圏外でも開けるように、記録がそろって落ち着いたら、画面を端末に用意しておく（版ごとに1回）
   useEffect(() => {
     if (loading) return;
@@ -460,8 +472,8 @@ export default function ProgressProvider({
 
     const send = (rows: CloudRow[]) => {
       if (rows.length === 0) return;
-      // ゲームとドリルの記録は別に送る（0032・0033 の SQL が未実行だと断られるので、ほかの記録まで巻きこまないように）
-      for (const p of ["game:", "drill:"]) {
+      // ゲーム・ドリル・自分の単語は別に送る（0032・0033・0035 の SQL が未実行だと断られるので、ほかの記録まで巻きこまないように）
+      for (const p of ["game:", "drill:", "mine:"]) {
         const part = rows.filter((r) => r.key.startsWith(p));
         if (part.length === 0 || part.length === rows.length) continue;
         send(part);

@@ -10,6 +10,7 @@ import WordSearch from "@/components/WordSearch";
 import { ago, isKnown, type ProgressMap } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { dueWords } from "@/lib/recall";
+import { useMine } from "@/lib/mine-store";
 import { REVIEW_SIZE, reviewPool } from "@/lib/review";
 import { CLOUD_SYNCED } from "@/lib/cloud-store";
 import { clearSession, listSessions } from "@/lib/session-store";
@@ -19,6 +20,8 @@ import { bookCats, bookSections, catWords, headwords, sectionGroups, sectionWord
 
 /** ふつうの単語帳のトップ。百鬼夜行モードのときは「単語帳」（/words）から開く */
 export default function NormalHome() {
+  // 0 のあいだ（画面が動き出すまで）は、サーバーが作った画面とそろえるために「まだ無い」とみなす
+  const mine = useMine();
   const { username, isAdmin, progress, recall, loading } = useProgress();
   const [paused, setPaused] = useState<ReturnType<typeof listSessions>>([]);
   const [{ resumeMode, currentBook: book, hyakki, includeRelated }, setSettings] = useSettings();
@@ -134,7 +137,7 @@ export default function NormalHome() {
         )}
         <section className="panel grid gap-4 p-4">
           <div className="flex items-center gap-4">
-            <ProgressRing value={loading ? 0 : known / total} />
+            <ProgressRing value={loading || !total ? 0 : known / total} />
             <div className="grid min-w-0 flex-1 gap-1">
               <span className="truncate text-xs font-bold text-muted">{bookName}</span>
               <div className="font-word text-[32px] font-black leading-none tabular-nums">
@@ -152,7 +155,7 @@ export default function NormalHome() {
               今日の復習
             </span>
             <span className="flex items-center gap-1 text-[13px] font-medium opacity-85">
-              {REVIEW_SIZE}問
+              {book === "mine" ? Math.min(REVIEW_SIZE, total) : REVIEW_SIZE}問
               <Icon.chev />
             </span>
           </Link>
@@ -181,7 +184,15 @@ export default function NormalHome() {
           <h2 className="section-label">単語帳</h2>
           <div className="grid grid-cols-2 gap-2">
             {BOOKS.map((b) =>
-              b.ready ? (
+              b.id === "mine" && (!mine || !headwords("mine").length) ? (
+                <Link prefetch key={b.id} href="/mine" className="panel press grid content-between gap-2 border-dashed p-3 hover:bg-surface-2">
+                  <span className="grid gap-0.5">
+                    <b className="font-word text-[15px] font-black leading-tight">{b.name}</b>
+                    <span className="text-[11px] text-muted">{b.sub}</span>
+                  </span>
+                  <span className="text-[13px] font-bold text-ai">＋ 単語・漢字を追加</span>
+                </Link>
+              ) : b.ready ? (
                 <button
                   key={b.id}
                   type="button"
@@ -238,6 +249,11 @@ const Sections = memo(function Sections({ book, name, progress }: { book: BookId
       <h2 id="sections" className="scroll-mt-16 px-0.5 pt-2 font-word text-xl font-black">
         {name}
       </h2>
+      {book === "mine" && (
+        <Link prefetch href="/mine" className="btn">
+          ＋ 単語・漢字を追加、直す
+        </Link>
+      )}
       {bookCats(book).map((c) => {
         const secs = bookSections(book).filter((s) => s.cat === c);
         const cw = catWords(c);
@@ -245,7 +261,7 @@ const Sections = memo(function Sections({ book, name, progress }: { book: BookId
           <section key={c.id} className="grid gap-2" style={{ ["--cc" as string]: c.color }}>
             <div className="flex items-baseline gap-2.5 px-0.5 pt-1">
               <h2 className="chip-dot text-[17px] font-bold">
-                {c.extra ? "おまけ（慣用句・言い換え）" : book === "kobun315" ? "セクション" : c.name}
+                {c.extra ? "おまけ（慣用句・言い換え）" : book === "kobun315" || book === "mine" ? "セクション" : c.name}
               </h2>
               <span className="text-[13px] tabular-nums text-muted">
                 {!c.extra && `No.${c.from - (c.base ?? 0)}–${c.to - (c.base ?? 0)}　`}
@@ -276,7 +292,7 @@ const Sections = memo(function Sections({ book, name, progress }: { book: BookId
                       <span className="truncate text-xs text-muted">
                         {s.extra
                           ? sectionGroups(s).map((g) => g.title).join("／")
-                          : `${ws.slice(0, 6).map((w) => w.word).join("・")}…`}
+                          : `${ws.slice(0, 6).map((w) => w.word).join("・")}${ws.length > 6 ? "…" : ""}`}
                       </span>
                       <span className="meter h-[5px]">
                         <i style={{ width: `${(k / ws.length) * 100}%` }} />

@@ -13,7 +13,7 @@ import { isNight, morningWords, nightWords, sawTonight } from "@/lib/hyakki-nigh
 import { isKnown } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
-import { isKeigo, headwords, type BookId } from "@/lib/words";
+import { GAME_MIN, MINE, gameBook, gameWords, headwords, isKeigo, type BookId } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import Arms, { GearTip, useWarmPower } from "./Arms";
 import Battle, { savedFight, type BattleKind, type SavedFight } from "./Battle";
@@ -67,7 +67,8 @@ export default function Hyakki() {
 
   // 覚えた語を、装備している武器に自動で宿す（戦っているあいだは変えない）
   const { progress, loading } = useProgress();
-  const [{ currentBook, oneHand }] = useSettings();
+  const [{ currentBook: picked, oneHand }] = useSettings();
+  const currentBook = gameBook(picked);
   const { s } = useHyakki();
   const fighting = kind !== undefined || view === "otake";
   useEffect(() => {
@@ -126,7 +127,8 @@ export default function Hyakki() {
 
 function Home({ open, ways, onClose }: { open: (v: string) => void; /** 「ほかの戦い方」の札を出しているか */ ways: boolean; onClose: () => void }) {
   const { progress, recall, loading, days, prefs, todayAnswers } = useProgress();
-  const [{ currentBook, hyakkiType, includeRelated, oneHand }] = useSettings();
+  const [{ currentBook: picked, hyakkiType, includeRelated, oneHand }] = useSettings();
+  const currentBook = gameBook(picked);
   const { s } = useHyakki();
   const fight = useFight();
   // 妖怪を押すと、自分が斬りかかる。3回に1回は、おどかし返される（遊び。体力は減らない）
@@ -401,7 +403,8 @@ function Challenge({ at, onClose, open }: { at: string; onClose: () => void; ope
   useWarmPower();
   const { s } = useHyakki();
   const { loading, progress, todayAnswers } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook: picked }] = useSettings();
+  const currentBook = gameBook(picked);
   const today = dayKey();
   const raid = raidNow(s, today);
   const souls = useMemo(() => ghostsIn(s, currentBook, progress), [s, currentBook, progress]);
@@ -632,12 +635,14 @@ function RangePick({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="出題範囲" onClose={onClose}>
       <ul className="hy-range">
-        {BOOKS.filter((b) => b.ready).map((b) => {
+        {BOOKS.filter((b) => b.ready && (b.id !== "mine" || MINE.length > 0)).map((b) => {
+          const short = b.id === "mine" ? GAME_MIN - gameWords() : 0;
           const ws = headwords(b.id as BookId);
           const k = ws.filter((w) => isKnown(progress.get(w.n))).length;
           return (
             <li key={b.id}>
               <button
+                disabled={short > 0}
                 aria-pressed={currentBook === b.id}
                 onClick={() => {
                   setSettings({ currentBook: b.id as BookId });
@@ -646,7 +651,7 @@ function RangePick({ onClose }: { onClose: () => void }) {
               >
                 <b>{b.name}</b>
                 <span>
-                  覚えた {k}/{ws.length}
+                  {short > 0 ? `意味のある語をあと${short}語ふやすと使えます` : `覚えた ${k}/${ws.length}`}
                 </span>
                 <div className="hy-meter">
                   <i style={{ width: `${(k / ws.length) * 100}%` }} />

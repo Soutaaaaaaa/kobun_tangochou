@@ -24,6 +24,14 @@ function TipBody({ tip }: { tip: Tip }) {
 /** 覚え方のコツ（単語カードの裏・クイズで間違えたとき・単語検索）。おまけの語はグループのコツも添える。note＝漢文ヤマのヤマの補足（同じ読みの字・反対語など）も出す */
 export default function TipBox({ w, note = false, className = "" }: { w: Word; note?: boolean; className?: string }) {
   const tip = TIPS.get(w.n);
+  // 自分で足した語には、コツの代わりにメモを出す
+  if (note && w.book === "mine" && w.note)
+    return (
+      <aside className={`rounded-xl border-l-4 border-ai bg-ai-soft px-3.5 py-2.5 text-left ${className}`}>
+        <p className="mb-1 text-xs font-bold text-ai">メモ</p>
+        <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink">{w.note}</p>
+      </aside>
+    );
   if (!tip) return null;
   return (
     <aside className={`rounded-xl border-l-4 border-ai bg-ai-soft px-3.5 py-2.5 text-left ${className}`}>

@@ -7,4 +7,5 @@ export const BOOKS: Book[] = [
   { id: "kanbun", name: "漢文ヤマのヤマ", sub: "漢文", ready: true },
   { id: "taikei", name: "体系漢文 句法編", sub: "漢文", ready: true },
   { id: "goho", name: "体系漢文 語法編", sub: "漢文", ready: true },
+  { id: "mine", name: "自分の単語", sub: "自分で追加", ready: true },
 ];

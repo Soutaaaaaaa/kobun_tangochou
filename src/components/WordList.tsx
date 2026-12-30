@@ -13,7 +13,7 @@ function StatusDot({ p }: { p?: WordProgress }) {
 }
 
 /** 1語ぶん。「苦手」を押したときに、変わった行だけを描き直す */
-const Row = memo(function Row({ w, p, showHistory, setWeak }: { w: Word; p?: WordProgress; showHistory: boolean; setWeak: (n: number, weak: boolean) => void }) {
+const Row = memo(function Row({ w, p, showHistory, setWeak, onEdit }: { w: Word; p?: WordProgress; showHistory: boolean; setWeak: (n: number, weak: boolean) => void; onEdit?: (n: number) => void }) {
   return (
     <div
       className={`grid grid-cols-[4.2ch_1fr_auto] items-start gap-2.5 border-t border-line px-3.5 py-2.5 first:border-t-0 ${w.rel ? "bg-surface-2/60" : ""}`}
@@ -31,6 +31,7 @@ const Row = memo(function Row({ w, p, showHistory, setWeak }: { w: Word; p?: Wor
           <b className={`font-word font-black ${w.rel ? "text-[15px]" : "text-[17px]"}`}>{w.word}</b>
           <small className="text-xs text-muted">
             {w.kanji && `（${w.kanji}）`}
+            {w.book === "mine" && w.yomi && `（${w.yomi}）`}
             {w.pos}
           </small>
         </div>
@@ -57,12 +58,18 @@ const Row = memo(function Row({ w, p, showHistory, setWeak }: { w: Word; p?: Wor
         >
           {p?.is_weak ? "苦手" : "＋苦手"}
         </button>
+        {onEdit && (
+          <button onClick={() => onEdit(w.n)} className="rounded-md px-2 py-1.5 text-[12px] font-bold text-ai" aria-label={`「${w.word}」を直す`}>
+            直す
+          </button>
+        )}
       </div>
     </div>
   );
 });
 
-export default function WordList({ words, showHistory = true }: { words: Word[]; showHistory?: boolean }) {
+/** onEdit を渡すと「直す」のボタンを出す（自分で足した語） */
+export default function WordList({ words, showHistory = true, onEdit }: { words: Word[]; showHistory?: boolean; onEdit?: (n: number) => void }) {
   const { progress, setWeak } = useProgress();
   return (
     <div className="panel overflow-hidden">
@@ -75,7 +82,7 @@ export default function WordList({ words, showHistory = true }: { words: Word[];
           {groupHead && (
             <div className="border-t border-line bg-surface-2 px-3.5 py-2 text-[13px] font-bold first:border-t-0">{groupHead.title}</div>
           )}
-          <Row w={w} p={p} showHistory={showHistory} setWeak={setWeak} />
+          <Row w={w} p={p} showHistory={showHistory} setWeak={setWeak} onEdit={onEdit} />
           </Fragment>
         );
       })}

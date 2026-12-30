@@ -6,7 +6,7 @@ import ChoiceDrill, { type DrillQ } from "@/components/ChoiceDrill";
 import Marked from "@/components/Marked";
 import { InlineMeans, QuizMean } from "@/components/Mean";
 import { useProgress } from "@/components/ProgressProvider";
-import { Answer, promptOf } from "@/components/Quiz";
+import { Answer, askWord, promptOf } from "@/components/Quiz";
 import { BOOKS } from "@/lib/books";
 import { finishPair, useDrill } from "@/lib/drill-store";
 import { SET_PAIRS, graduated, mixQuestions, ownPairs, suggestPairs, type MixQ, type Pair } from "@/lib/mix";
@@ -171,7 +171,7 @@ function toDrill({ pair, word: w, kind, choices }: MixQ): DrillQ {
         </>
       ) : kind === "m2w" ? (
         <>
-          <span className="text-xs text-muted">この意味をもつ古語は？</span>
+          <span className="text-xs text-muted">{askWord(w)}</span>
           <div className="text-[17px] font-bold leading-relaxed text-shu">
             <QuizMean w={w} />
           </div>
@@ -209,7 +209,7 @@ function Compare({ pair, ok }: { pair: Pair; ok?: Word }) {
         <div key={w.n} className={`grid gap-1 border-t border-line px-3.5 py-3 first:border-t-0 ${w === ok ? "bg-take-soft" : ""}`}>
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <b className="font-word text-[19px] font-black">{w.word}</b>
-            <span className="text-[13px] text-muted">{isKanbunLike(w.book) ? w.yomi : w.kanji}</span>
+            <span className="text-[13px] text-muted">{isKanbunLike(w) ? w.yomi : w.kanji}</span>
             <span className="text-[11px] text-muted">{noLabel(w)}</span>
           </p>
           <p className="text-[14px] leading-relaxed">

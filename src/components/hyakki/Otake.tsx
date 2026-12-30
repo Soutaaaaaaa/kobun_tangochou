@@ -11,7 +11,7 @@ import { isKnown, isWeak, type ProgressMap } from "@/lib/progress";
 import { buzz, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { agedByProgress } from "@/lib/weight";
-import { headwords, shuffle, type BookId, type Word } from "@/lib/words";
+import { gameBook, headwords, shuffle, type BookId, type Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { useWarmAuto } from "./Arms";
 import { makeFx, type Fx } from "./fx";
@@ -67,7 +67,8 @@ type G = {
 
 export default function Otake(p: { onAgain: () => void; onClose: () => void }) {
   const { progress, loading, days } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook: picked }] = useSettings();
+  const currentBook = gameBook(picked);
   const { s } = useHyakki();
   const hand = useRef<Word[] | null>(null);
   if (!loading && !hand.current) hand.current = handFor(currentBook, progress);

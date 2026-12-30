@@ -10,7 +10,7 @@ import {
 import { warmAnswerTables } from "@/lib/answer-match";
 import { buzz, useSettings } from "@/lib/settings";
 import { dayKey } from "@/lib/streak";
-import type { Word } from "@/lib/words";
+import { gameBook, type Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { GearTip, useWarmPower } from "./Arms";
 import { Loot, Rules } from "./ChallengeMap";
@@ -381,7 +381,8 @@ function Steps({ k }: { k: { n: number; end: number } }) {
 export function KimoScreen({ onClose }: { onClose: () => void }) {
   const { s } = useHyakki();
   const { loading, progress, record } = useProgress();
-  const [{ currentBook }] = useSettings();
+  const [{ currentBook: picked }] = useSettings();
+  const currentBook = gameBook(picked);
   const [today] = useState(dayKey);
   const k = kimoToday(s, today);
   const [q, setQ] = useState<KimoQ | null>(null);

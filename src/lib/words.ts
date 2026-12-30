@@ -7,7 +7,7 @@ import { KANBUN_IMI_RAW, KANBUN_KUHOU_RAW, KANBUN_YOMI_RAW } from "./kanbun-raw"
 import { TAIKEI_KUHOU_RAW } from "./taikei-kuhou-raw";
 import { GOHO_RAW } from "./goho-raw";
 
-export type BookId = "kobun400" | "kobun315" | "kanbun" | "taikei" | "goho";
+export type BookId = "kobun400" | "kobun315" | "kanbun" | "taikei" | "goho" | "mine";
 /** 関連語の種類（索引のマーク）：関＝関連語・同＝同義語・反＝反対語・類＝類義語 */
 export type RelKind = "関" | "同" | "反" | "類";
 
@@ -238,10 +238,18 @@ export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).ma
   } as Word;
 });
 
+/* ---------- 自分の単語（使う人が足した語） ---------- */
+/**
+ * n は 100000000 + 足した時刻（秒）。消した番号は使い回さない（mine-store.ts が決める）。
+ * 中身は端末とアカウントから読むので、はじめは空。setMine で入れかえる
+ */
+export const MINE_BASE = 100_000_000;
+export const MINE: Word[] = [];
+
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
 export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
-/** 漢文系（漢文ヤマのヤマ・体系漢文）：白文から読み・意味を答える、通用字や例文を出す表示 */
-export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "taikei" || b === "goho";
+/** 漢文系（漢文ヤマのヤマ・体系漢文と、自分で足した漢字）：白文から読み・意味を答える、通用字や例文を出す表示 */
+export const isKanbunLike = (w: Word) => !!w.ask;
 
 /* ---------- 古文の例文（2冊・おまけ共通。「見出し@漢字」は同じ見出しで意味が違う語） ---------- */
 {
@@ -271,10 +279,10 @@ export const isKanbunLike = (b: BookId | string) => b === "kanbun" || b === "tai
 export const WORDS = WORDS400;
 /** 古文の単語（似た意味・誤答の候補に使う。漢文は含めない） */
 export const ALL_WORDS: Word[] = [...WORDS400, ...WORDS315, ...EXTRA315];
-export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN, taikei: TAIKEI, goho: GOHO };
+export const BOOK_WORDS: Record<BookId, Word[]> = { kobun400: WORDS400, kobun315: [...WORDS315, ...EXTRA315], kanbun: KANBUN, taikei: TAIKEI, goho: GOHO, mine: MINE };
 export const BYNUM = new Map([...ALL_WORDS, ...KANBUN, ...TAIKEI, ...GOHO].map((w) => [w.n, w]));
-export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun" || s === "taikei" || s === "goho";
-export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length, taikei: TAIKEI.length, goho: GOHO.length };
+export const isBookId = (s: string | null | undefined): s is BookId => s === "kobun400" || s === "kobun315" || s === "kanbun" || s === "taikei" || s === "goho" || s === "mine";
+export const BOOK_SIZE: Record<BookId, number> = { kobun400: 400, kobun315: 315, kanbun: KANBUN.length, taikei: TAIKEI.length, goho: GOHO.length, mine: 0 };
 /** URL の範囲で使える最大の head（古文単語315 はおまけのグループ番号まで） */
 export const rangeMax = (b: BookId) => (b === "kobun315" ? GROUP_BASE + GROUPS315.length : BOOK_SIZE[b]);
 
@@ -317,6 +325,7 @@ export const CATS: Category[] = [
   { id: 50, name: "複合・為", from: 99, to: 100, color: "var(--c1)", book: "goho" },
   { id: 51, name: "複合・所", from: 101, to: 102, color: "var(--c2)", book: "goho" },
   { id: 52, name: "複合・その他", from: 103, to: 109, color: "var(--c3)", book: "goho" },
+  { id: 60, name: "自分の単語", from: 1, to: 0, color: "var(--c3)", book: "mine" },
 ];
 export const bookCats = (b: BookId) => CATS.filter((c) => c.book === b);
 
@@ -360,6 +369,30 @@ export const bookSections = (b: BookId) => SECTIONS.filter((s) => s.book === b);
 export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);
 
 const CAT_OF = new Map<number, Category>();
+/** 自分の単語が変わったときに、覚えておいた計算の結果を捨てる */
+const RESETS: (() => void)[] = [];
+export const onMineChange = (f: () => void) => void RESETS.push(f);
+/** 自分の単語を入れかえる（足した順）。画面の番号は 1 から付け直す */
+export function setMine(list: Omit<Word, "no" | "book" | "head">[]) {
+  for (const w of MINE) BYNUM.delete(w.n);
+  MINE.splice(0, MINE.length, ...list.map<Word>((w, i) => ({ ...w, no: String(i + 1), book: "mine", head: i + 1 })));
+  for (const w of MINE) BYNUM.set(w.n, w);
+  BOOK_SIZE.mine = MINE.length;
+  const cat = CATS.find((c) => c.book === "mine")!;
+  cat.to = MINE.length;
+  // 20語ずつ。セクションは、いつも SECTIONS のいちばん後ろに置く
+  const at = SECTIONS.findIndex((s) => s.book === "mine");
+  if (at >= 0) SECTIONS.splice(at);
+  for (let from = 1, num = 1; from <= MINE.length; from += 20, num++)
+    SECTIONS.push({ id: `my-${num}`, num, book: "mine", cat, from, to: Math.min(from + 19, MINE.length) });
+  for (const m of [CAT_OF, HINTS, TAGS]) m.clear();
+  for (const f of RESETS) f();
+}
+/** 百鬼夜行で使う単語帳。自分の単語は、1戦の10語がそろうまで使えない（そのあいだは古文単語400） */
+export const GAME_MIN = 10;
+export const gameWords = () => MINE.filter((w) => w.means.length > 0 && w.ask !== "yomi").length;
+export const gameBook = (b: BookId): BookId => (b === "mine" && gameWords() < GAME_MIN ? "kobun400" : b);
+
 export function catOf(n: number): Category {
   let c = CAT_OF.get(n);
   if (!c) CAT_OF.set(n, (c = findCat(n)));
@@ -368,6 +401,7 @@ export function catOf(n: number): Category {
 const findCat = (n: number): Category => {
   const w = BYNUM.get(n);
   if (w?.extra) return CATS[5];
+  if (w?.book === "mine") return CATS[CATS.length - 1];
   if (w?.book === "kanbun") return CATS.find((c) => c.book === "kanbun" && w.head >= c.from && w.head <= c.to)!;
   if (w?.book === "taikei") return CATS.find((c) => c.book === "taikei" && Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to)!;
   if (w?.book === "goho") return CATS.find((c) => c.book === "goho" && Math.floor(w.head) >= c.from && Math.floor(w.head) <= c.to)!;

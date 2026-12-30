@@ -1,4 +1,4 @@
-import { BOOK_WORDS, catOf, shuffle, type Category, type Word } from "./words";
+import { BOOK_WORDS, KANBUN, MINE, WORDS400, catOf, onMineChange, shuffle, type Category, type Word } from "./words";
 
 /* 意味の重なり判定（重なる語は選択肢にしない＝正解が2つにならない） */
 const plainMean = (m: string) => m.replace(/^\[[^\]]+\]/, "").replace(/《[^》]+》/g, "");
@@ -99,6 +99,8 @@ function lookOf(w: Word): Look {
   return l;
 }
 
+onMineChange(() => [OWN, BY_READING, TOK, LOOKS].forEach((m) => m.clear()));
+
 const ROW: number[] = [];
 /** 2つの読みのちがいの数。4つ以上ちがうものは、どれも4とする */
 function lev(a: string, b: string): number {
@@ -128,6 +130,9 @@ function sameFamily(a: Word, b: Word): boolean {
   return a.rel !== "反" && b.rel !== "反";
 }
 
+/** 同じ意味が1つでもあるか（自分で足した語は「舟」のような1字の意味もあるので、訳語の重なりとは別に見る） */
+const sameMean = (a: Word, b: Word) => a.means.some((m) => b.means.includes(m));
+
 export type QuizDir = "w2m" | "m2w";
 
 /** 漢文の答え（読みの問題は読み、それ以外は意味） */
@@ -144,8 +149,11 @@ function kanbunDistractors(t: Word, n: number): Word[] {
   const tc = catOf(t.n);
   const ta = kbAnswer(t);
   const scored: [number, Word][] = [];
-  for (const c of BOOK_WORDS.kanbun) {
-    if (c.n === t.n || catOf(c.n) !== tc || c.ask !== t.ask || !c.means.length) continue;
+  const mine = t.book === "mine";
+  // 自分で足した漢字は数が少ないので、漢文ヤマのヤマの読み・意味からも選ぶ
+  for (const c of mine ? [...MINE, ...KANBUN] : BOOK_WORDS.kanbun) {
+    if (c.n === t.n || c.ask !== t.ask) continue;
+    if (mine ? c.word === t.word || catOf(c.n).id === 9 || sameMean(t, c) : catOf(c.n) !== tc || !c.means.length) continue;
     const ca = kbAnswer(c);
     if (!ca || ca === ta) continue;
     if (t.ask === "yomi") {
@@ -174,11 +182,14 @@ function kanbunDistractors(t: Word, n: number): Word[] {
 
 /** 正解 t に対する紛らわしい誤答を選ぶ（ふつうは3つ） */
 export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
-  if (t.book === "kanbun") return kanbunDistractors(t, n);
+  const mine = t.book === "mine";
+  if (t.book === "kanbun" || (mine && t.ask)) return kanbunDistractors(t, n);
   const T = lookOf(t);
   const tk = T.key;
   const scored: [number, Word][] = [];
-  for (const c of BOOK_WORDS[t.book]) {
+  // 自分の単語は数が少ないので、古文単語400からも選ぶ
+  for (const c of mine ? [...MINE, ...WORDS400] : BOOK_WORDS[t.book]) {
+    if (mine && (c.ask || sameMean(t, c))) continue;
     // おまけ（慣用句など）は、おまけの中だけで選択肢を作る
     if (!!c.extra !== !!t.extra) continue;
     if (c.n === t.n) continue;
@@ -188,6 +199,8 @@ export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
     // 同じ番号の見出し語と関連語は意味が近いので選択肢にしない（反対語は除く）
     if (sameFamily(t, c)) continue;
     const ck = C.key;
+    // 自分で足した「あはれ」に「あはれなり」のような、形が続く語は、同じ意味かもしれないので出さない
+    if (mine && Math.min(ck.length, tk.length) >= 2 && (ck.startsWith(tk) || tk.startsWith(ck))) continue;
     let s = Math.random() * 2;
     for (const g of C.groups) if (T.groups.has(g)) s += 7;
     if (C.pos === T.pos) s += 2;

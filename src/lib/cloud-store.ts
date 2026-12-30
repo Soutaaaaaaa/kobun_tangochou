@@ -2,6 +2,7 @@
 
 import { mergeDrill, sameDrill } from "./drill-merge";
 import { mergeHyakki, sameHyakki } from "./hyakki-save";
+import { mergeMine, sameMine } from "./mine-merge";
 
 /**
  * 端末（localStorage）に置いている記録のうち、アカウント（Supabase の kg_saves）にも保存するもの：
@@ -9,13 +10,15 @@ import { mergeHyakki, sameHyakki } from "./hyakki-save";
  *   kobun-ta-best:…  タイムアタックの自己ベスト（良い方を残す）
  *   kobun-game:…     百鬼夜行モードの武器・霊玉など（両方を合わせて、進んでいる方を残す）
  *   kobun-drill:…    見分けドリル・助動詞ドリルの記録（項目ごとに新しい方を残す）
+ *   kobun-mine:…     自分で足した単語・漢字（語ごとに新しい方を残す）
  * アカウント側の名前は「kobun-」を取ったもの。通信するのは ProgressProvider。
  */
 const SESSION = "kobun-session:";
 const BEST = "kobun-ta-best:";
 const GAME = "kobun-game:";
 const DRILL = "kobun-drill:";
-const PREFIXES = [SESSION, BEST, GAME, DRILL];
+const MINE = "kobun-mine:";
+const PREFIXES = [SESSION, BEST, GAME, DRILL, MINE];
 
 export type CloudRow = { key: string; value: unknown };
 type Deleted = { deleted: true; at: number };
@@ -122,6 +125,10 @@ export function mergeFromCloud(rows: CloudRow[]): CloudRow[] {
       const merged = mergeDrill(local, cloud);
       if (local === undefined || !sameDrill(local, merged)) writeLocal(key, merged);
       if (cloud === undefined || !sameDrill(cloud, merged)) upload.push({ key: toCloud(key), value: merged });
+    } else if (key.startsWith(MINE)) {
+      const merged = mergeMine(local, cloud);
+      if (local === undefined || !sameMine(local, merged)) writeLocal(key, merged);
+      if (cloud === undefined || !sameMine(cloud, merged)) upload.push({ key: toCloud(key), value: merged });
     } else {
       // 自己ベストは良い方を残す
       const l = bestScore(local);

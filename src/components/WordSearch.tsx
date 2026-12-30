@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { BOOKS } from "@/lib/books";
-import { ALL_WORDS, CIRC, KANBUN, REL_LABEL, isKanbunLike, noLabel, type BookId, type Word } from "@/lib/words";
+import { ALL_WORDS, CIRC, KANBUN, MINE, REL_LABEL, isKanbunLike, noLabel, onMineChange, type BookId, type Word } from "@/lib/words";
 import { MeanText, ShortMean } from "./Mean";
 import TipBox from "./TipBox";
 import { useProgress } from "./ProgressProvider";
+import { useMine } from "@/lib/mine-store";
 import { isKnown } from "@/lib/progress";
 import { KanbunExample } from "./FlashCards";
 
@@ -17,8 +19,9 @@ const plainMeans = (w: Word) => w.means.map((m) => m.replace(/^\[[^\]]+\]/, "").
 /** 探すときに比べる形（読み・意味）。1文字打つたびに全語ぶん作り直すと重いので、最初に探したときに一度だけ作る */
 type Entry = { w: Word; keys: string[]; means: string };
 let ENTRIES: Entry[] | null = null;
+onMineChange(() => (ENTRIES = null));
 const entries = () =>
-  (ENTRIES ??= [...ALL_WORDS, ...KANBUN].map((w) => ({
+  (ENTRIES ??= [...ALL_WORDS, ...KANBUN, ...MINE].map((w) => ({
     w,
     // 漢文は漢字と読みの両方で探せるようにする
     keys: [...w.word.split("・"), ...(w.yomi ? w.yomi.split(/[・／;]/) : [])].map((k) => norm(k.replace(/〜|…|（[^）]*）/g, ""))),
@@ -48,12 +51,19 @@ export default function WordSearch({ book }: { book: BookId }) {
   const [open, setOpen] = useState<number | null>(null);
   // 打った文字はすぐ欄に出し、結果の一覧はそのあとで出す（打つたびに引っかからないように）
   const dq = useDeferredValue(q);
-  const hits = useMemo(() => search(dq, book), [dq, book]);
+  const mine = useMine();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mine は、自分の単語が変わった合図
+  const hits = useMemo(() => search(dq, book), [dq, book, mine]);
   const { progress, setKnown, setWeak } = useProgress();
 
   return (
     <section className="grid gap-1.5">
-      <h2 className="px-0.5 text-[13px] font-bold text-muted">単語を調べる</h2>
+      <div className="flex items-baseline justify-between px-0.5">
+        <h2 className="text-[13px] font-bold text-muted">単語を調べる</h2>
+        <Link prefetch href="/mine" className="-my-2 py-2 pl-3 text-[13px] font-bold text-ai">
+          ＋ 自分で追加
+        </Link>
+      </div>
       <div className="relative">
         <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -73,7 +83,14 @@ export default function WordSearch({ book }: { book: BookId }) {
       </div>
       {q.trim() && (
         <div className="panel overflow-hidden">
-          {hits.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">見つかりませんでした</p>}
+          {hits.length === 0 && (
+            <div className="grid gap-2 p-3.5">
+              <p className="text-sm text-muted">見つかりませんでした</p>
+              <Link href={`/mine?add=${encodeURIComponent(q.trim())}`} className="btn">
+                「{q.trim()}」を自分の単語に追加
+              </Link>
+            </div>
+          )}
           {hits.slice(0, MAX).map((w) => {
             const isOpen = open === w.n;
             const p = progress.get(w.n);
@@ -91,8 +108,8 @@ export default function WordSearch({ book }: { book: BookId }) {
                     <b className="font-word text-[17px] font-black">{w.word}</b>
                     <small className="text-xs text-muted">
                       {w.kanji && `［${w.kanji}］`}
-                      {isKanbunLike(w.book) && w.yomi && `［${w.yomi}］`}
-                      {isKanbunLike(w.book) ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
+                      {isKanbunLike(w) && w.yomi && `［${w.yomi}］`}
+                      {isKanbunLike(w) ? `${w.pos} ${noLabel(w)}` : noLabel(w)}
                       {w.rel && `（${REL_LABEL[w.rel]}）`}
                     </small>
                     <span className="ml-auto flex items-center gap-1.5">
@@ -124,6 +141,11 @@ export default function WordSearch({ book }: { book: BookId }) {
                 <KanbunExample key={k} ex={e} label={w.exs ? CIRC[k] : undefined} />
               ))}
                     <TipBox w={w} note />
+                    {w.book === "mine" && (
+                      <Link href={`/mine?edit=${w.n}`} className="justify-self-start py-1 text-[13px] font-bold text-ai">
+                        この語を直す
+                      </Link>
+                    )}
                     {/* 学習記録をその場で変える */}
                     <div className="grid grid-cols-2 gap-2">
                       <button

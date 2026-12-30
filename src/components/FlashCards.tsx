@@ -436,7 +436,7 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                 <b className="break-all font-word text-[clamp(34px,11vw,52px)] font-black leading-tight tracking-wider">{w.word}</b>
                 {/* 漢字表記は意味のヒントになるので表では出さず、めくった後（裏）にだけ表示する */}
                 <span className="flex flex-wrap justify-center gap-1.5">
-                  <span className="rounded border border-line px-1.5 text-xs text-muted">{askTag(w)}</span>
+                  {w.pos && <span className="rounded border border-line px-1.5 text-xs text-muted">{askTag(w)}</span>}
                   {w.rel && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{REL_LABEL[w.rel]}</span>}
                   {homographHint(w) && (
                     <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{homographHint(w)}</span>
@@ -487,8 +487,8 @@ export default function FlashCards({ words, title, quizHref, recordMode = "card"
                 ))}
               </ol>
               {w.note && (
-                <p className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] leading-relaxed text-ink">
-                  <b className="mr-1 text-muted">補足</b>
+                <p className="whitespace-pre-line rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] leading-relaxed text-ink">
+                  <b className="mr-1 text-muted">{w.book === "mine" ? "メモ" : "補足"}</b>
                   {w.note}
                 </p>
               )}

@@ -587,7 +587,7 @@ export default function TimeAttackPage() {
   }, []);
 
   useEffect(() => {
-    if (isBookId(currentBook)) setBook(currentBook);
+    if (isBookId(currentBook) && currentBook !== "mine") setBook(currentBook);
   }, [currentBook]);
   // ほかの端末の自己ベストを読み込んだら（cloud-store）読み直す
   const [synced, setSynced] = useState(0);
@@ -876,7 +876,7 @@ export default function TimeAttackPage() {
               <div>
                 <h3 className="mb-1.5 text-[13px] text-muted">単語帳</h3>
                 <div className="flex flex-wrap gap-1.5">
-                  {BOOKS.filter((b) => b.ready && isBookId(b.id)).map((b) => (
+                  {BOOKS.filter((b) => b.ready && isBookId(b.id) && b.id !== "mine").map((b) => (
                     <button
                       key={b.id}
                       className="seg-btn"

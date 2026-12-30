@@ -10,7 +10,7 @@ import Marked from "../Marked";
 export const REST = 3;
 const exOf = (w: Word) => w.exs?.[0] ?? w.ex;
 /** この語を今「まだ」にすると、コツと例文をゆっくり見せる番になるか（見せる物がない語では、ならない） */
-export const needsRest = (w: Word, p?: WordProgress) => ((p?.wrong_count ?? 0) + 1) % REST === 0 && !!(TIPS.get(w.n) || exOf(w));
+export const needsRest = (w: Word, p?: WordProgress) => ((p?.wrong_count ?? 0) + 1) % REST === 0 && !!(TIPS.get(w.n) || exOf(w) || (w.book === "mine" && w.note));
 
 /** 語の意味・コツ・例文。設定でコツを消していても、ここでは見せる */
 export function WordNote({ w }: { w: Word }) {
@@ -27,6 +27,12 @@ export function WordNote({ w }: { w: Word }) {
           <small>覚え方</small>
           <p>{tip.core}</p>
           {tip.note && <p>{tip.note}</p>}
+        </div>
+      )}
+      {w.book === "mine" && w.note && (
+        <div className="hy-pause-tip">
+          <small>メモ</small>
+          <p>{w.note}</p>
         </div>
       )}
       <ol>

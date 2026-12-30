@@ -59,6 +59,8 @@ function Section() {
       ? `315 セクション ${s.num}`
       : s.book === "kanbun"
         ? `漢文 セクション ${s.num}`
+        : s.book === "mine"
+          ? `自分の単語 ${s.num}`
         : `セクション ${s.num}`;
   const base = s.cat.base ?? 0;
   const ranges: [number, number][] = [[s.from, s.to]];

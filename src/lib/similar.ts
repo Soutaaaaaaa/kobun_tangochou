@@ -1,5 +1,5 @@
 import { ownOf } from "./distractors";
-import { ALL_WORDS, BOOK_WORDS, type Word } from "./words";
+import { ALL_WORDS, BOOK_WORDS, onMineChange, type Word } from "./words";
 import { NEAR_RAW } from "./near-raw";
 
 /**
@@ -84,11 +84,12 @@ function score(a: Word, b: Word): { s: number; shared: string[]; near: string[] 
 
 export type Similar = { word: Word; shared: string[]; near: string[] };
 const CACHE = new Map<number, Similar[]>();
+onMineChange(() => CACHE.clear());
 
 export function similarWords(w: Word, max = 6): Similar[] {
   if (CACHE.has(w.n)) return CACHE.get(w.n)!;
   // 漢文は対象外（似た意味の古文単語を出しても紛らわしいだけ）
-  if (w.book === "kanbun") return [];
+  if (w.book === "kanbun" || (w.book === "mine" && w.ask)) return [];
   // おまけは同じグループの言葉を出す
   if (w.extra) {
     const out = BOOK_WORDS[w.book].filter((o) => o.group === w.group && o.n !== w.n).slice(0, 8).map((o) => ({ word: o, shared: [], near: [] }));

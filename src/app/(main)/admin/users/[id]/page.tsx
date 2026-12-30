@@ -64,11 +64,11 @@ export default function AdminUserPage() {
 
   const map = useMemo(() => new Map((rows ?? []).map((r) => [r.word_no, r])), [rows]);
   const weak = useMemo(
-    () => (rows ?? []).filter((r) => r.is_weak).sort((a, b) => (b.last_wrong_at ?? "").localeCompare(a.last_wrong_at ?? "")),
+    () => (rows ?? []).filter((r) => r.is_weak && BYNUM.has(r.word_no)).sort((a, b) => (b.last_wrong_at ?? "").localeCompare(a.last_wrong_at ?? "")),
     [rows],
   );
   const mostMissed = useMemo(
-    () => (rows ?? []).filter((r) => r.wrong_count > 0).sort((a, b) => b.wrong_count - a.wrong_count).slice(0, 10),
+    () => (rows ?? []).filter((r) => r.wrong_count > 0 && BYNUM.has(r.word_no)).sort((a, b) => b.wrong_count - a.wrong_count).slice(0, 10),
     [rows],
   );
   const known = [...ALL_WORDS, ...KANBUN].filter((w) => !w.rel && !w.extra && isKnown(map.get(w.n))).length;
@@ -107,7 +107,7 @@ export default function AdminUserPage() {
               </div>
               <p className="text-xs text-muted">最終学習 {fmtDateTime(lastStudied)}（{ago(lastStudied)}）</p>
               <div className="grid gap-2">
-                {CATS.map((c) => {
+                {CATS.filter((c) => c.book !== "mine").map((c) => {
                   const cw = catWords(c);
                   const k = cw.filter((w) => isKnown(map.get(w.n))).length;
                   return (
@@ -204,7 +204,7 @@ export default function AdminUserPage() {
                 logs.map((l) => (
                   <div key={l.id} className="flex items-baseline gap-3 border-t border-line px-3.5 py-2 text-sm first:border-t-0">
                     <span className="w-[8.5em] shrink-0 text-xs tabular-nums text-muted">{fmtDateTime(l.created_at)}</span>
-                    <b className="min-w-0 flex-1 truncate font-word">{BYNUM.get(l.word_no)?.word}</b>
+                    <b className="min-w-0 flex-1 truncate font-word">{BYNUM.get(l.word_no)?.word ?? "（自分で足した語）"}</b>
                     <span className="text-xs text-muted">{MODE_LABEL[l.mode] ?? l.mode}</span>
                     <span className={`w-[2em] text-right text-xs font-bold ${l.correct ? "text-take" : "text-shu"}`}>{l.correct ? "○" : "×"}</span>
                   </div>

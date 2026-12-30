@@ -56,7 +56,7 @@ export function mixQuestions(pairs: Pair[]): MixQ[] {
   for (const pair of pairs) {
     const push = (r: number, word: Word, kind: MixKind) => rounds[r].push({ pair, word, kind, choices: shuffle([pair.a, pair.b]) });
     shuffle([pair.a, pair.b]).forEach((w, k) => push(k, w, "w2m"));
-    if (!isKanbunLike(pair.a.book)) shuffle([pair.a, pair.b]).forEach((w, k) => push(2 + k, w, w.ex?.text.includes("〈") && w.ex.yaku ? "ex" : "m2w"));
+    if (!isKanbunLike(pair.a)) shuffle([pair.a, pair.b]).forEach((w, k) => push(2 + k, w, w.ex?.text.includes("〈") && w.ex.yaku ? "ex" : "m2w"));
   }
   return rounds.flat();
 }

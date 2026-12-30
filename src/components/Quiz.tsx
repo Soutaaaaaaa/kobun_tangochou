@@ -41,7 +41,7 @@ const makeQuestions = (items: QuizItem[], format: QuizFormat, dirs?: QuizDir[]):
   items.map((item, k) => {
     // 漢文は白文（漢字）から読み・意味を答える形だけ
     const dir: QuizDir =
-      isKanbunLike(item.word.book) ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
+      isKanbunLike(item.word) ? "w2m" : dirs?.[k] ?? (format === "mix" ? (Math.random() < 0.5 ? "w2m" : "m2w") : format);
     let made: Word[] | undefined;
     return {
       item,
@@ -62,14 +62,18 @@ const fromSave = (r: QuizSave): QuizItem[] =>
 export function promptOf(t: Word) {
   if (t.book === "taikei") return "この句型の意味は？";
   if (t.book === "goho") return "この語の意味は？";
-  if (t.book !== "kanbun") return "この古語の意味は？";
   if (t.ask === "yomi") return "この語の読みは？";
+  if (t.book === "mine") return "この語の意味は？";
+  if (t.book !== "kanbun") return "この古語の意味は？";
   return catOf(t.n).id === 9 ? "この句法の意味は？" : "この語の意味は？";
 }
 
+/** 意味から語を選ぶときの問題文 */
+export const askWord = (t: Word) => (t.book === "mine" ? "この意味をもつ語は？" : "この意味をもつ古語は？");
+
 /** 選択肢に出す答え（漢文の読みの問題は読み、それ以外は意味） */
 export function Answer({ w }: { w: Word }) {
-  if (w.book === "kanbun" && w.ask === "yomi") return <span className="font-word text-lg font-bold">{w.yomi}</span>;
+  if (w.ask === "yomi") return <span className="font-word text-lg font-bold">{w.yomi}</span>;
   return <QuizMean w={w} />;
 }
 
@@ -326,20 +330,20 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
             {/* 漢字表記はヒントになるので解答後にだけ出す */}
             {answered && t.kanji && <div className="text-[15px] text-muted">{t.kanji}</div>}
             {/* 漢文：答えた後に、問われなかった方（読み／意味）も出す */}
-            {answered && isKanbunLike(t.book) && (
+            {answered && isKanbunLike(t) && (
               <div className="text-[14px] text-muted">
                 {t.ask === "yomi" ? <ShortMean w={t} /> : t.yomi && `読み：${t.yomi}`}
               </div>
             )}
             <span className="flex flex-wrap justify-center gap-1.5">
-              <span className="rounded border border-line px-1.5 text-xs text-muted">{answered ? t.pos : askTag(t)}</span>
+              {t.pos && <span className="rounded border border-line px-1.5 text-xs text-muted">{answered ? t.pos : askTag(t)}</span>}
               {t.rel && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{REL_LABEL[t.rel]}</span>}
               {homographHint(t) && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold text-muted">{homographHint(t)}</span>}
             </span>
           </>
         ) : (
           <>
-            <span className="text-xs text-muted">この意味をもつ古語は？</span>
+            <span className="text-xs text-muted">{askWord(t)}</span>
             <div className="text-[17px] font-bold leading-relaxed text-shu">
               <QuizMean w={t} />
             </div>
@@ -373,7 +377,7 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
                       <>
                         <b className="font-word text-sm text-ink">{o.word}</b>
                         {o.kanji && `［${o.kanji}］`}
-                        {isKanbunLike(o.book) && o.ask === "imi" && o.yomi && `［${o.yomi}］`}（{isKanbunLike(o.book) ? `${o.pos} ${noLabel(o)}` : noLabel(o)}）
+                        {isKanbunLike(o) && o.ask === "imi" && o.yomi && `［${o.yomi}］`}（{isKanbunLike(o) ? `${o.pos} ${noLabel(o)}` : noLabel(o)}）
                       </>
                     ) : (
                       <>
@@ -390,9 +394,9 @@ export default function Quiz({ items, format, title, recordMode, footer, saveKey
       </div>
 
       <p className={`min-h-[1.6em] text-center font-bold ${right ? "text-take" : "text-shu"}`}>
-        {answered && (right ? "正解！" : `不正解　正解は「${isKanbunLike(t.book) && t.ask === "yomi" ? t.yomi : t.word}」`)}
+        {answered && (right ? "正解！" : `不正解　正解は「${isKanbunLike(t) && t.ask === "yomi" ? t.yomi : t.word}」`)}
       </p>
-      {answered && !right && showTips && <TipBox w={t} note className="-mt-2" />}
+      {answered && !right && (showTips || t.book === "mine") && <TipBox w={t} note className="-mt-2" />}
       {answered && (
         <button ref={nextRef} className="btn btn-primary relative overflow-hidden" onClick={next}>
           {i + 1 < questions.length ? "次の問題" : "結果を見る"}
