@@ -762,7 +762,7 @@ button.hy-cell:active { transform: translateY(3px) scale(.98); }
 .hy-yashiro > :not(svg) { position: relative; }
 .hy-tabs.hy-tale-tabs { flex: none; grid-template-columns: 1.5fr 1fr; width: calc(100% - 36px); max-width: 524px; margin: 0 auto; background: rgba(27, 10, 43, .82); }
 .hy-tale-tabs small { margin-left: 8px; font-size: 12px; }
-.hy-stage { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 10px 18px; overflow-y: auto; }
+.hy-stage { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 10px 18px; overflow: hidden auto; /* 後ろの光がはみ出した分だけ、横にずらせてしまっていた */ }
 .hy-enshrined { flex: 0 1 190px; align-self: center; display: grid; justify-items: center; line-height: 1.4; animation: hy-float 3.6s ease-in-out infinite alternate; }
 @keyframes hy-float { to { transform: translateY(-8px); } }
 .hy-enshrined > .hy-icon { width: min(150px, 24vh); height: min(150px, 24vh); }
