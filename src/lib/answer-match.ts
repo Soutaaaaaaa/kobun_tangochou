@@ -1049,5 +1049,17 @@ export function echoes(input: string, w: { word: string; kanji: string; pos: str
   });
 }
 
+/** 体系漢文 語法編で、意味でなく読みを答えたか（「悪」に「にくむ」）。読みはカードだけで覚えるので、正解にもまちがいにもしない */
+export function saidReading(input: string, w: { means: string[]; says?: string[] }): boolean {
+  if (!w.says) return false;
+  const flat = (x: string) => normalize(x).replace(/ぢ/g, "じ").replace(/づ/g, "ず").replace(/ゐ/g, "い").replace(/ゑ/g, "え").replace(/を/g, "お");
+  const n = flat(input);
+  return w.means.some((m) => {
+    let bare = m.replace(/《[^》]*》|〈[^〉]*〉/g, "");
+    for (let prev = ""; prev !== bare; ) [prev, bare] = [bare, bare.replace(/（[^（）]*）/g, "")];
+    return bare.split("・").some((r) => flat(r.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))) === n);
+  });
+}
+
 /** 調べる用：候補とその使い方 */
 export const alternativeLevels = (mean: string) => [...alts(mean)];

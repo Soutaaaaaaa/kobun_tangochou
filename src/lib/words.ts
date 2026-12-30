@@ -40,6 +40,8 @@ export type Word = {
   exs?: { text: string; src: string; kudashi: string; yaku: string }[];
   /** 漢文：本に載っていない、ほかの読み（送り仮名つき） */
   alt?: string[];
+  /** 体系漢文 語法編：カードをめくる以外（クイズ・タイプ・問い）で聞く意味。読みを除いたもの。saysOf で使う */
+  says?: string[];
   /** 漢文：クイズで問うもの（読み／意味） */
   ask?: "yomi" | "imi";
 };
@@ -216,6 +218,13 @@ for (const r of GOHO_ROWS) {
   if (at) at.push(r);
   else GOHO_USES.set(Math.floor(r.head), [r]);
 }
+/** 用法1つの、意味だけの形。同じ字の用法を見分ける〈手段〉などは [手段] として付ける。意味のない用法（置き字・「これ〈強調〉」など）は null */
+function sayOf(u: GohoRow): string | null {
+  // 「あく（悪）・あシ（悪い）」のように、意味を読み欄のかっこに書いたものもある
+  const text = u.imi || [...u.yomi.matchAll(/（([^（）]+)）/g)].map((m) => m[1]).join("・");
+  const label = u.yomi.match(/〈([^〉]+)〉/)?.[1];
+  return text ? `${label ? `[${label}]` : ""}${text}` : null;
+}
 export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).map((p) => {
   const uses = GOHO_USES.get(p.head) ?? [];
   const compound = p.head >= 91; // 複合語は熟語そのものを問う1枚（読みを見出しに出す）
@@ -230,6 +239,7 @@ export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).ma
     kanji: "",
     pos: compound ? p.pos || "熟語" : "重要字",
     means: uses.length ? uses.map((u) => (u.imi ? `${u.yomi}（${u.imi}）` : u.yomi)) : p.imi ? p.imi.split(";") : [],
+    says: uses.length ? uses.map(sayOf).filter((m): m is string => !!m) : undefined,
     yomi: compound ? p.yomi || undefined : undefined,
     note: [...new Set(memos)].join("／") || undefined,
     ex: exs[0],
@@ -246,8 +256,10 @@ export const GOHO: Word[] = GOHO_ROWS.filter((r) => Number.isInteger(r.head)).ma
 export const MINE_BASE = 100_000_000;
 export const MINE: Word[] = [];
 
+/** カードをめくる以外（クイズ・タイプ・問い）で聞く意味。体系漢文 語法編は、読みを除いた意味だけ（読みはカードだけで覚える） */
+export const saysOf = (w: Word) => w.says ?? w.means;
 /** クイズに出せる語（返り点・置き字のように意味のない項目はカードだけ） */
-export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : w.means.length > 0);
+export const quizzable = (w: Word) => (w.ask === "yomi" ? !!w.yomi : saysOf(w).length > 0);
 /** 漢文系（漢文ヤマのヤマ・体系漢文と、自分で足した漢字）：白文から読み・意味を答える、通用字や例文を出す表示 */
 export const isKanbunLike = (w: Word) => !!w.ask;
 

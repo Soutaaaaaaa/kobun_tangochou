@@ -11,7 +11,7 @@ import { isKnown, isWeak, type ProgressMap } from "@/lib/progress";
 import { buzz, useGameBook } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { agedByProgress } from "@/lib/weight";
-import { headwords, shuffle, type Books, type Word } from "@/lib/words";
+import { headwords, saysOf, shuffle, type Books, type Word } from "@/lib/words";
 import { useProgress } from "../ProgressProvider";
 import { useWarmAuto } from "./Arms";
 import { makeFx, type Fx } from "./fx";
@@ -41,11 +41,11 @@ function ask(sword: number, w: Word): Q | null {
   const mean = askMean(w);
   if (!mean) return null;
   if (sword === 0) {
-    const others = distractors(w, "w2m", 9).flatMap((x) => askMean(x) ?? []).filter((m) => !alike(m, w.means));
+    const others = distractors(w, "w2m", 9).flatMap((x) => askMean(x) ?? []).filter((m) => !alike(m, saysOf(w)));
     const opts = shuffle([...new Set([mean, ...others])].slice(0, 4));
     return opts.length < 3 ? null : { sword, w, head: w.word, font: true, opts, ok: opts.indexOf(mean), truth: mean };
   }
-  const others = distractors(w, "m2w", 7).filter((x) => !alike(mean, x.means)).slice(0, 3);
+  const others = distractors(w, "m2w", 7).filter((x) => !alike(mean, saysOf(x))).slice(0, 3);
   if (others.length < 2) return null;
   const words = shuffle([w, ...others]);
   if (sword === 1) return { sword, w, head: `「${mean}」`, font: false, opts: words.map((x) => x.word), ok: words.indexOf(w), truth: mean };
@@ -183,7 +183,7 @@ function Duel({ hand, streak, onAgain, onClose }: { hand: Word[]; streak: number
       if (i >= TURNS) {
         // 言霊の語は、この戦いでまだ出ていない語から先に。意味が多すぎる語は出さない
         const used = new Set(qs.current.map((q) => q.w.n));
-        const can = hand.filter((w) => typable(w) && w.means.length <= 3);
+        const can = hand.filter((w) => typable(w) && saysOf(w).length <= 3);
         const spell = [...can.filter((w) => !used.has(w.n)), ...can.filter((w) => used.has(w.n))].slice(0, KOTODAMA.length - 1);
         return put({ i, step: "last", spell, say: "", dmg: null });
       }

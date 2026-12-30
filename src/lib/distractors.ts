@@ -1,13 +1,14 @@
-import { BOOK_WORDS, KANBUN, MINE, WORDS400, catOf, onMineChange, shuffle, type Category, type Word } from "./words";
+import { BOOK_WORDS, KANBUN, MINE, WORDS400, catOf, onMineChange, saysOf, shuffle, type Category, type Word } from "./words";
 
 /* 意味の重なり判定（重なる語は選択肢にしない＝正解が2つにならない） */
 const plainMean = (m: string) => m.replace(/^\[[^\]]+\]/, "").replace(/《[^》]+》/g, "");
 function meanTokens(w: Word): Set<string> {
   const set = new Set<string>();
-  for (const m of w.means) {
+  for (const m of saysOf(w)) {
     for (let t of plainMean(m).replace(/（[^）]*）/g, "").split(/[・、,（）「」]/)) {
       t = t.trim().replace(/^〜/, "");
-      if (t.length >= 2) set.add(t);
+      // 体系漢文 語法編は「〜か」「〜を」のような1字の意味が多いので、1字でも比べる
+      if (t.length >= 2 || (w.says && t)) set.add(t);
       // 活用違い（甚だしい／甚だしく）も同じ意味として扱う
       if (t.length >= 3 && /[ぁ-ん]$/.test(t)) set.add(t.slice(0, -1) + "*");
     }
@@ -192,7 +193,7 @@ export function distractors(t: Word, dir: QuizDir, n = 3): Word[] {
     if (mine && (c.ask || sameMean(t, c))) continue;
     // おまけ（慣用句など）は、おまけの中だけで選択肢を作る
     if (!!c.extra !== !!t.extra) continue;
-    if (c.n === t.n) continue;
+    if (c.n === t.n || !saysOf(c).length) continue;
     const C = lookOf(c);
     // 同じ読みの別の語（おほす＝命じる／おっしゃる など）は、どちらの形式でも選択肢に出さない
     if (C.keys.some((k) => T.keys.includes(k)) || conflicts(t, c)) continue;

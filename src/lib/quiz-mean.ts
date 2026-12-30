@@ -1,4 +1,4 @@
-import type { Word } from "./words";
+import { saysOf, type Word } from "./words";
 
 /**
  * クイズで意味を見せるときに、答えのヒントになってしまう部分を伏せる。
@@ -51,12 +51,13 @@ function looksLikeWord(w: Word, m: string): boolean {
  * ヒントにならない意味だけで足りればそれを使い、足りないときだけ伏せ字にした意味で補う。
  */
 export function quizMeans(w: Word, max = 2): string[] {
-  const idx = w.means.map((_, i) => i);
-  const bad = (i: number) => hasGiveaway(w, w.means[i]) || looksLikeWord(w, w.means[i]);
+  const means = saysOf(w);
+  const idx = means.map((_, i) => i);
+  const bad = (i: number) => hasGiveaway(w, means[i]) || looksLikeWord(w, means[i]);
   const clean = idx.filter((i) => !bad(i));
   const rest = idx.filter((i) => bad(i));
   return (clean.length ? clean : rest)
     .slice(0, max)
     .sort((a, b) => a - b)
-    .map((i) => maskMean(w, w.means[i]));
+    .map((i) => maskMean(w, means[i]));
 }

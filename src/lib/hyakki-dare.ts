@@ -8,7 +8,7 @@ import { distractors } from "./distractors";
 import { isKnown, type ProgressMap } from "./progress";
 import { dayKey, parseDayKey } from "./streak";
 import { agedByProgress } from "./weight";
-import { BYNUM, headwords, shuffle, type Books, type Word } from "./words";
+import { BYNUM, headwords, saysOf, shuffle, type Books, type Word } from "./words";
 
 /** いろいろな挑戦（肝試し・五つの難題・土佐日記の旅・妖怪の巣・敵討ち・意味総取り）の決まりと計算 */
 export const isDare = (kind: string): kind is DareKind => DARES.includes(kind as DareKind);
@@ -279,7 +279,7 @@ export function adaWords(s: HyakkiSave, progress: ProgressMap, today: string): {
 export const SOUDORI = { hand: 5, clean: 150, any: 60 };
 /** 意味が3つ以上ある語を5つ（苦手2・まだ2・覚えた1が目安） */
 export function soudoriHand(book: Books, progress: ProgressMap): Word[] {
-  const all = headwords(book).filter((w) => typable(w) && w.means.length >= 3);
+  const all = headwords(book).filter((w) => typable(w) && saysOf(w).length >= 3);
   const weak = agedByProgress(all.filter((w) => progress.get(w.n)?.is_weak), progress);
   const known = agedByProgress(all.filter((w) => isKnown(progress.get(w.n)) && !weak.includes(w)), progress);
   const fresh = shuffle(all.filter((w) => !weak.includes(w) && !known.includes(w)));
@@ -343,12 +343,12 @@ function kimoAsk(word: Word, { kind, n, sec, most = 3 }: (typeof KIMO_STEPS)[num
   for (const x of distractors(word, kind === "word" ? "m2w" : "w2m", need + 6)) {
     if (wrong.length === need) break;
     if (kind === "word") {
-      if (!alike(one, x.means) && !wrong.includes(x.word) && x.word !== word.word) wrong.push(x.word);
+      if (!alike(one, saysOf(x)) && !wrong.includes(x.word) && x.word !== word.word) wrong.push(x.word);
       continue;
     }
     // どちらから見ても同じ意味にならない物だけを、まちがいの選択肢にする
     const m = askMean(x);
-    if (m && !wrong.includes(m) && !alike(m, word.means) && !mine.some((r) => alike(r, [m]))) wrong.push(m);
+    if (m && !wrong.includes(m) && !alike(m, saysOf(word)) && !mine.some((r) => alike(r, [m]))) wrong.push(m);
   }
   if (wrong.length < need) return null;
   const choices = shuffle([...right, ...wrong]);

@@ -12,7 +12,7 @@ import { dueWords, type RecallMap } from "./recall";
 import { reviewPool } from "./review";
 import { addDays, dayKey, parseDayKey } from "./streak";
 import { agedByProgress } from "./weight";
-import { booksOf, isKeigo, headwords, shuffle, splitMean, evenByBook, type Books, type Word } from "./words";
+import { booksOf, isKeigo, headwords, saysOf, shuffle, splitMean, evenByBook, type Books, type Word } from "./words";
 
 export * from "./hyakki-data";
 export type { QuestId } from "./hyakki-save";
@@ -802,7 +802,7 @@ export const TYPE_BOOST = 1.5;
 /** タイプの「一発勝負」（1回まちがえたら「まだ」になる）のときの倍率 */
 export const ONCE_BOOST = 2;
 /** タイプで答えられる語（読みだけを問う語は意味をタイプできない） */
-export const typable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
+export const typable = (w: Word) => saysOf(w).length > 0 && w.ask !== "yomi";
 /** 例文の戦いで使える語（古文は、例文の中の〈 〉で囲んだ語の意味を答える） */
 export const hasEx = (w: Word) => w.means.length > 0 && !!w.ex?.yaku;
 export type HandKind = "" | "weak" | "ghost" | "ex" | "recall" | "keigo" | "asa";
@@ -979,7 +979,7 @@ export function makeRiddle(book: Books, progress: ProgressMap, deck: Word[], don
     const mean = askMean(w);
     if (!mean) continue;
     // 意味が当てはまる語は、選択肢にしない
-    const others = distractors(w, "m2w").filter((x) => !alike(mean, x.means));
+    const others = distractors(w, "m2w").filter((x) => !alike(mean, saysOf(x)));
     if (others.length < 3) continue;
     const words = shuffle([w, ...others]);
     return { mean, words, ok: words.indexOf(w) };
@@ -995,7 +995,7 @@ export function makeFake(q: Riddle): Fake {
   // まぎらわしい語の意味のうち、この語にも当てはまるものは使わない
   for (const x of q.words) {
     const mean = x === word ? null : askMean(x);
-    if (mean && !alike(mean, word.means)) return { word, mean, ok: 1, truth: q.mean };
+    if (mean && !alike(mean, saysOf(word))) return { word, mean, ok: 1, truth: q.mean };
   }
   return { word, mean: q.mean, ok: 0, truth: q.mean };
 }

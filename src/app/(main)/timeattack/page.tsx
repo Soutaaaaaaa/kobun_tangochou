@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppBar, { Page } from "@/components/AppBar";
 import { useProgress } from "@/components/ProgressProvider";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans, warmAnswerTables } from "@/lib/answer-match";
+import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans, saidReading, warmAnswerTables } from "@/lib/answer-match";
 import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { BOOKS } from "@/lib/books";
 import { CLOUD_SYNCED, cloudMirror } from "@/lib/cloud-store";
@@ -12,7 +12,7 @@ import { buzz, useSettings } from "@/lib/settings";
 import Leaderboard from "@/components/Leaderboard";
 import { CHALLENGE_SIZES, challengeWords, fmtTime, tokyoDay, uniqueByWord, type ChallengeSize } from "@/lib/challenge";
 import { createClient } from "@/lib/supabase/client";
-import { CIRC, askTag, bookCats, catWords, formOf, headwords, homographHint, isBookId, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
+import { CIRC, askTag, bookCats, catWords, formOf, headwords, homographHint, isBookId, saysOf, shuffle, splitMean, type BookId, type Word } from "@/lib/words";
 
 /* ---------- 難易度 ---------- */
 type Level = "easy" | "normal" | "hard" | "insane";
@@ -126,7 +126,7 @@ const studied = (p?: WordProgress) => !!p && (!!p.last_studied_at || p.correct_c
 const FILTER_FN: Record<Filter, (p?: WordProgress) => boolean> = { all: () => true, studied, known: isKnown, weak: isWeak };
 
 /** タイムアタックに出せる語（意味があるもの。漢文の「読み」を問う語は除く） */
-const playable = (w: Word) => w.means.length > 0 && w.ask !== "yomi";
+const playable = (w: Word) => saysOf(w).length > 0 && w.ask !== "yomi";
 
 /* ---------- 爆弾 ---------- */
 function Bomb({ frac, danger, exploded }: { frac: number; danger: boolean; exploded: boolean }) {
@@ -263,8 +263,8 @@ function Game({
   const [idx, setIdx] = useState(0);
   const w = queue[idx];
   // 答えた瞬間に待たせないように、この語の意味を比べる準備を先にしておく
-  useEffect(() => prepareMeans(w.means), [w]);
-  const limitOf = useCallback((x: Word) => L.base + L.perMean * (x.means.length - 1), [L]);
+  useEffect(() => prepareMeans(saysOf(w)), [w]);
+  const limitOf = useCallback((x: Word) => L.base + L.perMean * (saysOf(x).length - 1), [L]);
 
   const [found, setFound] = useState<Set<number>>(new Set());
   const [deadline, setDeadline] = useState(() => Date.now() + limitOf(queue[0]) * 1000);
@@ -364,7 +364,7 @@ function Game({
     ended.current = true;
     setExploded(true);
     buzz([80, 40, 200]);
-    const missed = w.means.filter((_, i) => !found.has(i));
+    const missed = saysOf(w).filter((_, i) => !found.has(i));
     const timeMs = Date.now() - startedAt.current;
     endTimer.current = setTimeout(() => onEnd({ ...stats.current, lastWord: w, missed, allClear: false, wrongs: [...wrongs.current.values()], timeMs }), 1400);
   }, [exploded, w, found, onEnd]);
@@ -406,12 +406,13 @@ function Game({
     // 記号だけ（「、」など）は答えとして数えない
     if (exploded || ended.current || !normalize(input)) return;
     if (echoes(input, w)) return flash("見出しの語と同じです。意味で答えてください", false);
-    const { fresh, already, wrong, half } = judgeAnswer(input, w.means, found);
+    const { fresh, already, wrong, half } = judgeAnswer(input, saysOf(w), found);
     if (!fresh.length) {
       if ((already || half) && !wrong.length) {
         flash(half ? `${HALF_NOTE[half]}と正解です` : "もう答えた意味です", false);
         return;
       }
+      if (saidReading(input, w)) return flash("読みでなく、意味で答えてください", false);
       miss(input.trim());
       flash(`ちがう！ −${L.penalty}秒`, false);
       return;
@@ -422,7 +423,7 @@ function Game({
     fresh.forEach((i) => nf.add(i));
     stats.current.means += fresh.length;
     setFound(nf);
-    if (nf.size >= w.means.length) {
+    if (nf.size >= saysOf(w).length) {
       flash("解除成功！", true);
       next();
       return;
@@ -514,10 +515,10 @@ function Game({
           「、」や「,」でつなぐと、いくつかの意味を<b>まとめて</b>答えられます（例：<b>かわいい、気の毒</b>）。反語は「<b>いや〜ない</b>」や「<b>〜ない</b>」だけでもOK
         </p>
         <p className="text-center text-[13px] text-muted">
-          意味は <b className="text-ink">{w.means.length}</b> つ。すべて答えると解除！
+          意味は <b className="text-ink">{saysOf(w).length}</b> つ。すべて答えると解除！
         </p>
         <ol className="grid gap-1.5">
-          {w.means.map((m, i) => {
+          {saysOf(w).map((m, i) => {
             const ok = found.has(i);
             const lost = exploded && !ok;
             const { tag, text } = splitMean(m);

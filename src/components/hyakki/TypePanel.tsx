@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAnswerInput } from "@/lib/answer-input";
-import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans } from "@/lib/answer-match";
+import { echoes, HALF_NOTE, judgeAnswer, normalize, prepareMeans, saidReading } from "@/lib/answer-match";
 import { buzz } from "@/lib/settings";
 import { useSettings } from "@/lib/settings";
-import { CIRC, askTag, formOf, homographHint, splitMean, type Word } from "@/lib/words";
+import { CIRC, askTag, formOf, homographHint, saysOf, splitMean, type Word } from "@/lib/words";
 import { Keep } from "./parts";
 
 /** 1語の持ち時間（秒）・言えた・まちがえたときの増減。タイムアタックの「普通」と同じ */
@@ -14,7 +14,7 @@ const BASE = 30;
 const PER_MEAN = 12;
 const BONUS = 6;
 const PENALTY = 3;
-const limitOf = (w: Word | undefined, rush: number) => (BASE + PER_MEAN * Math.max(0, (w?.means.length ?? 1) - 1)) * rush;
+const limitOf = (w: Word | undefined, rush: number) => (BASE + PER_MEAN * Math.max(0, (w ? saysOf(w).length : 1) - 1)) * rush;
 
 type Turn = { turn: string; found: ReadonlySet<number>; left: number; full: number; missed: boolean };
 
@@ -60,7 +60,7 @@ export default function TypePanel({
   const [st, setSt] = useState<Turn>(fresh);
   if (st.turn !== turn) setSt(fresh());
   // 答えた瞬間に待たせないように、この語の意味を比べる準備を先にしておく
-  useEffect(() => (w ? prepareMeans(w.means) : undefined), [w]);
+  useEffect(() => (w ? prepareMeans(saysOf(w)) : undefined), [w]);
   const [{ showForms }] = useSettings();
   const [note, setNote] = useState<{ text: string; good: boolean; id: number } | null>(null);
   const { ref: el, key, bind, composing, focus, send, close } = useAnswerInput((text) => submit(text));
@@ -141,11 +141,12 @@ export default function TypePanel({
   const submit = (text: string) => {
     if (!live || !w || !normalize(text)) return;
     if (echoes(text, w)) return say("見出しと同じ。意味で答える", false);
-    const { fresh: hit, already, wrong, half } = judgeAnswer(text, w.means, st.found);
+    const { fresh: hit, already, wrong, half } = judgeAnswer(text, saysOf(w), st.found);
     if (!hit.length && !wrong.length && (already || half)) return say(half ? HALF_NOTE[half] : "もう答えた意味", false);
+    if (!hit.length && saidReading(text, w)) return say("読みでなく、意味で答える", false);
     const found = new Set([...st.found, ...hit]);
     const lost = wrong.length || !hit.length ? PENALTY : 0;
-    if (found.size >= w.means.length) {
+    if (found.size >= saysOf(w).length) {
       setSt({ ...st, found });
       if (!more(true)) shut();
       return onSolve();
@@ -159,7 +160,7 @@ export default function TypePanel({
     }
     if (hit.length) {
       buzz(15);
-      say(`あと${w.means.length - found.size}つ`, true);
+      say(`あと${saysOf(w).length - found.size}つ`, true);
     } else {
       buzz(60);
       say(`ちがう　−${PENALTY}秒`, false);
@@ -204,8 +205,8 @@ export default function TypePanel({
               <b className="font-word">{w.word}</b>
               <small>
                 {/* 漢字や読みは意味のヒントになるので、全部言えてから出す（カードの表と同じ） */}
-                {st.found.size >= w.means.length && (w.kanji || w.yomi) && `${w.kanji || w.yomi}　`}
-                {st.found.size >= w.means.length ? w.pos : askTag(w)}
+                {st.found.size >= saysOf(w).length && (w.kanji || w.yomi) && `${w.kanji || w.yomi}　`}
+                {st.found.size >= saysOf(w).length ? w.pos : askTag(w)}
                 {hint && `　${hint}`}
               </small>
               {started && (
@@ -214,8 +215,8 @@ export default function TypePanel({
                 </Keep>
               )}
             </div>
-            <ol aria-label={`意味は${w.means.length}つ`}>
-              {w.means.map((m, k) => {
+            <ol aria-label={`意味は${saysOf(w).length}つ`}>
+              {saysOf(w).map((m, k) => {
                 const ok = st.found.has(k);
                 const { tag, text } = splitMean(m);
                 return (

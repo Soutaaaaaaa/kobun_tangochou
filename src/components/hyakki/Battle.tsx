@@ -17,7 +17,7 @@ import { isKnown, isWeak, type WordProgress } from "@/lib/progress";
 import { buzz, useGameBook, useSettings } from "@/lib/settings";
 import { computeStreak, dayKey } from "@/lib/streak";
 import { TIPS } from "@/lib/tips";
-import { BYNUM, CIRC, askTag, homographHint, type Word } from "@/lib/words";
+import { BYNUM, CIRC, askTag, homographHint, saysOf, type Word } from "@/lib/words";
 import { FormHints, MeanText } from "../Mean";
 import { useProgress } from "../ProgressProvider";
 import { BOSS_Y, Portrait, Scene, sceneScale, type Pose } from "./Scene";
@@ -571,7 +571,7 @@ function Fight({ hand, kind, typed: typed0, from: from0, onAgain, onClose }: { h
       const fast = wind && (typed ? solved : flipAt.current - cardAt.current < WIND.sec * 1000);
       const was = progress.get(w.n);
       const secs = ((typed ? Date.now() : flipAt.current) - cardAt.current) / 1000;
-      const quick = secs <= (typed ? FAST.type * w.means.length : FAST.card) && (!typed || solved);
+      const quick = secs <= (typed ? FAST.type * saysOf(w).length : FAST.card) && (!typed || solved);
       const js = jutsuOn(start, y.js);
       const { at, duo: pair, raw: raw0, past: past0, dmg: dealt, why } = blow(c, w, was, { combo, broke, quick, fast });
       const duo = ok ? pair : null;
@@ -1133,7 +1133,7 @@ function jutsuNotes(k: Parameters<typeof readyFor>[0], js: JutsuId[], g: G & { t
   if (g.foe.rule === "notr") add("notr", "宝物なし", "宝物の力は使えない");
   if (g.foe.rule === "three") add("three", "まだ", `「まだ」が3回で負け（いま${g.miss}回）`, { dots: [g.miss, 3] });
   if (g.foe.rule === "fast" && w) {
-    const sec = g.typed ? FAST.type * w.means.length : FAST.card;
+    const sec = g.typed ? FAST.type * saysOf(w).length : FAST.card;
     add("toki", "急げ", g.typed ? `${sec}秒以内に全部言えば当たる` : `${sec}秒以内にめくれば当たる`, { big: `${sec}秒` });
   }
   if (g.foe.rule === "combo") add("ren", g.combo >= 2 ? "当たる" : "連で当たる", g.combo >= 2 ? "3連になるので当たる" : `あと${2 - g.combo}連で当たるようになる`, g.combo >= 2 ? { tone: "good" } : { dots: [g.combo, 2] });
