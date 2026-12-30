@@ -348,7 +348,7 @@ export default function Arms({ at, open, onClose }: { at: string; open: (v: stri
             攻撃 <b>{kit.atk}</b>
           </p>
           <p className="hy-src">
-            武器と宝物{kit.fu === "su" ? "と「す」の護符" : ""}で{kit.plain}。蔵の力で+{kit.store}%{kit.set > 0 && `、そろえた組で+${kit.set}%`}。蔵の力は、武器・宝物・護符を1種類持つごとに1%上がります（金の版はさらに1%、ダイヤの版は2%）。
+            武器と宝物{kit.fu === "su" ? "と「す」の護符" : ""}で{kit.plain}（2本目の武器の攻撃は3割だけ足す。覚醒で3.5割、極覚醒で4割）。蔵の力で+{kit.store}%{kit.set > 0 && `、そろえた組で+${kit.set}%`}。蔵の力は、武器・宝物・護符を1種類持つごとに1%上がります（金の版はさらに1%、ダイヤの版は2%）。
           </p>
         </Panel>
       )}

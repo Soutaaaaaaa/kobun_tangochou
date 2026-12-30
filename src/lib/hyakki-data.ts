@@ -184,7 +184,7 @@ export const duoText = (d: Duo) => [`${DUO_AT}連で、${d.mul}倍の会心`, d.
 export type Charm = { id: string; name: string; mean: string; when: string; v: string; n: string; text: string; power?: Power };
 export const CHARMS: Charm[] = [
   { id: "ru", name: "る", mean: "自発「ひとりでに〜する」", when: "連が切れても", v: "2連", n: "残る", text: "「まだ」で連が切れても、ひとりでに2連までは残る" },
-  { id: "su", name: "す", mean: "使役「〜させる」", when: "2本目の武器に", v: "半分", n: "攻撃を足す", text: "2本目の武器にも戦わせる。その攻撃の半分を足す" },
+  { id: "su", name: "す", mean: "使役「〜させる」", when: "2本目の武器に", v: "半分", n: "攻撃を足す", text: "2本目の武器にも戦わせる。その攻撃の半分を、さらに足す" },
   { id: "mu", name: "む", mean: "意志「〜しよう」", when: "最初の3枚", v: "必ず", n: "会心", text: "最初の3枚は必ず会心", power: { first: 3 } },
   { id: "beshi", name: "べし", mean: "当然「〜するはずだ」", when: "4枚目ごと", v: "1.5倍", n: "必ず会心", text: "4枚目ごとに必ず会心で、さらに1.5倍" },
   { id: "tsunu", name: "つ", mean: "完了「〜てしまう」", when: "最後の1枚", v: "3倍", n: "攻撃", text: "最後の1枚が3倍" },
